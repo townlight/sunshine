@@ -1,6 +1,10 @@
 param([switch]$WithVector, [switch]$WithPostgis, [switch]$PostgisBundleOnly)
 $ErrorActionPreference = 'Stop'
-$postgisUrl = 'https://download.osgeo.org/postgis/windows/pg17/archive/postgis-bundle-pg17-3.6.2x64.zip'
+# Townlight's own exact copy comes first; the PostGIS project's server is the fallback.
+$postgisSources = @(
+  @{ Name = 'Townlight mirror'; Url = 'https://github.com/townlight/third-party/releases/download/postgis-bundle-pg17-3.6.2/postgis-bundle-pg17-3.6.2x64.zip'; Attempts = 3 },
+  @{ Name = 'download.osgeo.org'; Url = 'https://download.osgeo.org/postgis/windows/pg17/archive/postgis-bundle-pg17-3.6.2x64.zip'; Attempts = 6 }
+)
 $postgisSha256 = '7ba180ee2a352987b9a2f194673652c59483b55852295ccf401dceccd8765425'
 function Get-PostgisBundle([string]$Destination) {
   # Use a cached copy when its hash matches; otherwise download with retries.
@@ -10,28 +14,34 @@ function Get-PostgisBundle([string]$Destination) {
   }
   $folder = Split-Path -Parent $Destination
   if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
-  $attempts = 6
-  for ($attempt = 1; $attempt -le $attempts; $attempt++) {
-    # --continue-at - resumes a partial file, so a dropped connection does not restart the download.
-    # --speed-limit/--speed-time end a stalled transfer (under 1 KB/s for 60 s) so the next attempt can resume.
-    & curl.exe --fail --location --silent --show-error --connect-timeout 30 --speed-limit 1024 --speed-time 60 --continue-at - --output $Destination $postgisUrl
-    $curlExit = $LASTEXITCODE
-    if ($curlExit -eq 0) {
-      if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant() -eq $postgisSha256) {
-        Write-Output "PostGIS bundle downloaded on attempt $attempt."
-        return
+  foreach ($source in $postgisSources) {
+    # Never resume a partial file from a different source.
+    Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+    $attempts = $source.Attempts
+    for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+      # --continue-at - resumes a partial file, so a dropped connection does not restart the download.
+      # --speed-limit/--speed-time end a stalled transfer (under 1 KB/s for 60 s) so the next attempt can resume.
+      & curl.exe --fail --location --silent --show-error --connect-timeout 30 --speed-limit 1024 --speed-time 60 --continue-at - --output $Destination $source.Url
+      $curlExit = $LASTEXITCODE
+      if ($curlExit -eq 0) {
+        if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant() -eq $postgisSha256) {
+          Write-Output "PostGIS bundle downloaded from $($source.Name) on attempt $attempt."
+          return
+        }
+        Write-Warning "PostGIS download from $($source.Name), attempt ${attempt}: hash mismatch; starting over."
+        Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+      } elseif ($curlExit -eq 33) {
+        Write-Warning "PostGIS download from $($source.Name), attempt ${attempt}: server refused to resume; starting over."
+        Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+      } else {
+        Write-Warning "PostGIS download from $($source.Name), attempt ${attempt} failed (curl exit $curlExit); the next attempt resumes."
       }
-      Write-Warning "PostGIS download attempt ${attempt}: hash mismatch; starting over."
-      Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
-    } elseif ($curlExit -eq 33) {
-      Write-Warning "PostGIS download attempt ${attempt}: server refused to resume; starting over."
-      Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
-    } else {
-      Write-Warning "PostGIS download attempt ${attempt} failed (curl exit $curlExit); the next attempt resumes."
+      if ($attempt -lt $attempts) { Start-Sleep -Seconds ([Math]::Min(120, 15 * [Math]::Pow(2, $attempt - 1))) }
     }
-    if ($attempt -lt $attempts) { Start-Sleep -Seconds ([Math]::Min(120, 15 * [Math]::Pow(2, $attempt - 1))) }
+    Write-Warning "PostGIS download from $($source.Name) failed; trying the next source."
   }
-  throw 'PostGIS download failed after all attempts (download or hash mismatch).'
+  Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+  throw 'PostGIS download failed from every source (download or hash mismatch).'
 }
 function Get-PostgisArchivePath {
   if ($env:POSTGIS_BUNDLE_PATH) { return $env:POSTGIS_BUNDLE_PATH }
