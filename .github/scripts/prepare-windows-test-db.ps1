@@ -1,5 +1,46 @@
-param([switch]$WithVector, [switch]$WithPostgis)
+param([switch]$WithVector, [switch]$WithPostgis, [switch]$PostgisBundleOnly)
 $ErrorActionPreference = 'Stop'
+$postgisUrl = 'https://download.osgeo.org/postgis/windows/pg17/archive/postgis-bundle-pg17-3.6.2x64.zip'
+$postgisSha256 = '7ba180ee2a352987b9a2f194673652c59483b55852295ccf401dceccd8765425'
+function Get-PostgisBundle([string]$Destination) {
+  # Use a cached copy when its hash matches; otherwise download with retries.
+  if ((Test-Path -LiteralPath $Destination) -and ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant() -eq $postgisSha256)) {
+    Write-Output 'PostGIS bundle restored from the CI cache.'
+    return
+  }
+  $folder = Split-Path -Parent $Destination
+  if ($folder) { New-Item -ItemType Directory -Force -Path $folder | Out-Null }
+  $attempts = 6
+  for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+    # --continue-at - resumes a partial file, so a dropped connection does not restart the download.
+    # --speed-limit/--speed-time end a stalled transfer (under 1 KB/s for 60 s) so the next attempt can resume.
+    & curl.exe --fail --location --silent --show-error --connect-timeout 30 --speed-limit 1024 --speed-time 60 --continue-at - --output $Destination $postgisUrl
+    $curlExit = $LASTEXITCODE
+    if ($curlExit -eq 0) {
+      if ((Get-FileHash -LiteralPath $Destination -Algorithm SHA256).Hash.ToLowerInvariant() -eq $postgisSha256) {
+        Write-Output "PostGIS bundle downloaded on attempt $attempt."
+        return
+      }
+      Write-Warning "PostGIS download attempt ${attempt}: hash mismatch; starting over."
+      Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+    } elseif ($curlExit -eq 33) {
+      Write-Warning "PostGIS download attempt ${attempt}: server refused to resume; starting over."
+      Remove-Item -LiteralPath $Destination -Force -ErrorAction SilentlyContinue
+    } else {
+      Write-Warning "PostGIS download attempt ${attempt} failed (curl exit $curlExit); the next attempt resumes."
+    }
+    if ($attempt -lt $attempts) { Start-Sleep -Seconds ([Math]::Min(120, 15 * [Math]::Pow(2, $attempt - 1))) }
+  }
+  throw 'PostGIS download failed after all attempts (download or hash mismatch).'
+}
+function Get-PostgisArchivePath {
+  if ($env:POSTGIS_BUNDLE_PATH) { return $env:POSTGIS_BUNDLE_PATH }
+  return (Join-Path $env:RUNNER_TEMP 'postgis.zip')
+}
+if ($PostgisBundleOnly) {
+  Get-PostgisBundle (Get-PostgisArchivePath)
+  return
+}
 $pgroot = $env:PGROOT
 if (-not $pgroot) { $pgroot = 'C:\Program Files\PostgreSQL\17' }
 $pgbin = Join-Path $pgroot 'bin'
@@ -20,9 +61,8 @@ if ($WithVector) {
   } finally { Pop-Location }
 }
 if ($WithPostgis) {
-  $archive = Join-Path $env:RUNNER_TEMP 'postgis.zip'
-  Invoke-WebRequest -Uri 'https://download.osgeo.org/postgis/windows/pg17/archive/postgis-bundle-pg17-3.6.2x64.zip' -OutFile $archive
-  if ((Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant() -ne '7ba180ee2a352987b9a2f194673652c59483b55852295ccf401dceccd8765425') { throw 'PostGIS hash mismatch.' }
+  $archive = Get-PostgisArchivePath
+  Get-PostgisBundle $archive
   $unpack = Join-Path $env:RUNNER_TEMP 'postgis'
   Expand-Archive -LiteralPath $archive -DestinationPath $unpack
   $bundle = Join-Path $unpack 'postgis-bundle-pg17-3.6.2x64'

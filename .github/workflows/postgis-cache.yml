@@ -1,0 +1,38 @@
+name: PostGIS bundle cache
+
+# Keeps a verified copy of the PostGIS Windows bundle in the GitHub Actions
+# cache on the default branch, so Windows contract runs do not depend on
+# download.osgeo.org being up. Runs twice a week so the cache is not evicted
+# (GitHub removes caches unused for 7 days).
+on:
+  schedule:
+    - cron: "23 7 * * 1,4"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  seed:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          sparse-checkout: .github/scripts
+      - name: Restore cached PostGIS bundle
+        id: postgis-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
+      - name: Download and verify PostGIS bundle
+        if: steps.postgis-cache.outputs.cache-hit != 'true'
+        shell: pwsh
+        env:
+          POSTGIS_BUNDLE_PATH: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+        run: ./.github/scripts/prepare-windows-test-db.ps1 -PostgisBundleOnly
+      - name: Save PostGIS bundle to the CI cache
+        if: steps.postgis-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987

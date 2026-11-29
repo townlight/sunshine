@@ -69,10 +69,24 @@ jobs:
       - name: Install existing paired integration packages
         working-directory: .
         run: python -m pip install --no-deps ./.ci-siblings/townlight/desktop/runtime/python-services ./.ci-siblings/plan ./.ci-siblings/meetings ./.ci-siblings/ordinances ./.ci-siblings/zone ./.ci-siblings/core ./.ci-siblings/notice ./.ci-siblings/access
+      - name: Restore cached PostGIS bundle
+        id: postgis-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
       - name: Prepare isolated Windows PostgreSQL fixture
         working-directory: .
         shell: pwsh
+        env:
+          POSTGIS_BUNDLE_PATH: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
         run: ./.github/scripts/prepare-windows-test-db.ps1 -WithVector -WithPostgis
+      - name: Save PostGIS bundle to the CI cache
+        if: steps.postgis-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
+          key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
       - name: Run full Python suite on Windows
         env:
           TOWNLIGHT_RECORDS_REPO_ROOT: ${{ github.workspace }}
