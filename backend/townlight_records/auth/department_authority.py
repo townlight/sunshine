@@ -1,4 +1,4 @@
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """Trusted server-side adapter: verified Records identity -> Core department authority.
 
 This module is the *only* place where a Records request handler turns an already

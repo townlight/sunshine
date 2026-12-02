@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """Policy: the run manifest must satisfy a strict schema.
 
 Fuzzy manifests are the largest single source of agent drift. This check
