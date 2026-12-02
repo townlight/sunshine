@@ -87,7 +87,7 @@ def main() -> int:
         has_beta_label = (
             "Townlight Beta 1" in text
             and "1.8.0.dev1" in text
-            and "AGPL-3.0-only" in text
+            and "Apache-2.0" in text
             and (
                 "98bcdef11ebdf5c767f620c904ff49f85115fde3b5c23f62703b111e645aaf86" in text
                 or (rel == "docs/index.html" and 'href="./versions.html"' in text)
@@ -95,7 +95,7 @@ def main() -> int:
         )
         has_naming_candidate_label = all(
             token in text
-            for token in ("Townlight Beta 1", "townlight-records", "1.8.0.dev2", "AGPL-3.0-only")
+            for token in ("Townlight Beta 1", "townlight-records", "1.8.0.dev2", "Apache-2.0")
         ) and "naming" in lower and "candidate" in lower
         has_published_maintenance_label = any(
             all(
@@ -105,23 +105,23 @@ def main() -> int:
             for tokens in (
                 (
                     "Windows 1.8.2.1", "townlight-records", "1.8.0.dev3",
-                    "AGPL-3.0-only", "Acceptance and limits",
+                    "Apache-2.0", "Acceptance and limits",
                 ),
                 (
                     "Windows 1.9.0.1", "townlight-records", "1.8.0.dev4",
-                    "AGPL-3.0-only", "Acceptance and limits",
+                    "Apache-2.0", "Acceptance and limits",
                 ),
                 (
                     "Windows 1.9.3.2", "townlight-records", "1.8.0.dev4",
-                    "AGPL-3.0-only", "Acceptance and limits",
+                    "Apache-2.0", "Acceptance and limits",
                 ),
                 (
                     "Windows 1.10.0.1", "townlight-records", "1.8.0.dev5",
-                    "AGPL-3.0-only", "Acceptance and limits",
+                    "Apache-2.0", "Acceptance and limits",
                 ),
                 (
                     "Windows 1.11.0.1", "townlight-records", "1.8.0.dev7",
-                    "AGPL-3.0-only", "Acceptance and limits",
+                    "Apache-2.0", "Acceptance and limits",
                 ),
             )
         )
@@ -133,7 +133,7 @@ def main() -> int:
                     (
                         (
                             "Windows 1.8.2.1", "townlight-records", "1.8.0.dev3",
-                            "AGPL-3.0-only", "Acceptance and limits",
+                            "Apache-2.0", "Acceptance and limits",
                         ),
                         (
                             "townlight-windows-v1.8.2.1",
@@ -143,7 +143,7 @@ def main() -> int:
                     (
                         (
                             "Windows 1.9.0.1", "townlight-records", "1.8.0.dev4",
-                            "AGPL-3.0-only", "Acceptance and limits",
+                            "Apache-2.0", "Acceptance and limits",
                         ),
                         (
                             "townlight-windows-v1.9.0.1",
@@ -153,7 +153,7 @@ def main() -> int:
                     (
                         (
                             "Windows 1.9.3.2", "townlight-records", "1.8.0.dev4",
-                            "AGPL-3.0-only", "Acceptance and limits",
+                            "Apache-2.0", "Acceptance and limits",
                         ),
                         (
                             "townlight-windows-v1.9.3.2",
@@ -163,7 +163,7 @@ def main() -> int:
                     (
                         (
                             "Windows 1.10.0.1", "townlight-records", "1.8.0.dev5",
-                            "AGPL-3.0-only", "Acceptance and limits",
+                            "Apache-2.0", "Acceptance and limits",
                         ),
                         (
                             "townlight-windows-v1.10.0.1",
@@ -173,7 +173,7 @@ def main() -> int:
                     (
                         (
                             "Windows 1.11.0.1", "townlight-records", "1.8.0.dev7",
-                            "AGPL-3.0-only", "Acceptance and limits",
+                            "Apache-2.0", "Acceptance and limits",
                         ),
                         (
                             "townlight-windows-v1.11.0.1",

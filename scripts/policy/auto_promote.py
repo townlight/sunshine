@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# SPDX-License-Identifier: AGPL-3.0-only
+# SPDX-License-Identifier: Apache-2.0
 """Machine-checkable promote decision for the agentic pipeline (v0.5).
 
 Reads the artifacts produced by the verifier, critic, drift-detector,

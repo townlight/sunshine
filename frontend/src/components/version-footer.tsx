@@ -21,5 +21,5 @@ export function VersionFooter() {
     };
   }, []);
 
-  return <span className="truncate">Townlight Records v{version} &middot; AGPL-3.0</span>;
+  return <span className="truncate">Townlight Records v{version} &middot; Code: Apache-2.0 · Documents: CC BY 4.0</span>;
 }
