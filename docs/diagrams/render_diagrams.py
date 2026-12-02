@@ -1,18 +1,20 @@
 """
 render_diagrams.py
 Generates six SVG and PNG architecture diagrams for Townlight Records.
-Requires ReportLab and PyMuPDF. PNGs render from the generated SVG at 144 DPI;
-any failed output raises an error instead of leaving an apparently successful run.
+Requires ReportLab and pypdfium2 (Pillow ships with ReportLab). PNGs render from
+the drawing through an intermediate PDF at 144 DPI; any failed output raises an
+error instead of leaving an apparently successful run.
 
 Output directory: same directory as this script.
 """
 
+import io
 import os
 
 from reportlab.graphics.shapes import (
     Drawing, Rect, String, Line, Group, Polygon
 )
-from reportlab.graphics import renderSVG
+from reportlab.graphics import renderPDF, renderSVG
 from reportlab.lib.colors import HexColor, white, black
 
 # ---------------------------------------------------------------------------
@@ -136,12 +138,19 @@ def write_diagram(drawing, name):
     path_svg = os.path.join(OUT_DIR, name + ".svg")
     renderSVG.drawToFile(drawing, path_svg)
     print(f"Generated: {path_svg}")
-    import pymupdf
     path_png = os.path.join(OUT_DIR, name + ".png")
-    with pymupdf.open(path_svg) as source:
-        pdf = source.convert_to_pdf()
-    with pymupdf.open("pdf", pdf) as document:
-        document[0].get_pixmap(dpi=144).save(path_png)
+    # The drawing renders to PDF in points (72 per inch); rasterise at twice
+    # that size for the 144 DPI PNGs the docs use.
+    buffer = io.BytesIO()
+    renderPDF.drawToFile(drawing, buffer)
+    import pypdfium2
+    document = pypdfium2.PdfDocument(buffer.getvalue())
+    try:
+        page = document[0]
+        bitmap = page.render(scale=144 / 72)
+        bitmap.to_pil().save(path_png)
+    finally:
+        document.close()
     print(f"Generated: {path_png}")
 
 
