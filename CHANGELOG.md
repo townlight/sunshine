@@ -1,5 +1,7 @@
 # Changelog
 
+- License: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.
+
 ## 1.8.0.dev3 - Windows maintenance
 
 Remove unused authentication dependencies; direct Windows installation to the signed Suite MSI.

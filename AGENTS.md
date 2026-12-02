@@ -32,7 +32,7 @@ is authorized by this file. Remote publication requires its separate approval.
 ## Project
 
 Open-source, locally-hosted AI system for municipal open records request processing.
-AGPL-3.0 licensed. Python/FastAPI backend, React/shadcn/ui frontend, PostgreSQL+pgvector, Ollama.
+Apache-2.0 licensed. Python/FastAPI backend, React/shadcn/ui frontend, PostgreSQL+pgvector, Ollama.
 
 ## Testing Requirements
 

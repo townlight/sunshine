@@ -55,7 +55,7 @@ All data processed by Townlight Records remains within {{CITY_NAME}}'s physical 
 
 ## 4. Software Transparency
 
-Townlight Records is open-source software licensed under the AGPL-3.0. The source code is publicly available for inspection, audit, and independent review. {{CITY_NAME}} welcomes public scrutiny of the tools used in records management.
+Townlight Records is open-source software licensed under the Apache License, Version 2.0. The source code is publicly available for inspection, audit, and independent review. {{CITY_NAME}} welcomes public scrutiny of the tools used in records management.
 
 ## 5. Contact Information
 
@@ -73,4 +73,4 @@ Any requester may ask that their records request be processed without AI assista
 
 > **Disclaimer:** Consult your city attorney before adoption. This disclosure template is a starting point and should be adapted to your jurisdiction's specific legal requirements, policies, and operational context.
 
-Template provided by Townlight Records (AGPL-3.0).
+Template provided by Townlight Records (Apache-2.0).

@@ -132,4 +132,4 @@ I certify that this impact assessment accurately describes {{CITY_NAME}}'s deplo
 
 > **Disclaimer:** Consult your city attorney before adoption. This impact assessment template is a starting point. While Townlight Records is designed to fall outside the Colorado AI Act's high-risk classification, your jurisdiction should independently evaluate its obligations under applicable law.
 
-Template provided by Townlight Records (AGPL-3.0).
+Template provided by Townlight Records (Apache-2.0).

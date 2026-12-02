@@ -130,4 +130,4 @@ Signature: ___________________________
 
 > **Disclaimer:** Consult your city attorney before adoption. This attestation template is a starting point. Your jurisdiction may have additional data residency, security, or compliance requirements that should be incorporated.
 
-Template provided by Townlight Records (AGPL-3.0).
+Template provided by Townlight Records (Apache-2.0).
