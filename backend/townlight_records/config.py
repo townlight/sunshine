@@ -61,6 +61,11 @@ class Settings(BaseSettings):
 
     testing: bool = False
 
+    # P2-S5B: signed audit checkpoints. Both must be set for checkpoint
+    # creation; verification only needs the matching public key.
+    audit_checkpoint_key_file: str = ""
+    audit_checkpoint_key_password_file: str = ""
+
     # Deployment/tenant scope for TownlightCore department authority (see
     # townlight_core.auth.department_scope). Configured server-side by the operator;
     # Records never derives it from a request. Empty = deny all staff reads that
