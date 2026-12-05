@@ -109,8 +109,18 @@ async def lifespan(app: FastAPI):
         else:
             await run_first_boot_seeds(session, admin.id)
 
-    yield
-    await engine.dispose()
+    # P2-S5D: sign audit checkpoints on a fixed cadence while the app runs.
+    from townlight_records.audit.checkpoint_schedule import (
+        start_checkpoint_schedule,
+        stop_checkpoint_schedule,
+    )
+
+    checkpoint_task = await start_checkpoint_schedule()
+    try:
+        yield
+    finally:
+        await stop_checkpoint_schedule(checkpoint_task)
+        await engine.dispose()
 
 
 def create_app(
