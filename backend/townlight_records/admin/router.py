@@ -6,6 +6,7 @@ from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.auth.dependencies import require_role
+from townlight_records.auth.department_grant_sync import sync_user_department_grants
 from townlight_records.config import APP_VERSION, settings
 from townlight_records.database import get_async_session
 from townlight_records.models.audit import AuditLog
@@ -158,6 +159,14 @@ async def create_user(
     except Exception as e:
         raise _HTTPException(status_code=400, detail=str(e))
 
+    await sync_user_department_grants(
+        session,
+        created,
+        scope_id=settings.authority_scope_id,
+        recorded_by=user.email,
+    )
+    await session.commit()
+
     return AdminUserCreateResponse(
         id=str(created.id),
         email=created.email,
@@ -213,6 +222,16 @@ async def update_user(
                 detail="Cannot deactivate your own account.",
             )
         target.is_active = body.is_active
+
+    if body.role is not None or body.department_id is not None:
+        # Same transaction as the access change: the grant ledger must never
+        # disagree with users.department_id / users.role.
+        await sync_user_department_grants(
+            session,
+            target,
+            scope_id=settings.authority_scope_id,
+            recorded_by=user.email,
+        )
 
     await session.commit()
     await session.refresh(target)
