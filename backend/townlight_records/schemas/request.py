@@ -40,11 +40,13 @@ class RequestRead(BaseModel):
     scope_assessment: str | None = None
     closed_at: datetime | None = None
     closure_reason: str | None = None
+    version: int = 1
 
     model_config = {"from_attributes": True}
 
 
 class RequestUpdate(BaseModel):
+    expected_version: int | None = None
     description: str | None = None
     status: RequestStatus | None = None
     assigned_to: uuid.UUID | None = None

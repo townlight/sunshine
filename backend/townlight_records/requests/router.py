@@ -8,7 +8,7 @@ import logging
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import select, func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
@@ -207,10 +207,32 @@ async def get_request(
     return req
 
 
+EDIT_CONFLICT_MESSAGE = "This request was changed by someone else. Reload it and try again."
+
+
+def _expected_version_from_if_match(value: str) -> int | None:
+    """Read the version number out of an If-Match header (``"3"``, ``3`` or ``W/"3"``).
+
+    ``*`` means "the request must exist", which carries no version, so it is
+    treated as no version sent.
+    """
+    raw = value.strip()
+    if raw == "*":
+        return None
+    if raw[:2].upper() == "W/":
+        raw = raw[2:].strip()
+    raw = raw.strip('"').strip()
+    try:
+        return int(raw)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid If-Match header")
+
+
 @router.patch("/{request_id}", response_model=RequestRead)
 async def update_request(
     request_id: uuid.UUID,
     data: RequestUpdate,
+    request: Request,
     session: AsyncSession = Depends(get_async_session),
     user: User = Depends(require_role(UserRole.STAFF)),
 ):
@@ -220,6 +242,44 @@ async def update_request(
     require_department_or_404(user, req.department_id, "Request not found")
     from townlight_records.requests.planning_sources import validate_request
     await validate_request(session, req.id)
+
+    # One edit rule: the save names the version it read. The increment and the
+    # comparison happen in one UPDATE, so a save based on an older read matches
+    # no row and is refused; nothing else is written for it.
+    expected_version = data.expected_version
+    if expected_version is None:
+        if_match = request.headers.get("if-match")
+        if if_match is not None:
+            expected_version = _expected_version_from_if_match(if_match)
+    if expected_version is None:
+        logger.warning(
+            "PATCH /requests/%s sent without expected_version; saving without a conflict check",
+            request_id,
+        )
+        version_bump = update(RecordsRequest).where(RecordsRequest.id == request_id)
+    else:
+        version_bump = update(RecordsRequest).where(
+            RecordsRequest.id == request_id,
+            RecordsRequest.version == expected_version,
+        )
+    bumped = await session.execute(
+        version_bump.values(version=RecordsRequest.version + 1).execution_options(
+            synchronize_session=False
+        )
+    )
+    if bumped.rowcount == 0:
+        await session.rollback()
+        current_version = await session.scalar(
+            select(RecordsRequest.version).where(RecordsRequest.id == request_id)
+        )
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "code": "edit_conflict",
+                "message": EDIT_CONFLICT_MESSAGE,
+                "current_version": current_version,
+            },
+        )
 
     if data.status is not None and data.status != req.status:
         valid = VALID_TRANSITIONS.get(req.status, set())

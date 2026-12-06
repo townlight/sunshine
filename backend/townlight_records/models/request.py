@@ -76,6 +76,11 @@ class RecordsRequest(Base):
     approved_response_sha256: Mapped[str | None] = mapped_column(String(64))
     fulfilled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
+    # Optimistic-lock counter. Every successful edit increments it; a save that
+    # names an older version is refused so one staff member cannot silently
+    # overwrite another's edit.
+    version: Mapped[int] = mapped_column(Integer, nullable=False, server_default="1", default=1)
+
 
 class RequestDocument(Base):
     __tablename__ = "request_documents"
