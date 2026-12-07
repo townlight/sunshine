@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/townlight/core.git",
-  "commit": "8aeabfb3af606c3b174f608e3b890ea69db33f1f",
+  "commit": "6e2e3bb60e668e0d058868edbb6640b2941faf7c",
   "distribution": "townlight-core",
   "version": "1.3.0.dev2",
   "import_package": "townlight_core"
