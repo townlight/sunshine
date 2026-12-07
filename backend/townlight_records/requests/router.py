@@ -126,9 +126,8 @@ async def list_requests(
     stmt = stmt.offset(offset).limit(limit)
     result = await session.execute(stmt)
     rows = result.scalars().all()
-    from townlight_records.requests.planning_sources import validate_request
-    for row in rows:
-        await validate_request(session, row.id)
+    from townlight_records.requests.planning_sources import validate_requests
+    await validate_requests(session, [row.id for row in rows])
     return rows
 
 
