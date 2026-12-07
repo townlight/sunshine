@@ -1741,7 +1741,10 @@ export interface components {
         };
         /** Body_upload_file_datasources_upload_post */
         Body_upload_file_datasources_upload_post: {
-            /** File */
+            /**
+             * File
+             * Format: binary
+             */
             file: string;
         };
         /** CityProfileCreate */
