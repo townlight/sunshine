@@ -165,6 +165,7 @@ async def test_invalid_command_and_money_accept_no_partial_work(native_api):
 @pytest.mark.asyncio
 async def test_existing_web_writer_cannot_leave_native_approval_on_replaced_text(native_api):
     """The shared row must not acquire an approval bypass through another writer."""
+    from starlette.requests import Request
     from townlight_records.requests.router import update_request
 
     _ = native_api
@@ -180,8 +181,13 @@ async def test_existing_web_writer_cannot_leave_native_approval_on_replaced_text
         session.add(req)
         await session.commit()
         request_id = req.id
-        await update_request(request_id, RequestUpdate(response_draft="Replacement text"),
-                             session=session, user=actor)
+        await update_request(
+            request_id,
+            RequestUpdate(response_draft="Replacement text"),
+            Request({"type": "http", "method": "PATCH", "path": "/", "headers": []}),
+            session=session,
+            user=actor,
+        )
     async with session_factory() as session:
         saved = await session.get(RecordsRequest, request_id)
         assert saved.approved_at is None

@@ -8,7 +8,7 @@ described in ADR-0003 §4:
   ``alembic_version`` heads stamped at the expected revisions.
 * **Gate 2 (upgrade-from-v1.3)** — Postgres seeded with records HEAD 019 and
   townlight_core stamped at the v1.3.0 starting baseline (``townlight_core_0001_baseline_v1``)
-  → ``alembic upgrade head`` → records head advances to 020, townlight_core head
+  → ``alembic upgrade head`` → records head advances to 030, townlight_core head
   advances to ``townlight_core_0002_llm``, prompt_templates schema evolves per the
   Phase 2 delta.
 * **Gate 3 (reapplication idempotent)** — fully migrated DB → ``alembic
@@ -100,7 +100,7 @@ TOWNLIGHT_CORE_BASELINE_REV: Final[str] = {
     "1.2.0": "townlight_core_0002",
     "1.2.1": "townlight_core_0003",
     "1.3.0.dev1": "townlight_core_0009",
-    "1.3.0.dev2": "townlight_core_0009",
+    "1.3.0.dev2": "townlight_core_0013",
 }[version("townlight_core")]
 
 # v1.3.0 operator's townlight_core-side starting revision. v1.3.0 shipped with
@@ -109,9 +109,9 @@ TOWNLIGHT_CORE_BASELINE_REV: Final[str] = {
 # alembic_version_townlight_core so the upgrade path runs from a properly stamped
 # starting point — a real v1.3.0 operator's DB always has this row.
 TOWNLIGHT_CORE_V1_3_0_STARTING_REV: Final[str] = "townlight_core_0001"
-# Records adds migrations 022 through 028 after first-login
+# Records adds migrations 022 through 030 after first-login
 # hardening. The historical v1.3.0 fixture still starts at 019.
-RECORDS_HEAD_REV: Final[str] = "028_document_file_size_bigint"
+RECORDS_HEAD_REV: Final[str] = "030_request_version"
 
 # v1.3.0 tag's records-side alembic head, captured 2026-04-25 from the v1.3.0
 # git worktree using a Postgres testcontainer + pg_dump --schema-only. Source of
@@ -403,9 +403,9 @@ def test_gate2_upgrade_from_v1_3(v1_3_0_real_schema_db: str) -> None:
       * No errors during upgrade (idempotency guards correctly no-op every
         shared-table create_*, the records chain doesn't try to re-create
         anything that already exists from the v1.3.0 dump).
-      * Records head moves from 019 → 020 (the consumer_app data backfill).
-        The 020 revision is data-only — no schema change — so column-set
-        fidelity is preserved.
+      * Records head moves from 019 → 030 (the consumer_app data backfill and
+        later Phase 2 revisions). The data-only revisions add no columns to the
+        shared tables, so column-set fidelity is preserved.
       * Civiccore head advances from townlight_core_0001_baseline_v1 →
         townlight_core_0002_llm — proves the townlight_core runner actually executed
         during the upgrade and advanced from the v1.3.0 starting baseline to
@@ -455,7 +455,7 @@ def test_gate2_upgrade_from_v1_3(v1_3_0_real_schema_db: str) -> None:
         records_head = _alembic_version(post, "alembic_version")
         assert records_head == RECORDS_HEAD_REV, (
             f"Gate 2: records head must advance to {RECORDS_HEAD_REV!r} "
-            f"(Phase 2's 020 consumer_app backfill applied on top of 019); "
+            f"(Phase 2's migration chain through 030 applied on top of 019); "
             f"got {records_head!r}."
         )
 
