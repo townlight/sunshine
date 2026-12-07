@@ -126,6 +126,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit/checkpoints": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audit Checkpoints */
+        get: operations["list_audit_checkpoints_audit_checkpoints_get"];
+        put?: never;
+        /** Create Audit Checkpoint */
+        post: operations["create_audit_checkpoint_audit_checkpoints_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit/checkpoints/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify Audit Checkpoint */
+        post: operations["verify_audit_checkpoint_audit_checkpoints_verify_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit/export": {
         parameters: {
             query?: never;
@@ -1616,6 +1651,35 @@ export interface components {
             /** Error Message */
             error_message: string;
         };
+        /** AuditCheckpointRead */
+        AuditCheckpointRead: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Entry Count */
+            entry_count: number;
+            /** Head Hash */
+            head_hash: string;
+            /** Key Id */
+            key_id: string;
+            /** Signature */
+            signature: string;
+        };
+        /** AuditCheckpointVerification */
+        AuditCheckpointVerification: {
+            /** Is Valid */
+            is_valid: boolean;
+            /** Entries Checked */
+            entries_checked: number;
+            /** Checkpoint Id */
+            checkpoint_id: number | null;
+            /** Error Message */
+            error_message: string;
+        };
         /** AuditLogRead */
         AuditLogRead: {
             /** Id */
@@ -2860,6 +2924,11 @@ export interface components {
             closed_at?: string | null;
             /** Closure Reason */
             closure_reason?: string | null;
+            /**
+             * Version
+             * @default 1
+             */
+            version: number;
         };
         /** RequestStats */
         RequestStats: {
@@ -2881,6 +2950,8 @@ export interface components {
         RequestStatus: "received" | "clarification_needed" | "assigned" | "searching" | "in_review" | "ready_for_release" | "drafted" | "approved" | "fulfilled" | "closed";
         /** RequestUpdate */
         RequestUpdate: {
+            /** Expected Version */
+            expected_version?: number | null;
             /** Description */
             description?: string | null;
             status?: components["schemas"]["RequestStatus"] | null;
@@ -3818,6 +3889,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuditChainVerification"];
+                };
+            };
+        };
+    };
+    list_audit_checkpoints_audit_checkpoints_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointRead"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_audit_checkpoint_audit_checkpoints_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointRead"];
+                };
+            };
+        };
+    };
+    verify_audit_checkpoint_audit_checkpoints_verify_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditCheckpointVerification"];
                 };
             };
         };
