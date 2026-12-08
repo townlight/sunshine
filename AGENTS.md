@@ -11,7 +11,7 @@ and source tests do not establish installed behavior or delivery.
 The principal distribution is `townlight-records` 1.8.0.dev2, imported as
 `townlight_records` from `backend/townlight_records`. The public ASGI object is
 `townlight_records.main:app`; Celery uses `townlight_records.worker`.
-Core is `townlight-core==1.3.0.dev2`, pinned by full commit in
+Core is `townlight-core==1.3.0.dev3`, pinned by full commit in
 `config/core-source.json`. `scripts/install-core-candidate.py` builds that source
 wheel before package installation. Never relabel an old release artifact.
 

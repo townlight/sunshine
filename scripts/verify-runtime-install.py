@@ -29,8 +29,8 @@ def main() -> int:
                         help='Exact new Core wheel built for this coordinated candidate')
     args = parser.parse_args()
     core_wheel = args.core_wheel.resolve(strict=True)
-    if core_wheel.name != 'townlight_core-1.3.0.dev2-py3-none-any.whl':
-        parser.error('Expected the coordinated townlight-core 1.3.0.dev2 wheel')
+    if core_wheel.name != 'townlight_core-1.3.0.dev3-py3-none-any.whl':
+        parser.error('Expected the coordinated townlight-core 1.3.0.dev3 wheel')
     print('Core wheel SHA256:', hashlib.sha256(core_wheel.read_bytes()).hexdigest())
     with tempfile.TemporaryDirectory(prefix="townlight_records-runtime-install-") as tmp:
         tmpdir = Path(tmp)
@@ -82,7 +82,7 @@ def main() -> int:
                 "from townlight_records.config import APP_VERSION; "
                 "from importlib.metadata import version; "
                 "assert APP_VERSION == version('townlight-records') == '1.8.0.dev2'; "
-                "assert version('townlight-core') == '1.3.0.dev2'; "
+                "assert version('townlight-core') == '1.3.0.dev3'; "
                 "from fastapi.testclient import TestClient; "
                 "r=TestClient(app).get('/health'); "
                 "assert r.status_code == 200, r.text; "

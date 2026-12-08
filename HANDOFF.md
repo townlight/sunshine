@@ -1,7 +1,7 @@
 # Townlight Records — current candidate handoff
 
 The coordinated naming candidate is 1.8.0.dev2 (`townlight_records`) with Core
-1.3.0.dev2. Follow [AGENTS.md](AGENTS.md), the [current manual](USER-MANUAL.md),
+1.3.0.dev3. Follow [AGENTS.md](AGENTS.md), the [current manual](USER-MANUAL.md),
 and the [specification/source map](docs/UNIFIED-SPEC.md). Source and package checks
 do not establish signed Windows installer acceptance. Windows MSI 1.8.1.1 is [published](https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.8.1.1). Its [acceptance summary](https://github.com/townlight/townlight/releases/download/townlight-windows-v1.8.1.1/ACCEPTANCE-Windows-1.8.1.1.md) identifies the tested workflows and limits; standalone source checks remain separate.
 
