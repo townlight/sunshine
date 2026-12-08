@@ -100,7 +100,7 @@ TOWNLIGHT_CORE_BASELINE_REV: Final[str] = {
     "1.2.0": "townlight_core_0002",
     "1.2.1": "townlight_core_0003",
     "1.3.0.dev1": "townlight_core_0009",
-    "1.3.0.dev2": "townlight_core_0013",
+    "1.3.0.dev2": "townlight_core_0009",
     "1.3.0.dev3": "townlight_core_0013",
 }[version("townlight_core")]
 
