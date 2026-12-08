@@ -592,6 +592,108 @@
         ]
       }
     },
+    "/audit/checkpoints": {
+      "post": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Create Audit Checkpoint",
+        "operationId": "create_audit_checkpoint_audit_checkpoints_post",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckpointRead"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "List Audit Checkpoints",
+        "operationId": "list_audit_checkpoints_audit_checkpoints_get",
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 50,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/AuditCheckpointRead"
+                  },
+                  "title": "Response List Audit Checkpoints Audit Checkpoints Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/audit/checkpoints/verify": {
+      "post": {
+        "tags": [
+          "audit"
+        ],
+        "summary": "Verify Audit Checkpoint",
+        "operationId": "verify_audit_checkpoint_audit_checkpoints_verify_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditCheckpointVerification"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "OAuth2PasswordBearer": []
+          }
+        ]
+      }
+    },
     "/audit/export": {
       "get": {
         "tags": [
@@ -5735,6 +5837,80 @@
         ],
         "title": "AuditChainVerification"
       },
+      "AuditCheckpointRead": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "entry_count": {
+            "type": "integer",
+            "title": "Entry Count"
+          },
+          "head_hash": {
+            "type": "string",
+            "title": "Head Hash"
+          },
+          "key_id": {
+            "type": "string",
+            "title": "Key Id"
+          },
+          "signature": {
+            "type": "string",
+            "title": "Signature"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "created_at",
+          "entry_count",
+          "head_hash",
+          "key_id",
+          "signature"
+        ],
+        "title": "AuditCheckpointRead"
+      },
+      "AuditCheckpointVerification": {
+        "properties": {
+          "is_valid": {
+            "type": "boolean",
+            "title": "Is Valid"
+          },
+          "entries_checked": {
+            "type": "integer",
+            "title": "Entries Checked"
+          },
+          "checkpoint_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checkpoint Id"
+          },
+          "error_message": {
+            "type": "string",
+            "title": "Error Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "is_valid",
+          "entries_checked",
+          "checkpoint_id",
+          "error_message"
+        ],
+        "title": "AuditCheckpointVerification"
+      },
       "AuditLogRead": {
         "properties": {
           "id": {
@@ -5898,6 +6074,7 @@
         "properties": {
           "file": {
             "type": "string",
+            "format": "binary",
             "contentMediaType": "application/octet-stream",
             "title": "File"
           }
@@ -9172,6 +9349,11 @@
               }
             ],
             "title": "Closure Reason"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "default": 1
           }
         },
         "type": "object",
@@ -9240,6 +9422,17 @@
       },
       "RequestUpdate": {
         "properties": {
+          "expected_version": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected Version"
+          },
           "description": {
             "anyOf": [
               {

@@ -8,11 +8,36 @@ from dataclasses import dataclass
 import hashlib
 import hmac
 import json
+import logging
 from pathlib import Path
 import time
 
+logger = logging.getLogger(__name__)
 
-_ROLE_MODULES: dict[str, frozenset[str] | None] = {
+
+# The one place Records' module ids join Core's role registry. Records names a
+# module ``townlight_<name>``; Core's registry currently uses the same names, so
+# every entry is an identity mapping today. If either side renames a module, the
+# translation changes here and nowhere else.
+_CORE_MODULE_TO_RECORDS: dict[str, str] = {
+    "townlight_meetings": "townlight_meetings",
+    "townlight_notice": "townlight_notice",
+    "townlight_access": "townlight_access",
+    "townlight_311": "townlight_311",
+    "townlight_comms": "townlight_comms",
+    "townlight_parks": "townlight_parks",
+    "townlight_utilities": "townlight_utilities",
+    "townlight_library": "townlight_library",
+    "townlight_elections": "townlight_elections",
+    "townlight_records": "townlight_records",
+    "townlight_code": "townlight_code",
+}
+
+# Frozen copy of the five-role map this module used before it read Core's
+# registry. It is the fallback only when the pinned Core has no registry yet.
+# Remove it when the Phase 2 release pins a Core that ships
+# ``townlight_core.auth.roles``.
+_FROZEN_ROLE_MODULES: dict[str, frozenset[str] | None] = {
     "local-admin": None,
     "city-staff": None,
     "clerk": frozenset(
@@ -31,6 +56,51 @@ _ROLE_MODULES: dict[str, frozenset[str] | None] = {
     "records-staff": frozenset({"townlight_records"}),
     "code-staff": frozenset({"townlight_code"}),
 }
+
+# Sentinel: the role is not in the registry (or the frozen fallback).
+_UNKNOWN_ROLE = object()
+
+_frozen_copy_warned = False
+
+
+def _frozen_role_modules(role: str):
+    global _frozen_copy_warned
+    if not _frozen_copy_warned:
+        _frozen_copy_warned = True
+        logger.warning(
+            "townlight_core.auth.roles is unavailable (pinned Core predates it); "
+            "using the frozen staff role map. This fallback is removed at the "
+            "Phase 2 release."
+        )
+    if role not in _FROZEN_ROLE_MODULES:
+        return _UNKNOWN_ROLE
+    return _FROZEN_ROLE_MODULES[role]
+
+
+def _role_module_policy(role: str):
+    """Return the modules ``role`` may open: None = all, a frozenset, or unknown.
+
+    The registry is imported inside the function because Records still runs on
+    the pinned pre-registry Core until the Phase 2 release.
+    """
+    try:
+        from townlight_core.auth.roles import ALL_MODULES, get_role
+    except ImportError:
+        return _frozen_role_modules(role)
+    try:
+        registered = get_role(role)
+    except (KeyError, TypeError):
+        return _UNKNOWN_ROLE
+    if ALL_MODULES in registered.modules:
+        return None
+    return frozenset(
+        _CORE_MODULE_TO_RECORDS.get(module_id, module_id)
+        for module_id in registered.modules
+    )
+
+
+def _role_is_known(role: str) -> bool:
+    return _role_module_policy(role) is not _UNKNOWN_ROLE
 
 
 def validate_native_public_proof(proof: str | None, *, profile_root: Path) -> None:
@@ -57,9 +127,9 @@ class NativeDesktopPrincipal:
     expires_at_unix_seconds: int
 
     def allows_module(self, module_id: str) -> bool:
-        if self.role not in _ROLE_MODULES:
+        modules = _role_module_policy(self.role)
+        if modules is _UNKNOWN_ROLE:
             return False
-        modules = _ROLE_MODULES[self.role]
         return modules is None or module_id in modules
 
 
@@ -116,8 +186,8 @@ def validate_native_session(
         role = session["role"]
         expiry = session["expires_at_unix_seconds"]
         if (not isinstance(email, str) or not email.strip()
-                or role not in _ROLE_MODULES or type(expiry) is not int
-                or not 0 <= expiry <= (2**64 - 1)):
+                or not isinstance(role, str) or not _role_is_known(role)
+                or type(expiry) is not int or not 0 <= expiry <= (2**64 - 1)):
             raise ValueError("Invalid native session fields")
         now = int(time.time()) if now_unix_seconds is None else now_unix_seconds
         if expiry <= now:

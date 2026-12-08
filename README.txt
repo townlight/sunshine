@@ -517,7 +517,7 @@ In a new Windows virtual environment, replace the example wheel-directory path w
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     $candidateWheels = (Resolve-Path 'C:\path\to\candidate-wheels').Path
-    python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev2-py3-none-any.whl')
+    python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev3-py3-none-any.whl')
     python -m pip install (Join-Path $candidateWheels 'townlight_records-1.8.0.dev2-py3-none-any.whl')
     python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 

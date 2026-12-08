@@ -1,7 +1,18 @@
-from fastapi import APIRouter, Depends
+from datetime import datetime
+
+from fastapi import APIRouter, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from townlight_records.audit.checkpoints import (
+    CheckpointError,
+    CheckpointNotConfiguredError,
+    create_checkpoint,
+    list_checkpoints,
+    load_public_key,
+    verify_latest,
+)
 from townlight_records.audit.logger import verify_chain
 from townlight_records.auth.dependencies import require_role
 from townlight_records.database import get_async_session
@@ -10,6 +21,24 @@ from townlight_records.models.user import User, UserRole
 from townlight_records.schemas.audit import AuditChainVerification, AuditLogQuery, AuditLogRead
 
 router = APIRouter(prefix="/audit", tags=["audit"])
+
+
+class AuditCheckpointRead(BaseModel):
+    id: int
+    created_at: datetime
+    entry_count: int
+    head_hash: str
+    key_id: str
+    signature: str
+
+    model_config = {"from_attributes": True}
+
+
+class AuditCheckpointVerification(BaseModel):
+    is_valid: bool
+    entries_checked: int
+    checkpoint_id: int | None
+    error_message: str
 
 
 @router.get("/logs", response_model=list[AuditLogRead])
@@ -44,6 +73,62 @@ async def verify_audit_chain(
     is_valid, count, error = await verify_chain(session)
     return AuditChainVerification(
         is_valid=is_valid, entries_checked=count, error_message=error
+    )
+
+
+@router.post(
+    "/checkpoints",
+    response_model=AuditCheckpointRead,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_audit_checkpoint(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.ADMIN)),
+):
+    try:
+        return await create_checkpoint(session)
+    except CheckpointNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except CheckpointError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+
+@router.get("/checkpoints", response_model=list[AuditCheckpointRead])
+async def list_audit_checkpoints(
+    limit: int = 50,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.ADMIN)),
+):
+    limit = max(1, min(limit, 200))
+    return await list_checkpoints(session, limit=limit)
+
+
+@router.post("/checkpoints/verify", response_model=AuditCheckpointVerification)
+async def verify_audit_checkpoint(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.ADMIN)),
+):
+    try:
+        public_key = load_public_key()
+    except CheckpointNotConfiguredError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc)
+        ) from exc
+    except CheckpointError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)
+        ) from exc
+
+    result = await verify_latest(session, public_key)
+    return AuditCheckpointVerification(
+        is_valid=result.is_valid,
+        entries_checked=result.entries_checked,
+        checkpoint_id=result.checkpoint_id,
+        error_message=result.error_message,
     )
 
 

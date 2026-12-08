@@ -107,7 +107,7 @@ jobs:
         uses: actions/checkout@v6
         with:
           repository: townlight/core
-          ref: 3021821bf9a92c790a399ad12aed821d65b09105
+          ref: 1df4f23a6b5a548049374fe2a11f7573cb9c663a
           path: .ci-siblings/core
 
       - name: Check out pinned Notice

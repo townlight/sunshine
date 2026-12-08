@@ -26,12 +26,12 @@ def _write_umbrella_fixture(root: Path) -> None:
                     }
                 ],
                 "modules": [
-                    {"id": "townlight_core", "current_version": "1.3.0.dev2", "selectable": False},
+                    {"id": "townlight_core", "current_version": "1.3.0.dev3", "selectable": False},
                     {
                         "id": "townlight_records",
                         "current_version": "1.8.0.dev2",
                         "selectable": True,
-                        "townlight_core_requirement": "1.3.0.dev2",
+                        "townlight_core_requirement": "1.3.0.dev3",
                         "dependencies": ["townlight_core"],
                     },
                     {
@@ -49,7 +49,7 @@ def _write_umbrella_fixture(root: Path) -> None:
         "\n".join(
             [
                 "| Records | townlight-records | 1.8.0.dev2 |",
-                "Townlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev2",
+                "Townlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev3",
                 "Package workflow proof and source-only checks do not certify an installer.",
                 "new empty database and fresh profile",
                 "No in-place upgrade or import shim is supported.",

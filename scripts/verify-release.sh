@@ -245,7 +245,7 @@ else
 fi
 
 info "9. runtime install proof"
-CORE_WHEEL="$REPO_ROOT/.candidate-wheels/townlight_core-1.3.0.dev2-py3-none-any.whl"
+CORE_WHEEL="$REPO_ROOT/.candidate-wheels/townlight_core-1.3.0.dev3-py3-none-any.whl"
 if [ ! -f "$CORE_WHEEL" ] && [ -n "$PYTHON_CMD" ]; then
     $PYTHON_CMD -m pip install build
     $PYTHON_CMD "$REPO_ROOT/scripts/install-core-candidate.py" --wheel-output "$REPO_ROOT/.candidate-wheels"

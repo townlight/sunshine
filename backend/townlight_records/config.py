@@ -61,6 +61,15 @@ class Settings(BaseSettings):
 
     testing: bool = False
 
+    # P2-S5B: signed audit checkpoints. Both must be set for checkpoint
+    # creation; verification only needs the matching public key.
+    audit_checkpoint_key_file: str = ""
+    audit_checkpoint_key_password_file: str = ""
+
+    # P2-S5D: how often Records signs a checkpoint of its audit chain on its
+    # own, in hours. 0 disables the scheduled checkpoint loop.
+    audit_checkpoint_interval_hours: int = 24
+
     # Deployment/tenant scope for TownlightCore department authority (see
     # townlight_core.auth.department_scope). Configured server-side by the operator;
     # Records never derives it from a request. Empty = deny all staff reads that

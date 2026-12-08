@@ -6,6 +6,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.dependencies import require_role
+from townlight_records.auth.department_grant_sync import sync_user_department_grants
+from townlight_records.config import settings
 from townlight_records.database import get_async_session
 from townlight_records.models.departments import Department
 from townlight_records.models.user import User, UserRole
@@ -30,6 +32,18 @@ async def create_department(
     session.add(dept)
     await session.commit()
     await session.refresh(dept)
+
+    # Every admin may read every department, so each admin's ledger entry must
+    # include the department that was just created.
+    admins = await session.execute(select(User).where(User.role == UserRole.ADMIN))
+    for admin in admins.scalars().all():
+        await sync_user_department_grants(
+            session,
+            admin,
+            scope_id=settings.authority_scope_id,
+            recorded_by=user.email,
+        )
+    await session.commit()
 
     await write_audit_log(
         session=session, action="create_department", resource_type="department",

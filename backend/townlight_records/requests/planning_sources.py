@@ -35,9 +35,28 @@ async def _validate_origin(session, document, origin):
         raise HTTPException(503, f"{origin.capitalize()} evidence unavailable or restricted; no cached release permitted.") from None
 
 
-async def validate_request(session, request_id):
-    documents = (await session.execute(select(Document).join(
+async def validate_requests(session, request_ids):
+    """Recheck the attached documents of several requests in one query.
+
+    Documents for the whole page load with a single ``IN`` query, then each
+    document is validated in turn. Requests are processed in the order given,
+    so the first request (and document) that fails raises the same
+    ``HTTPException`` a per-request ``validate_request`` call would have.
+    An empty page runs no query.
+    """
+    ids = list(dict.fromkeys(request_ids))
+    if not ids:
+        return
+    rows = (await session.execute(select(Document, RequestDocument.request_id).join(
         RequestDocument, RequestDocument.document_id == Document.id
-    ).where(RequestDocument.request_id == request_id))).scalars().all()
-    for document in documents:
-        await validate_document(session, document)
+    ).where(RequestDocument.request_id.in_(ids)))).all()
+    by_request = {request_id: [] for request_id in ids}
+    for document, request_id in rows:
+        by_request[request_id].append(document)
+    for request_id in ids:
+        for document in by_request[request_id]:
+            await validate_document(session, document)
+
+
+async def validate_request(session, request_id):
+    await validate_requests(session, [request_id])
