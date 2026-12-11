@@ -8,34 +8,8 @@ name: CI
 on:
   push:
     branches: [master]
-    paths:
-      - "README*"
-      - "USER-MANUAL*"
-      - "docs/**"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/windows-contracts.yml"
-      - ".github/scripts/prepare-windows-test-db.ps1"
-      - "Dockerfile.*"
-      - "docker-compose.yml"
-      - "backend/**"
-      - "frontend/**"
-      - "docs/openapi.json"
-      - "scripts/**"
   pull_request:
     branches: [master]
-    paths:
-      - "README*"
-      - "USER-MANUAL*"
-      - "docs/**"
-      - ".github/workflows/ci.yml"
-      - ".github/workflows/windows-contracts.yml"
-      - ".github/scripts/prepare-windows-test-db.ps1"
-      - "Dockerfile.*"
-      - "docker-compose.yml"
-      - "backend/**"
-      - "frontend/**"
-      - "docs/openapi.json"
-      - "scripts/**"
   workflow_dispatch: {}
 
 # Cancel outdated runs on the same branch so the queue stays fresh.
@@ -49,6 +23,44 @@ permissions:
   contents: read
 
 jobs:
+  # Docs-only changes start no CI run (docs get push, merge and publish only).
+  changes:
+    name: Detect code changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      code: ${{ steps.diff.outputs.code }}
+    steps:
+      - id: diff
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          PR: ${{ github.event.pull_request.number }}
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: |
+          # code=false only when every changed file is docs. Anything unknown counts as code.
+          docs_re='(\.(md|mdx|rst|docx|pdf)$)|(^|/)(LICENSE|NOTICE)(\.[^/]*)?$|^docs/.*\.(png|jpe?g|svg|gif|webp|html|css)$|^(README|USER-MANUAL)\.txt$'
+          keep_re='(^|/)SKILL\.md$|(^|/)(skills|agents|commands|prompts|references)/|^\.claude/'
+          files=""
+          if [ "$EVENT" = pull_request ] || [ "$EVENT" = pull_request_target ]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --paginate --jq '.[].filename') || files=""
+          elif [ "$EVENT" = push ] && [ -n "$BEFORE" ] && [ "$BEFORE" != 0000000000000000000000000000000000000000 ]; then
+            files=$(gh api "repos/$GITHUB_REPOSITORY/compare/$BEFORE...$SHA" --jq 'if (.files | length) >= 300 then empty else .files[].filename end') || files=""
+          fi
+          code=true
+          if [ -n "$files" ]; then
+            other=$(printf '%s\n' "$files" | grep -Ev "$docs_re" || true)
+            kept=$(printf '%s\n' "$files" | grep -E "$docs_re" | grep -E "$keep_re" || true)
+            if [ -z "$other" ] && [ -z "$kept" ]; then code=false; fi
+          fi
+          echo "Changed files:"; printf '%s\n' "$files" | head -50
+          echo "code=$code" | tee -a "$GITHUB_OUTPUT"
+
   # -------------------------------------------------------------------------
   # Backend — docker-compose parity with AGENTS.md Hard Rule 1a auditor protocol.
   # The auditor runs:
@@ -60,6 +72,8 @@ jobs:
   # run would add ~2 minutes for zero test coverage.
   # -------------------------------------------------------------------------
   backend:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Backend (pytest via docker compose)
     runs-on: ubuntu-latest
     timeout-minutes: 35
@@ -297,6 +311,8 @@ jobs:
   # which run inside the regular pytest job.
   # -------------------------------------------------------------------------
   bootstrap-failure:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: T2C bootstrap-failure smoke test
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -406,6 +422,8 @@ jobs:
   # so the version is pinned here to match local-dev expectations.
   # -------------------------------------------------------------------------
   frontend:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Frontend (vitest + build)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -468,6 +486,8 @@ jobs:
         run: npm run test:e2e
 
   recovery-gates:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Release recovery gates
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -499,6 +519,8 @@ jobs:
   # makes the job RUN; the protection setting makes it BLOCK merges.
   # -------------------------------------------------------------------------
   ruff:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: ruff (lint)
     runs-on: ubuntu-24.04
     timeout-minutes: 5
