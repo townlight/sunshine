@@ -36,11 +36,11 @@ async def test_zoning_native_postgres_import(native_api, monkeypatch):  # noqa: 
             monkeypatch.setattr(logger, "disabled", logger.disabled)
     api, original_proof, actor_id, app = native_api
 
-    from townlight_runtime.code_bridge import router as code_router
-    from townlight_runtime.zoning_bridge import router as zoning_router
-    from townlight_runtime.migrate import _run_alembic
     import townlight_code.main as code
     import townlight_zoning
+    from townlight_runtime.code_bridge import router as code_router
+    from townlight_runtime.migrate import _run_alembic
+    from townlight_runtime.zoning_bridge import router as zoning_router
 
     for cache_name in (
         "_source_registry_repository",
@@ -355,6 +355,7 @@ class FutureDate(date):
 
 async def _check_z3(api, headers, actor_id, app, syncurl, qid):
     import json
+
     from townlight_meetings.meeting_lifecycle import MeetingStore
     from townlight_meetings.public_archive import PublicArchiveRepository
     from townlight_meetings.records_sources import public_documents as meeting_docs
@@ -538,6 +539,7 @@ async def _z3_records(api, headers, app, qid, snapshot):
 
 async def _z3_visibility(api, headers, app, syncurl, qid, snapshot):
     import json
+
     from sqlalchemy import create_engine
     from townlight_code.source_registry import source_registry_records as sourcetable
 

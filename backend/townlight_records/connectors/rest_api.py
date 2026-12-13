@@ -9,7 +9,7 @@ import json
 import logging
 import time
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 import httpx
 
@@ -74,9 +74,9 @@ class RestApiConnector(BaseConnector):
             self._cfg = RestApiConfig(**config)
         else:
             self._cfg = config
-        self._client: Optional[httpx.AsyncClient] = None
+        self._client: httpx.AsyncClient | None = None
         self._authenticated = False
-        self._access_token: Optional[str] = None  # OAuth2 token cache
+        self._access_token: str | None = None  # OAuth2 token cache
 
     @property
     def connector_type(self) -> str:
@@ -136,7 +136,7 @@ class RestApiConnector(BaseConnector):
             )
             self._authenticated = True
             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error("RestApiConnector authentication failed: %s", exc)
             return False
 
@@ -333,7 +333,7 @@ class RestApiConnector(BaseConnector):
                 latency_ms=latency_ms,
                 error_message=f"HTTP {response.status_code}",
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             latency_ms = int((time.monotonic() - start) * 1000)
             return HealthCheckResult(
                 status=HealthStatus.UNREACHABLE,
@@ -343,4 +343,3 @@ class RestApiConnector(BaseConnector):
 
     def close(self) -> None:
         """httpx.AsyncClient is GC-safe; aclose() requires async context."""
-        pass

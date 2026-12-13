@@ -1,12 +1,13 @@
 # backend/tests/test_sync_failures_router.py
 """P7 sync-failures API endpoint tests."""
 import uuid
+
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import text, select, func
+from sqlalchemy import func, select, text
 
-from townlight_records.models.document import DataSource, SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import DataSource, SourceType
 
 
 async def _seed_source(session, source_id: uuid.UUID, name: str, **extra):

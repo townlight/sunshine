@@ -1,7 +1,11 @@
 import pytest
 from httpx import AsyncClient
-from townlight_records.exemptions.engine import scan_chunk_builtin, scan_text_with_regex, scan_text_with_keywords
 
+from townlight_records.exemptions.engine import (
+    scan_chunk_builtin,
+    scan_text_with_keywords,
+    scan_text_with_regex,
+)
 
 # --- Unit Tests: Rules Engine ---
 

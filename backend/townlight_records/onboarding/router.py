@@ -26,16 +26,16 @@ from __future__ import annotations
 
 import logging
 
+from fastapi import APIRouter, Depends
+from pydantic import BaseModel
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 from townlight_core.onboarding import (
     DEFAULT_PROFILE_FIELDS,
     compute_onboarding_status,
     next_profile_prompt,
     parse_profile_answer,
 )
-from fastapi import APIRouter, Depends
-from pydantic import BaseModel
-from sqlalchemy import select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.auth.dependencies import require_role
 from townlight_records.database import get_async_session

@@ -1,11 +1,11 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.auth.dependencies import require_role, require_department_filter
+from townlight_records.auth.dependencies import require_department_filter, require_role
 from townlight_records.database import get_async_session
 from townlight_records.models.departments import Department
 from townlight_records.models.document import DataSource, Document
@@ -68,7 +68,7 @@ async def execute_search(
         try:
             synthesized = await synthesize_answer(req.query, hits)
             ai_generated = True
-        except Exception:
+        except Exception:  # noqa: BLE001
             synthesized = "LLM synthesis unavailable. Review the document excerpts below."
             ai_generated = True
 

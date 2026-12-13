@@ -6,11 +6,11 @@ import uuid
 import pytest
 from sqlalchemy import func, select
 
-from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
 from tests.conftest import test_session_maker as session_factory
-from tests.test_desktop_records import native_api as native_api # noqa: F401
-from tests.test_desktop_session import native_profile as native_profile # noqa: F401
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
 from tests.test_desktop_records_lifecycle import intake, operation
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
+from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
 
 
 def write_test_export(app, plan):

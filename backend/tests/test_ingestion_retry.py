@@ -8,10 +8,12 @@ from httpx import AsyncClient
 async def test_re_ingest_requires_failed_status(client: AsyncClient, admin_token: str):
     """POST /datasources/documents/{id}/re-ingest rejects non-failed docs."""
     import uuid
+
     from sqlalchemy import select
+
     from tests.conftest import test_session_maker
-    from townlight_records.models.user import User
     from townlight_records.models.document import DataSource, Document, IngestionStatus, SourceType
+    from townlight_records.models.user import User
 
     # Seed the state this endpoint rejects directly. Uploading queues unrelated
     # ingestion work and requires the optional standalone Redis deployment.

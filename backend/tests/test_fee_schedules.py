@@ -1,7 +1,6 @@
 import pytest
 from httpx import AsyncClient
 
-
 FEE_SCHEDULE_PAYLOAD = {
     "jurisdiction": "Springfield",
     "fee_type": "per_page",

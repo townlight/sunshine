@@ -4,9 +4,10 @@ Revision ID: 009_fee_waivers
 Revises: 008_extend_status
 Create Date: 2026-04-13
 """
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
+
+from alembic import op
 
 revision = "009_fee_waivers"
 down_revision = "008_extend_status"

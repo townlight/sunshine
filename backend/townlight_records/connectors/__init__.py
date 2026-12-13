@@ -1,8 +1,8 @@
 from townlight_records.connectors.base import BaseConnector
 from townlight_records.connectors.file_system import FileSystemConnector
 from townlight_records.connectors.manual_drop import ManualDropConnector
-from townlight_records.connectors.rest_api import RestApiConnector
 from townlight_records.connectors.odbc import OdbcConnector
+from townlight_records.connectors.rest_api import RestApiConnector
 
 _REGISTRY: dict[str, type[BaseConnector]] = {
     "file_system": FileSystemConnector,
@@ -26,4 +26,4 @@ def get_connector(connector_type: str, config: dict) -> BaseConnector:
     return cls(config)
 
 
-__all__ = ["get_connector", "_REGISTRY"]
+__all__ = ["_REGISTRY", "get_connector"]

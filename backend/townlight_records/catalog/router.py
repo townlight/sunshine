@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.ext.asyncio import AsyncSession
+from townlight_core.catalog import connectors_for, domains, system_catalog
+
 from townlight_records.auth.dependencies import UserRole, require_role
 from townlight_records.catalog.loader import load_catalog
 from townlight_records.database import get_async_session
-from townlight_core.catalog import domains,system_catalog,connectors_for
 
 router=APIRouter(tags=['catalog'])
 

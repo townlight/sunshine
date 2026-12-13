@@ -4,20 +4,21 @@ from collections import defaultdict
 
 from sqlalchemy import select
 
-from townlight_records.desktop_bridge.schemas import RecordsView
-from townlight_records.models.fees import FeeLineItem
-from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
-from townlight_records.models.request_workflow import RequestMessage, RequestPublicStatus, RequestTimeline
-from townlight_records.models.search import SearchQuery, SearchResult
-from townlight_records.models.document import Document
-from townlight_records.models.request import RequestDocument
-from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
-from townlight_records.models.records_artifacts import RequestArtifact
-from townlight_records.models.records_artifacts import RequestPublication
-from townlight_records.models.notifications import NotificationLog
+from townlight_records.desktop_bridge.schemas import RecordsStateRead, RecordsView
 from townlight_records.models.audit import AuditLog
-from townlight_records.models.request import RecordsRequest
-from townlight_records.desktop_bridge.schemas import RecordsStateRead
+from townlight_records.models.document import Document
+from townlight_records.models.fees import FeeLineItem
+from townlight_records.models.notifications import NotificationLog
+from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
+from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
+from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
+from townlight_records.models.request import RecordsRequest, RequestDocument
+from townlight_records.models.request_workflow import (
+    RequestMessage,
+    RequestPublicStatus,
+    RequestTimeline,
+)
+from townlight_records.models.search import SearchQuery, SearchResult
 
 
 def epoch(value):
@@ -37,19 +38,19 @@ async def records_state(session):
                                   .order_by(AuditLog.id.desc()))).scalars().all()
     return RecordsStateRead(
         records_requests=[await request_view(session, req) for req in requests],
-        notification_events=[dict(id=legacy_id(row, "notification"), notification_id=str(row.id),
-                                  module_id=row.module_id, record_id=ids.get(row.request_id, ""),
-                                  audience=row.audience or "", channel=row.channel, subject=row.subject or "",
-                                  body=row.body or "", status=row.status, created_at_unix_seconds=epoch(row.created_at),
-                                  sent_at_unix_seconds=epoch(row.sent_at)) for row in notifications],
-        publication_events=[dict(id=legacy_id(row, "publication"), source_module="townlight_records",
-                                 source_record_id=ids.get(row.request_id, ""), record_type="records-response",
-                                 public_payload=row.payload, payload_hash=row.payload_hash,
-                                 published_at_unix_seconds=epoch(row.created_at)) for row in publications],
-        audit_entries=[dict(id=f"sql-audit-{row.id}", module_id="townlight_records" if row.resource_type == "request" else "townlight_core",
-                            action=row.action, summary=str((row.details or {}).get("note", row.action)),
-                            created_at_unix_seconds=epoch(row.timestamp), previous_hash=row.prev_hash,
-                            entry_hash=row.entry_hash) for row in audit],
+        notification_events=[{"id": legacy_id(row, "notification"), "notification_id": str(row.id),
+                                  "module_id": row.module_id, "record_id": ids.get(row.request_id, ""),
+                                  "audience": row.audience or "", "channel": row.channel, "subject": row.subject or "",
+                                  "body": row.body or "", "status": row.status, "created_at_unix_seconds": epoch(row.created_at),
+                                  "sent_at_unix_seconds": epoch(row.sent_at)} for row in notifications],
+        publication_events=[{"id": legacy_id(row, "publication"), "source_module": "townlight_records",
+                                 "source_record_id": ids.get(row.request_id, ""), "record_type": "records-response",
+                                 "public_payload": row.payload, "payload_hash": row.payload_hash,
+                                 "published_at_unix_seconds": epoch(row.created_at)} for row in publications],
+        audit_entries=[{"id": f"sql-audit-{row.id}", "module_id": "townlight_records" if row.resource_type == "request" else "townlight_core",
+                            "action": row.action, "summary": str((row.details or {}).get("note", row.action)),
+                            "created_at_unix_seconds": epoch(row.timestamp), "previous_hash": row.prev_hash,
+                            "entry_hash": row.entry_hash} for row in audit],
     )
 
 
@@ -90,11 +91,11 @@ async def request_view(session, req):
         copy = await session.scalar(select(RequestReleaseCopy).where(
             RequestReleaseCopy.attachment_id == evidence.id
         ).order_by(RequestReleaseCopy.position.desc()).limit(1))
-        item = dict(id=legacy_id(evidence, "records-document"), attachment_id=str(evidence.id),
-                    title=evidence.title, original_path=evidence.original_path, stored_path=document.source_path,
-                    citation=evidence.citation, sha256=document.file_hash, size_bytes=document.file_size,
-                    status=f"{copy.status} attached" if copy else "attached for response review",
-                    added_by=evidence.added_by, created_at_unix_seconds=epoch(evidence.created_at))
+        item = {"id": legacy_id(evidence, "records-document"), "attachment_id": str(evidence.id),
+                    "title": evidence.title, "original_path": evidence.original_path, "stored_path": document.source_path,
+                    "citation": evidence.citation, "sha256": document.file_hash, "size_bytes": document.file_size,
+                    "status": f"{copy.status} attached" if copy else "attached for response review",
+                    "added_by": evidence.added_by, "created_at_unix_seconds": epoch(evidence.created_at)}
         if copy:
             item.update(release_original_path=copy.original_path, release_stored_path=copy.stored_path,
                         release_file_name=copy.file_name, release_sha256=copy.sha256,

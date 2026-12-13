@@ -6,9 +6,9 @@ via SMTP. Can be called as a Celery task or directly for testing.
 
 import logging
 import smtplib
-from datetime import datetime, timezone
-from email.mime.text import MIMEText
+from datetime import UTC, datetime
 from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -97,10 +97,10 @@ async def deliver_queued_notifications(session: AsyncSession) -> dict:
                 body=entry.body,
             )
             entry.status = "sent"
-            entry.sent_at = datetime.now(timezone.utc)
+            entry.sent_at = datetime.now(UTC)
             sent += 1
             logger.info("Email sent: id=%s to=%s subject=%s", entry.id, entry.recipient_email, entry.subject)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             entry.status = "failed"
             entry.error_message = str(exc)[:500]
             failed += 1

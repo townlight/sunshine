@@ -5,14 +5,6 @@ from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from townlight_records.auth.dependencies import require_role
-from townlight_records.auth.department_grant_sync import sync_user_department_grants
-from townlight_records.config import APP_VERSION, settings
-from townlight_records.database import get_async_session
-from townlight_records.models.audit import AuditLog
-from townlight_records.models.fees import FeeSchedule
-from townlight_records.models.user import User, UserRole
-from townlight_records.schemas.fee_schedule import FeeScheduleCreate, FeeScheduleRead, FeeScheduleUpdate
 # Phase 2 Step 5c: ModelRegistry ORM + pydantic schemas now live in townlight_core.llm.
 # Records-ai keeps its own admin CRUD endpoints (URL-path stable) but uses the
 # townlight_core types directly — chosen over mounting `model_registry_router` to
@@ -23,8 +15,21 @@ from townlight_core.llm.registry import (
     ModelRegistryRead,
     ModelRegistryUpdate,
 )
-from townlight_records.schemas.user import UserRead
+
 from townlight_records.audit.logger import write_audit_log
+from townlight_records.auth.department_grant_sync import sync_user_department_grants
+from townlight_records.auth.dependencies import require_role
+from townlight_records.config import APP_VERSION, settings
+from townlight_records.database import get_async_session
+from townlight_records.models.audit import AuditLog
+from townlight_records.models.fees import FeeSchedule
+from townlight_records.models.user import User, UserRole
+from townlight_records.schemas.fee_schedule import (
+    FeeScheduleCreate,
+    FeeScheduleRead,
+    FeeScheduleUpdate,
+)
+from townlight_records.schemas.user import UserRead
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -61,7 +66,7 @@ async def system_status(
     try:
         await session.execute(select(func.count(User.id)))
         db_status = "connected"
-    except Exception:
+    except Exception:  # noqa: BLE001
         db_status = "error"
 
     result = await session.execute(select(func.count(User.id)))
@@ -74,7 +79,7 @@ async def system_status(
         async with httpx.AsyncClient(timeout=5.0) as client:
             resp = await client.get(f"{settings.ollama_base_url}/api/tags")
             ollama_status = "connected" if resp.status_code == 200 else "error"
-    except Exception:
+    except Exception:  # noqa: BLE001
         ollama_status = "unreachable"
 
     try:
@@ -83,7 +88,7 @@ async def system_status(
         await r.ping()
         redis_status = "connected"
         await r.aclose()
-    except Exception:
+    except Exception:  # noqa: BLE001
         redis_status = "unreachable"
 
     return SystemStatus(
@@ -132,6 +137,7 @@ async def create_user(
 ):
     """Create a new user. Admin only."""
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
+
     from townlight_records.auth.manager import UserManager
     from townlight_records.schemas.user import AdminUserCreate
 
@@ -156,7 +162,7 @@ async def create_user(
     from fastapi import HTTPException as _HTTPException
     try:
         created = await manager.create(user_create)
-    except Exception as e:
+    except Exception as e:  # noqa: BLE001
         raise _HTTPException(status_code=400, detail=str(e))
 
     await sync_user_department_grants(
@@ -274,7 +280,7 @@ async def list_models(
                     for m in data.get("models", [])
                 ]
                 return OllamaStatus(status="connected", models=models)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
 
     return OllamaStatus(status="unreachable", models=[])

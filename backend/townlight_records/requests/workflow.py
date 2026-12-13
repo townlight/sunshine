@@ -4,10 +4,10 @@ Compatibility evidence is explicit and typed. Transactions, authentication and
 native file operations belong to their callers, never to a second state store.
 """
 
-from dataclasses import dataclass
-from datetime import date, datetime, time, timedelta, timezone
-from decimal import Decimal
 import hashlib
+from dataclasses import dataclass
+from datetime import UTC, date, datetime, time, timedelta
+from decimal import Decimal
 
 from sqlalchemy import func, select
 
@@ -15,7 +15,11 @@ from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.fees import FeeLineItem, FeeWaiver
 from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
 from townlight_records.models.request import RecordsRequest, RequestStatus
-from townlight_records.models.request_workflow import RequestMessage, RequestPublicStatus, RequestTimeline
+from townlight_records.models.request_workflow import (
+    RequestMessage,
+    RequestPublicStatus,
+    RequestTimeline,
+)
 from townlight_records.models.search import SearchQuery, SearchResult, SearchSession
 from townlight_records.models.user import User
 from townlight_records.notifications.service import queue_local_notification
@@ -73,7 +77,7 @@ async def record_progress(
     timeline_note, public_label, public_summary, audit_note, timeline_actor="records staff",
     notification=None,
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     req.display_status = status
     req.status = canonical_status
     session.add(RequestTimeline(
@@ -114,8 +118,8 @@ async def assign_request(session, req, actor, *, assigned_to):
 async def set_deadline(session, req, actor, *, deadline, basis, calculation=None):
     req.deadline_label = deadline
     req.deadline_basis = basis
-    req.statutory_deadline = datetime.combine(date.fromisoformat(deadline), time(), timezone.utc)
-    req.deadline_reviewed_at = datetime.now(timezone.utc)
+    req.statutory_deadline = datetime.combine(date.fromisoformat(deadline), time(), UTC)
+    req.deadline_reviewed_at = datetime.now(UTC)
     tracking = req.public_tracking_number or req.desktop_id or str(req.id)
     calculated = calculation is not None
     verb = "calculated" if calculated else "reviewed"
@@ -299,7 +303,7 @@ async def waive_fee(session, req, actor, *, reason):
     req.fee_status = "waived"
     session.add(FeeWaiver(
         request_id=req.id, waiver_type="other", reason=reason, status="approved",
-        requested_by=actor.user.id, reviewed_by=actor.user.id, reviewed_at=datetime.now(timezone.utc),
+        requested_by=actor.user.id, reviewed_by=actor.user.id, reviewed_at=datetime.now(UTC),
     ))
     await record_progress(
         session, req, actor, action="waive-records-fee", status="fee waived",
@@ -333,7 +337,7 @@ async def approve_response(session, req, actor, *, note):
         raise ValueError("Add at least one citation or source note before approval.")
     if note:
         await add_note(session, req, actor, "approval", note)
-    stamp_response_approval(req, datetime.now(timezone.utc))
+    stamp_response_approval(req, datetime.now(UTC))
     await record_progress(
         session, req, actor, action="approve-records-response", status="approved",
         canonical_status=RequestStatus.APPROVED, timeline_action="response approved",

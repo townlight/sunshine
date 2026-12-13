@@ -1,11 +1,11 @@
 """Tests for SMTP notification delivery."""
 
-from unittest.mock import patch, MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
 from httpx import AsyncClient
 
-from townlight_records.notifications.smtp_delivery import send_email, deliver_queued_notifications
+from townlight_records.notifications.smtp_delivery import deliver_queued_notifications, send_email
 
 
 def test_send_email_raises_without_smtp_host():
