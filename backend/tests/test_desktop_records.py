@@ -5,10 +5,13 @@ import hmac
 import json
 import uuid
 
-from httpx import ASGITransport, AsyncClient
 import pytest
+from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, select
 
+from tests.conftest import override_get_session
+from tests.conftest import test_session_maker as session_factory
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
 from townlight_records.database import get_async_session
 from townlight_records.main import create_app
 from townlight_records.models.audit import AuditLog
@@ -16,9 +19,6 @@ from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_workflow import RequestTimeline
 from townlight_records.models.user import User, UserRole
-from tests.conftest import override_get_session, test_session_maker as session_factory
-from tests.test_desktop_session import native_profile as native_profile # noqa: F401 — shared synthetic fixture
-
 
 INTAKE = {"requester": "Synthetic Resident", "summary": "Trail maintenance records",
           "deadline": "2026-10-15", "deadlineBasis": "Synthetic staff-reviewed basis"}
@@ -103,7 +103,7 @@ async def test_native_calls_require_explicit_proof_and_reject_payload_actor(nati
 
 @pytest.mark.asyncio
 async def test_native_state_refresh_uses_canonical_ids_and_current_approval(native_api):
-    api, proof, actor_id, app = native_api
+    api, proof, _actor_id, app = native_api
     headers = {"X-Townlight-Session": proof}
     assert (await api.get("/desktop/v1/records-state")).status_code == 401
     empty = await api.get("/desktop/v1/records-state", headers=headers)
@@ -224,16 +224,18 @@ def isolated_runtime_app():
 async def test_real_loopback_runtime_write_survives_process_restart(client, native_profile, tmp_path, product_profile, monkeypatch):
     """P2 process proof, distinct from ASGI reconstruction and installed proof."""
     import asyncio
+    import logging
     import os
-    from pathlib import Path
     import socket
     import subprocess
     import sys
     import time
+    from pathlib import Path
+
     import httpx
-    from tests.conftest import TEST_DATABASE_URL, DESKTOP_RUNTIME_ROOT
+
+    from tests.conftest import DESKTOP_RUNTIME_ROOT, TEST_DATABASE_URL
     from townlight_records.audit.logger import verify_chain
-    import logging
     for logger in logging.Logger.manager.loggerDict.values():
         if isinstance(logger, logging.Logger):
             monkeypatch.setattr(logger, "disabled", logger.disabled)
@@ -241,8 +243,8 @@ async def test_real_loopback_runtime_write_survives_process_restart(client, nati
     runtime_root = DESKTOP_RUNTIME_ROOT
     assert runtime_root is not None, "Install the pinned paired Townlight runtime for desktop tests"
     if product_profile == "city-core":
-        import townlight_meetings
         import townlight_code
+        import townlight_meetings
         from townlight_runtime.migrate import _run_alembic
 
         for package in (townlight_meetings, townlight_code):
@@ -259,8 +261,8 @@ async def test_real_loopback_runtime_write_survives_process_restart(client, nati
         ensure_native_schema(repository.engine)
         from townlight_notice.workflow import NoticeWorkflow
         NoticeWorkflow(repository.engine)
-        from townlight_runtime.records_import_store import ensure_schema
         from townlight_runtime.native_accounts import metadata
+        from townlight_runtime.records_import_store import ensure_schema
         ensure_schema(repository.engine)
         metadata.create_all(repository.engine)
         if product_profile == "city-core":
@@ -297,7 +299,7 @@ async def test_real_loopback_runtime_write_survives_process_restart(client, nati
     created = None
     for launch in (1, 2):
         with (tmp_path / f"domain-runtime-{launch}.log").open("w", encoding="utf-8") as log:
-            process = subprocess.Popen(command, cwd=Path(__file__).resolve().parents[1], env=env,
+            process = subprocess.Popen(command, cwd=Path(__file__).resolve().parents[1], env=env,  # noqa: ASYNC220
                                        stdout=log, stderr=subprocess.STDOUT,
                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             try:
@@ -331,9 +333,9 @@ async def test_real_loopback_runtime_write_survives_process_restart(client, nati
                             native_command = ["cargo", "test", "--offline", "--manifest-path", "src-tauri/Cargo.toml",
                                               "-j", "2", "native_records_roundtrip_with_real_runtime", "--", "--ignored", "--nocapture"]
                             # The runtime is a separate process; blocking here does not block its HTTP loop.
-                            completed = subprocess.run(native_command, cwd=desktop, env=native_env,
+                            completed = subprocess.run(native_command, cwd=desktop, env=native_env,  # noqa: ASYNC221
                                                        capture_output=True, text=True, timeout=180,
-                                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), check=False)
                             assert completed.returncode == 0, completed.stdout + completed.stderr
                     else:
                         response = await api.get(f"/desktop/v1/requests/{created['id']}", headers=headers)

@@ -1,48 +1,105 @@
-from townlight_records.models.audit import AuditLog
-from townlight_records.models.document import DataSource, Document, DocumentChunk, IngestionStatus, SourceType
 # Phase 2 Step 5c: ModelRegistry now lives in townlight_core.llm.registry.
 # Re-export here so existing imports (`from townlight_records.models import ModelRegistry`)
 # keep working.
 from townlight_core.llm.registry import ModelRegistry
-from townlight_records.models.exemption import DisclosureTemplate, ExemptionFlag, ExemptionRule, FlagStatus, RuleType
-from townlight_records.models.request import DocumentCache, InclusionStatus, RecordsRequest, RequestDocument, RequestStatus
-from townlight_records.models.search import SearchQuery, SearchResult, SearchSession
-from townlight_records.models.service_account import ServiceAccount
-from townlight_records.models.user import Base, User, UserRole
 
-# Phase 2 models
-from townlight_records.models.departments import Department
-from townlight_records.models.fees import FeeSchedule, FeeLineItem, FeeWaiver
-from townlight_records.models.request_workflow import RequestTimeline, RequestMessage, ResponseLetter, RequestPublicStatus
-from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
-from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
-from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
-from townlight_records.models.notifications import NotificationTemplate, NotificationLog
 # Phase 2 Step 5c: PromptTemplate now lives in townlight_core.llm.templates.
 # Re-export here so existing imports (`from townlight_records.models import PromptTemplate`)
 # keep working.
 from townlight_core.llm.templates import PromptTemplate
+
+from townlight_records.models.audit import AuditLog
 from townlight_records.models.city_profile import CityProfile
-from townlight_records.models.connectors import SystemCatalog, ConnectorTemplate
+from townlight_records.models.connectors import ConnectorTemplate, SystemCatalog
+
+# Phase 2 models
+from townlight_records.models.departments import Department
+from townlight_records.models.document import (
+    DataSource,
+    Document,
+    DocumentChunk,
+    IngestionStatus,
+    SourceType,
+)
+from townlight_records.models.exemption import (
+    DisclosureTemplate,
+    ExemptionFlag,
+    ExemptionRule,
+    FlagStatus,
+    RuleType,
+)
+from townlight_records.models.fees import FeeLineItem, FeeSchedule, FeeWaiver
+from townlight_records.models.notifications import NotificationLog, NotificationTemplate
+from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
+from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
+from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
+from townlight_records.models.request import (
+    DocumentCache,
+    InclusionStatus,
+    RecordsRequest,
+    RequestDocument,
+    RequestStatus,
+)
+from townlight_records.models.request_workflow import (
+    RequestMessage,
+    RequestPublicStatus,
+    RequestTimeline,
+    ResponseLetter,
+)
+from townlight_records.models.search import SearchQuery, SearchResult, SearchSession
+from townlight_records.models.service_account import ServiceAccount
 
 # P7 models
 from townlight_records.models.sync_failure import SyncFailure, SyncRunLog
+from townlight_records.models.user import Base, User, UserRole
 
 __all__ = [
-    "Base", "User", "UserRole", "ServiceAccount", "AuditLog",
-    "DataSource", "Document", "DocumentChunk", "IngestionStatus", "SourceType",
-    "ModelRegistry",
-    "SearchSession", "SearchQuery", "SearchResult",
-    "RecordsRequest", "RequestDocument", "DocumentCache", "RequestStatus", "InclusionStatus",
-    "ExemptionRule", "ExemptionFlag", "DisclosureTemplate", "RuleType", "FlagStatus",
+    "AuditLog",
+    "Base",
+    "CityProfile",
+    "ConnectorTemplate",
+    "DataSource",
     # Phase 2
-    "Department", "FeeSchedule", "FeeLineItem", "FeeWaiver",
-    "RequestTimeline", "RequestMessage", "ResponseLetter", "RequestPublicStatus",
-    "RequestEvidenceNote", "RequestExemptionDecision",
-    "RequestFileEvidence", "RequestReleaseCopy", "RequestArtifact", "RequestPublication",
-    "NotificationTemplate", "NotificationLog",
-    "PromptTemplate", "CityProfile",
-    "SystemCatalog", "ConnectorTemplate",
+    "Department",
+    "DisclosureTemplate",
+    "Document",
+    "DocumentCache",
+    "DocumentChunk",
+    "ExemptionFlag",
+    "ExemptionRule",
+    "FeeLineItem",
+    "FeeSchedule",
+    "FeeWaiver",
+    "FlagStatus",
+    "InclusionStatus",
+    "IngestionStatus",
+    "ModelRegistry",
+    "NotificationLog",
+    "NotificationTemplate",
+    "PromptTemplate",
+    "RecordsRequest",
+    "RequestArtifact",
+    "RequestDocument",
+    "RequestEvidenceNote",
+    "RequestExemptionDecision",
+    "RequestFileEvidence",
+    "RequestMessage",
+    "RequestPublicStatus",
+    "RequestPublication",
+    "RequestReleaseCopy",
+    "RequestStatus",
+    "RequestTimeline",
+    "ResponseLetter",
+    "RuleType",
+    "SearchQuery",
+    "SearchResult",
+    "SearchSession",
+    "ServiceAccount",
+    "SourceType",
     # P7
-    "SyncFailure", "SyncRunLog",
+    "SyncFailure",
+    "SyncRunLog",
+    "SystemCatalog",
+    "User",
+    "UserRole",
 ]

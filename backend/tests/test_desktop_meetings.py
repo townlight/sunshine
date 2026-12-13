@@ -16,21 +16,22 @@ import pytest
 import sqlalchemy as sa
 
 from tests.conftest import TEST_DATABASE_URL
-from tests.test_desktop_records import native_api as native_api, native_profile as native_profile  # noqa: F401
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_desktop_records import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
 
 
 @pytest.mark.parametrize("product_profile", ["meetings-beta", "city-core"])
 @pytest.mark.asyncio
 async def test_meetings_native_postgres_actor_permissions_and_process_restart(native_api, monkeypatch, tmp_path, product_profile):
-    from townlight_meetings.meeting_lifecycle import MeetingStore
     from townlight_meetings.agenda_lifecycle import AgendaItemRepository
+    from townlight_meetings.meeting_lifecycle import MeetingStore
     from townlight_meetings.minutes import MinutesDraftRepository
-    from townlight_meetings.packet_assembly import PacketAssemblyRepository
-    from townlight_meetings.notice_checklist import NoticeChecklistRepository
-    from townlight_meetings.transcripts import TranscriptRepository
-    from townlight_meetings.public_archive import PublicArchiveRepository
     from townlight_meetings.motion_vote import MotionVoteRepository
+    from townlight_meetings.notice_checklist import NoticeChecklistRepository
+    from townlight_meetings.packet_assembly import PacketAssemblyRepository
     from townlight_meetings.packet_notice import PacketStore
+    from townlight_meetings.public_archive import PublicArchiveRepository
+    from townlight_meetings.transcripts import TranscriptRepository
     from townlight_runtime.meetings_bridge import router
     api, proof, actor_id, app = native_api
     url = TEST_DATABASE_URL.replace("+asyncpg", "+psycopg2")
@@ -86,7 +87,7 @@ async def test_meetings_native_postgres_actor_permissions_and_process_restart(na
     saved = []
     with (tmp_path / "meetings-runtime.log").open("w") as log:
         for iteration in range(2):
-            process = subprocess.Popen([sys.executable, "-c", script], env=environment, stdout=log, stderr=log)
+            process = subprocess.Popen([sys.executable, "-c", script], env=environment, stdout=log, stderr=log)  # noqa: ASYNC220
             try:
                 async with httpx.AsyncClient(base_url=f"http://127.0.0.1:{port}", timeout=10) as runtime:
                     import asyncio

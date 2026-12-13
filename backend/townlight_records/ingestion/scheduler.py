@@ -1,3 +1,5 @@
+from datetime import UTC
+
 from townlight_records.worker import celery_app
 
 
@@ -25,7 +27,9 @@ def setup_periodic_tasks(sender, **kwargs):
 def check_scheduled_sources():
     """Check each active, non-paused source with a cron schedule and trigger if overdue."""
     import asyncio
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     from townlight_records.config import settings
 
     async def _check():
@@ -50,13 +54,14 @@ async def _check_scheduled_sources_async(session) -> dict:
     next_scheduled = compute_next_sync_at(source.sync_schedule, source.last_sync_at)
     trigger if next_scheduled <= now()
     """
-    from datetime import datetime, timezone
-    from sqlalchemy import select
-    from townlight_records.ingestion.cron_utils import compute_next_sync_at
-    from townlight_records.models.document import DataSource
-    from townlight_records.ingestion.tasks import task_ingest_source
+    from datetime import datetime
 
-    UTC = timezone.utc
+    from sqlalchemy import select
+
+    from townlight_records.ingestion.cron_utils import compute_next_sync_at
+    from townlight_records.ingestion.tasks import task_ingest_source
+    from townlight_records.models.document import DataSource
+
 
     result = await session.execute(
         select(DataSource).where(
@@ -84,10 +89,12 @@ def cleanup_audit_logs():
     """Archive and then delete audit log entries older than the configured retention period."""
     import asyncio
     import json
-    from datetime import datetime, timezone, timedelta
+    from datetime import datetime, timedelta
     from pathlib import Path
+
     from sqlalchemy import delete, select
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     from townlight_records.config import settings
     from townlight_records.models.audit import AuditLog
 
@@ -96,7 +103,7 @@ def cleanup_audit_logs():
         session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
         try:
             async with session_maker() as session:
-                cutoff = datetime.now(timezone.utc) - timedelta(days=settings.audit_retention_days)
+                cutoff = datetime.now(UTC) - timedelta(days=settings.audit_retention_days)
 
                 # Fetch entries to be archived before deleting
                 result = await session.execute(
@@ -131,7 +138,7 @@ def cleanup_audit_logs():
                 archive_dir = Path("/data/cache/audit-archives")
                 archive_dir.mkdir(parents=True, exist_ok=True)
                 archive_path = archive_dir / f"audit_archive_{earliest}_to_{latest}.json"
-                with open(archive_path, "w", encoding="utf-8") as f:
+                with open(archive_path, "w", encoding="utf-8") as f:  # noqa: ASYNC230
                     json.dump(archive_entries, f, indent=2, default=str)
 
                 # Delete after successful archival
@@ -159,7 +166,9 @@ def cleanup_audit_logs():
 def deliver_notifications():
     """Send queued email notifications via SMTP."""
     import asyncio
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     from townlight_records.config import settings
     from townlight_records.notifications.smtp_delivery import deliver_queued_notifications
 
@@ -183,7 +192,9 @@ def deliver_notifications():
 def check_deadline_approaching_task():
     """Celery beat wrapper: queue deadline_approaching notifications."""
     import asyncio
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     from townlight_records.config import settings
     from townlight_records.requests.deadline_check import check_deadline_approaching
 
@@ -209,7 +220,9 @@ def check_deadline_approaching_task():
 def check_deadline_overdue_task():
     """Celery beat wrapper: queue deadline_overdue notifications."""
     import asyncio
+
     from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+
     from townlight_records.config import settings
     from townlight_records.requests.deadline_check import check_deadline_overdue
 

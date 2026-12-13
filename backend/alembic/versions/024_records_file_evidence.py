@@ -1,7 +1,8 @@
 """Preserve original attachments and immutable release-copy history."""
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
+
+from alembic import op
 
 revision = "024_records_file_evidence"
 down_revision = "023_native_records_lifecycle"

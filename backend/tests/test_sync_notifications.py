@@ -22,7 +22,10 @@ def _make_source():
 @pytest.mark.asyncio
 async def test_single_circuit_open_sends_individual_notification():
     """A lone circuit-open queues one individual notification, no digest."""
-    from townlight_records.notifications.sync_notifications import notify_circuit_open, _PENDING_CIRCUIT_OPENS
+    from townlight_records.notifications.sync_notifications import (
+        _PENDING_CIRCUIT_OPENS,
+        notify_circuit_open,
+    )
 
     _PENDING_CIRCUIT_OPENS.clear()
     source = _make_source()
@@ -56,7 +59,10 @@ async def test_multiple_circuit_opens_batched_to_digest():
 
     Spec ref: 'D12 — 3 sources circuit-open within 5-min window → 1 digest email, not 3'
     """
-    from townlight_records.notifications.sync_notifications import notify_circuit_open, _PENDING_CIRCUIT_OPENS
+    from townlight_records.notifications.sync_notifications import (
+        _PENDING_CIRCUIT_OPENS,
+        notify_circuit_open,
+    )
 
     _PENDING_CIRCUIT_OPENS.clear()
     sources = [_make_source() for _ in range(3)]

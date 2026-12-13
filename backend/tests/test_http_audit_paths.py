@@ -5,12 +5,13 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select
 
+from tests.conftest import override_get_session
+from tests.conftest import test_session_maker as session_maker
 from townlight_records.audit import middleware
 from townlight_records.audit.logger import verify_chain
 from townlight_records.database import get_async_session
 from townlight_records.main import create_app
 from townlight_records.models.audit import AuditLog
-from tests.conftest import override_get_session, test_session_maker as session_maker
 
 
 @pytest.mark.asyncio

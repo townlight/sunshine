@@ -252,10 +252,11 @@ async def test_liaison_search_excludes_dept_b(
     router (effective_filters["department_id"] = user.department_id) is the
     security boundary under test.
     """
-    from tests.conftest import test_session_maker, _create_test_user
+    import sqlalchemy as sa
+
+    from tests.conftest import _create_test_user, test_session_maker
     from townlight_records.models.document import DataSource, Document, DocumentChunk, SourceType
     from townlight_records.models.user import User, UserRole
-    import sqlalchemy as sa
 
     unique_term = f"dept_b_classified_{uuid.uuid4().hex[:8]}"
 

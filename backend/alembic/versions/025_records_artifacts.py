@@ -1,7 +1,8 @@
 """Record prepared versus verified exports and fulfillment evidence."""
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
+
+from alembic import op
 
 revision = "025_records_artifacts"
 down_revision = "024_records_file_evidence"

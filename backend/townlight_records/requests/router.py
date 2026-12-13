@@ -1,38 +1,58 @@
 import json
+import logging
 import os
 import uuid
-from datetime import datetime, timezone, timedelta
-
-import logging
+from datetime import UTC, datetime, timedelta
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
-from sqlalchemy import select, func, update
+from sqlalchemy import func, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.notifications.service import queue_notification
-from townlight_records.config import settings
-from townlight_records.auth.dependencies import require_role, require_department_or_404, require_department_filter
 from townlight_records.auth.department_authority import enforce_request_department_authority
+from townlight_records.auth.dependencies import (
+    require_department_filter,
+    require_department_or_404,
+    require_role,
+)
+from townlight_records.config import settings
 from townlight_records.database import get_async_session
 from townlight_records.models.city_profile import CityProfile
 from townlight_records.models.document import Document
 from townlight_records.models.request import (
-    DocumentCache, InclusionStatus, RecordsRequest, RequestDocument, RequestStatus,
+    DocumentCache,
+    InclusionStatus,
+    RecordsRequest,
+    RequestDocument,
+    RequestStatus,
 )
-from townlight_records.models.request_workflow import RequestTimeline, RequestMessage, ResponseLetter
+from townlight_records.models.request_workflow import (
+    RequestMessage,
+    RequestTimeline,
+    ResponseLetter,
+)
 from townlight_records.models.user import User, UserRole
+from townlight_records.notifications.service import queue_notification
 from townlight_records.requests.service import RequestIntake, create_records_request
 from townlight_records.requests.workflow import replace_response_text, stamp_response_approval
 from townlight_records.schemas.request import (
-    FeeLineItemCreate, FeeLineItemRead,
-    MessageCreate, MessageRead,
-    RequestCreate, RequestDocumentAdd, RequestDocumentRead,
-    RequestRead, RequestStats, RequestUpdate,
-    ResponseLetterCreate, ResponseLetterRead, ResponseLetterUpdate,
-    TimelineEventCreate, TimelineEventRead,
+    FeeLineItemCreate,
+    FeeLineItemRead,
+    MessageCreate,
+    MessageRead,
+    RequestCreate,
+    RequestDocumentAdd,
+    RequestDocumentRead,
+    RequestRead,
+    RequestStats,
+    RequestUpdate,
+    ResponseLetterCreate,
+    ResponseLetterRead,
+    ResponseLetterUpdate,
+    TimelineEventCreate,
+    TimelineEventRead,
 )
 
 router = APIRouter(prefix="/requests", tags=["requests"])
@@ -156,7 +176,7 @@ async def request_stats(
         )).scalar() or 0
         by_status[s.value] = count
 
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     three_days = now + timedelta(days=3)
 
     approaching = (await session.execute(
@@ -289,7 +309,7 @@ async def update_request(
             )
         req.status = data.status
         if data.status in (RequestStatus.FULFILLED, RequestStatus.CLOSED):
-            req.closed_at = datetime.now(timezone.utc)
+            req.closed_at = datetime.now(UTC)
         await log_timeline(session, request_id, "status_change",
                           f"Status changed to {data.status.value}", user.id, user.role)
         # Dispatch notification if template exists for this event
@@ -552,7 +572,7 @@ async def approve_request(
     if req.status not in (RequestStatus.DRAFTED, RequestStatus.READY_FOR_RELEASE):
         raise HTTPException(status_code=400, detail=f"Can only approve from 'drafted' or 'ready_for_release' status, current: {req.status.value}")
 
-    stamp_response_approval(req, datetime.now(timezone.utc))
+    stamp_response_approval(req, datetime.now(UTC))
     await log_timeline(session, request_id, "response_approved",
                       "Request approved", user.id, user.role)
     # Dispatch notification if template exists for this event
@@ -912,7 +932,8 @@ async def review_fee_waiver(
     user: User = Depends(require_role(UserRole.REVIEWER)),
 ):
     """Approve or deny a fee waiver. Reviewer/Admin only."""
-    from datetime import datetime, timezone
+    from datetime import datetime
+
     from townlight_records.models.fees import FeeWaiver
 
     req = await session.get(RecordsRequest, request_id)
@@ -930,7 +951,7 @@ async def review_fee_waiver(
     waiver.status = body.status
     waiver.review_notes = body.review_notes
     waiver.reviewed_by = user.id
-    waiver.reviewed_at = datetime.now(timezone.utc)
+    waiver.reviewed_at = datetime.now(UTC)
 
     # If approved, update the request's fee_status
     if body.status == "approved":
@@ -983,7 +1004,7 @@ def _generate_template_letter(
     Always available as a fallback when Ollama is unreachable or no model
     is loaded.
     """
-    today = datetime.now(timezone.utc).strftime("%B %d, %Y")
+    today = datetime.now(UTC).strftime("%B %d, %Y")
 
     lines = [
         f"Date: {today}",
@@ -992,8 +1013,8 @@ def _generate_template_letter(
         "",
         f"Dear {req.requester_name},",
         "",
-        "Thank you for your public records request submitted to our office. "
-        "Below is a summary of our response.",
+        ("Thank you for your public records request submitted to our office. "
+        "Below is a summary of our response."),
         "",
         "REQUEST DESCRIPTION:",
         req.description,
@@ -1183,7 +1204,7 @@ async def _try_llm_generation(
             generated = _parse_ollama_generate_text(resp.text)
             if generated:
                 return generated + _LETTER_DISCLAIMER
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.warning("LLM generation failed, falling back to template: %s", exc)
 
     return None
@@ -1315,9 +1336,8 @@ async def update_response_letter(
         raise HTTPException(status_code=404, detail="Response letter not found")
 
     # Validate status BEFORE any mutations
-    if data.status is not None:
-        if data.status not in ("draft", "approved", "sent"):
-            raise HTTPException(status_code=400, detail="Invalid status. Must be draft, approved, or sent")
+    if data.status is not None and data.status not in ("draft", "approved", "sent"):
+        raise HTTPException(status_code=400, detail="Invalid status. Must be draft, approved, or sent")
 
     # Approval requires reviewer role
     if data.status == "approved":
@@ -1333,7 +1353,7 @@ async def update_response_letter(
         )
 
     if data.status == "sent":
-        letter.sent_at = datetime.now(timezone.utc)
+        letter.sent_at = datetime.now(UTC)
 
     if data.edited_content is not None:
         letter.edited_content = data.edited_content

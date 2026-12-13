@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from types import SimpleNamespace
 
 import pytest
@@ -8,8 +8,8 @@ from httpx import AsyncClient
 from townlight_records.requests.router import (
     _LETTER_DISCLAIMER,
     _parse_ollama_generate_text,
-    _try_llm_generation,
     _records_generation_payload,
+    _try_llm_generation,
 )
 
 
@@ -92,7 +92,7 @@ async def test_try_llm_generation_returns_local_ai_letter(monkeypatch):
     req = SimpleNamespace(
         requester_name="D105 Records Requester",
         id=uuid.uuid4(),
-        date_received=datetime.now(timezone.utc),
+        date_received=datetime.now(UTC),
         description="Please provide D105-AI-MODEL-MARKER-20260620 records.",
     )
 

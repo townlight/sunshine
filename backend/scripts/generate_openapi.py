@@ -69,7 +69,7 @@ os.environ.setdefault(
     "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
 )
 
-from townlight_records.main import app  # noqa: E402 — env must be set before this import
+from townlight_records.main import app  # noqa: E402
 
 schema = app.openapi()
 output = json.dumps(schema, indent=2) + "\n"

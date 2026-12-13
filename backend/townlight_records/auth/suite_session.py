@@ -1,17 +1,17 @@
 from __future__ import annotations
 
 import base64
-from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta
 import hashlib
 import hmac
 import importlib
 import json
 import os
-from pathlib import Path
 import sys
 import tempfile
 import time
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 
 _backend_root = Path(__file__).resolve().parents[2]
@@ -29,7 +29,7 @@ if _sibling_townlight_core.is_dir():
         _townlight_core_auth_package.__path__.append(_townlight_core_auth_path)
 
 try:
-    from townlight_core.auth.suite_session import (  # noqa: E402
+    from townlight_core.auth.suite_session import (
         issue_suite_session_token,
         revoke_suite_session,
         validate_suite_session_token,

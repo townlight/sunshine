@@ -7,7 +7,6 @@ from townlight_records.database import async_session_maker
 from townlight_records.models.notifications import NotificationTemplate
 from townlight_records.models.user import User
 
-
 NOTIFICATION_TEMPLATES = [
     {
         "event_type": "request_received",

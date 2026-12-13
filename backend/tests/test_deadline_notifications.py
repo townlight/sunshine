@@ -5,21 +5,20 @@ directly via test_session_maker — no Celery task infrastructure needed.
 """
 
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select
 from httpx import AsyncClient
+from sqlalchemy import select
 
-from townlight_records.models.request import RecordsRequest, RequestStatus
+from tests.conftest import test_session_maker
 from townlight_records.models.notifications import NotificationLog, NotificationTemplate
+from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.user import User
 from townlight_records.requests.deadline_check import (
     check_deadline_approaching,
     check_deadline_overdue,
 )
-from tests.conftest import test_session_maker
-
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -106,7 +105,7 @@ async def _create_request(session, *, deadline: datetime, status=RequestStatus.R
 @pytest.mark.asyncio
 async def test_approaching_fires_for_request_within_3_days(client: AsyncClient, admin_token: str):
     """check_deadline_approaching queues a notification for a request due in 2 days."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -134,7 +133,7 @@ async def test_approaching_fires_for_request_within_3_days(client: AsyncClient, 
 @pytest.mark.asyncio
 async def test_approaching_skips_request_outside_window(client: AsyncClient, admin_token: str):
     """check_deadline_approaching ignores requests due in more than 3 days."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -159,7 +158,7 @@ async def test_approaching_skips_request_outside_window(client: AsyncClient, adm
 @pytest.mark.asyncio
 async def test_approaching_skips_fulfilled_request(client: AsyncClient, admin_token: str):
     """check_deadline_approaching ignores FULFILLED requests."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -184,7 +183,7 @@ async def test_approaching_skips_fulfilled_request(client: AsyncClient, admin_to
 @pytest.mark.asyncio
 async def test_approaching_deduplicates_within_23_hours(client: AsyncClient, admin_token: str):
     """Calling check_deadline_approaching twice in a row produces only 1 log row."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -216,7 +215,7 @@ async def test_approaching_deduplicates_within_23_hours(client: AsyncClient, adm
 @pytest.mark.asyncio
 async def test_overdue_fires_for_past_deadline(client: AsyncClient, admin_token: str):
     """check_deadline_overdue queues a notification for a request that missed its deadline."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -244,7 +243,7 @@ async def test_overdue_fires_for_past_deadline(client: AsyncClient, admin_token:
 @pytest.mark.asyncio
 async def test_overdue_skips_future_deadline(client: AsyncClient, admin_token: str):
     """check_deadline_overdue ignores requests with a future deadline."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -269,7 +268,7 @@ async def test_overdue_skips_future_deadline(client: AsyncClient, admin_token: s
 @pytest.mark.asyncio
 async def test_overdue_skips_closed_request(client: AsyncClient, admin_token: str):
     """check_deadline_overdue ignores CLOSED requests."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -294,7 +293,7 @@ async def test_overdue_skips_closed_request(client: AsyncClient, admin_token: st
 @pytest.mark.asyncio
 async def test_overdue_deduplicates_within_23_hours(client: AsyncClient, admin_token: str):
     """Calling check_deadline_overdue twice in a row produces only 1 log row."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         staff = await _create_staff_user(session)
@@ -322,7 +321,7 @@ async def test_overdue_deduplicates_within_23_hours(client: AsyncClient, admin_t
 @pytest.mark.asyncio
 async def test_skips_request_with_no_assigned_user(client: AsyncClient, admin_token: str):
     """Both tasks skip requests with no assigned_to — no recipient, no notification."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     async with test_session_maker() as session:
         await _seed_deadline_templates(session)
         req_approaching = await _create_request(

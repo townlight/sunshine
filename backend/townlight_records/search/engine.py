@@ -1,10 +1,10 @@
 import uuid
 from dataclasses import dataclass
 
+from sqlalchemy import select, text
+from sqlalchemy.ext.asyncio import AsyncSession
 from townlight_core.ingest.embedder import embed_text
 from townlight_core.search import reciprocal_rank_fusion
-from sqlalchemy import text, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.models.document import Document, DocumentChunk
 

@@ -2,11 +2,12 @@
 """P7 per-run retry cap tests — real end-to-end calls asserting DB state."""
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import SourceType
 
 
 async def _seed_source(session, source_id, name, **extra):
@@ -30,8 +31,9 @@ async def _seed_source(session, source_id, name, **extra):
 @pytest.mark.asyncio
 async def test_retry_cap_by_count(db_session):
     """100 retrying rows, retry_batch_size=10 → exactly 10 retried, 90 remain."""
+    from sqlalchemy import func, select
+
     from townlight_records.models.sync_failure import SyncFailure
-    from sqlalchemy import select, func
 
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "cap-count", retry_batch_size=10)

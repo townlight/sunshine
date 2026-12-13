@@ -1,13 +1,13 @@
 """
 Tests for RestApiConnector using respx to intercept HTTP at transport layer.
 """
+import httpx
 import pytest
 import respx
-import httpx
 
+from townlight_records.connectors.base import HealthStatus
 from townlight_records.connectors.rest_api import RestApiConnector
 from townlight_records.schemas.connectors.rest_api import RestApiConfig
-from townlight_records.connectors.base import HealthStatus
 
 
 def make_config(**kwargs) -> RestApiConfig:
@@ -445,7 +445,7 @@ def test_connector_type():
 
 class TestRestApiConnectorP6a:
 
-    def _make_connector(self, extra_config: dict = None) -> "RestApiConnector":
+    def _make_connector(self, extra_config: dict | None = None) -> "RestApiConnector":
         from townlight_records.connectors.rest_api import RestApiConnector
         config = {
             "base_url": "https://api.example.com",
@@ -480,6 +480,7 @@ class TestRestApiConnectorP6a:
     def test_source_path_record_id_encoded(self):
         """Record ID containing '/' is percent-encoded in source_path."""
         import urllib.parse
+
         from townlight_records.connectors.rest_api import _build_source_path
         base = "https://api.example.com"
         endpoint = "/records"
@@ -494,7 +495,7 @@ class TestRestApiConnectorP6a:
 # P7 adversarial — Retry-After header edge cases
 # ---------------------------------------------------------------------------
 
-from unittest.mock import AsyncMock, patch  # noqa: E402  section-local import for "P7 adversarial — Retry-After header edge cases" test class below
+from unittest.mock import AsyncMock, patch  # noqa: E402
 
 
 class TestRetryAfterAdversarial:

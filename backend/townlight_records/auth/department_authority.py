@@ -27,9 +27,6 @@ import uuid
 
 from fastapi import HTTPException, Request, status
 from sqlalchemy.ext.asyncio import AsyncSession
-
-from townlight_records.config import settings
-from townlight_records.models.user import User
 from townlight_core.auth import AuthenticatedPrincipal
 from townlight_core.auth.department_scope import (
     DepartmentAuthority,
@@ -37,6 +34,9 @@ from townlight_core.auth.department_scope import (
     active_department_grants,
     resolve_department_authority,
 )
+
+from townlight_records.config import settings
+from townlight_records.models.user import User
 
 ACCESS_DENIED_DETAIL = "Access denied: no department authority for this deployment scope"
 

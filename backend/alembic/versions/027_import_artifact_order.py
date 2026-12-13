@@ -1,6 +1,7 @@
 """Preserve legacy artifact ordering when timestamps have one-second precision."""
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "027_import_artifact_order"
 down_revision = "026_native_public_actor"

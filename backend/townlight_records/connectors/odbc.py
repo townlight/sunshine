@@ -3,7 +3,7 @@ import logging
 import re
 import time
 import urllib.parse
-from typing import Any, Optional
+from typing import Any
 
 try:
     import pyodbc
@@ -57,7 +57,7 @@ class OdbcConnector(BaseConnector):
             self._cfg = ODBCConfig(**config)
         else:
             self._cfg = config
-        self._connection: Optional[Any] = None
+        self._connection: Any | None = None
         self._authenticated = False
 
     @property
@@ -75,7 +75,7 @@ class OdbcConnector(BaseConnector):
             self._connection = pyodbc.connect(self._cfg.connection_string)
             self._authenticated = True
             return True
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             logger.error(
                 "OdbcConnector authentication failed: %s",
                 _scrub_dsn_error(str(exc)),
@@ -84,11 +84,11 @@ class OdbcConnector(BaseConnector):
 
     def _build_select_query(
         self,
-        columns: Optional[list[str]],
+        columns: list[str] | None,
         table_name: str,
         pk_column: str,
-        modified_column: Optional[str],
-        since: Optional[str],
+        modified_column: str | None,
+        since: str | None,
         batch_size: int,
         offset: int,
     ) -> tuple[str, list[Any]]:
@@ -247,7 +247,7 @@ class OdbcConnector(BaseConnector):
             cursor.fetchone()
             latency_ms = int((time.monotonic() - start) * 1000)
             return HealthCheckResult(status=HealthStatus.HEALTHY, latency_ms=latency_ms)
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             latency_ms = int((time.monotonic() - start) * 1000)
             return HealthCheckResult(
                 status=HealthStatus.FAILED,
@@ -259,7 +259,7 @@ class OdbcConnector(BaseConnector):
         if self._connection:
             try:
                 self._connection.close()
-            except Exception:
+            except Exception:  # noqa: BLE001, S110
                 pass
             self._connection = None
             self._authenticated = False

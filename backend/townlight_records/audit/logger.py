@@ -1,17 +1,16 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
+from sqlalchemy import func, select
+from sqlalchemy.ext.asyncio import AsyncSession
 from townlight_core.audit import (
-    PersistedAuditLogEntry,
     ZERO_HASH,
+    PersistedAuditLogEntry,
     compute_persisted_audit_hash,
     verify_persisted_audit_chain,
 )
-from sqlalchemy import func, select
-from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.models.audit import AuditLog
-
 
 # One database-local transaction lock for every writer of this shared chain.
 # Locking its previous row is insufficient: it misses the empty chain, and a
@@ -47,7 +46,7 @@ async def write_audit_log(
     transaction. The chain lock then lasts until their commit or rollback.
     """
     prev_hash = await get_last_hash(session, lock=True)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     entry_hash = compute_persisted_audit_hash(
         previous_hash=prev_hash,
         timestamp=now.isoformat(),

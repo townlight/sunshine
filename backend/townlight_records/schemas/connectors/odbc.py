@@ -1,5 +1,6 @@
 import re
-from typing import Literal, Optional
+from typing import Literal
+
 from pydantic import BaseModel, Field, field_validator
 
 _IDENTIFIER_RE = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
@@ -20,8 +21,8 @@ class ODBCConfig(BaseModel):
     connection_string: str  # credential — omit from GET responses
     table_name: str
     pk_column: str
-    modified_column: Optional[str] = None
-    columns: Optional[list[str]] = None   # None = SELECT *
+    modified_column: str | None = None
+    columns: list[str] | None = None   # None = SELECT *
 
     batch_size: int = Field(default=500, ge=1, le=10_000)
     max_row_bytes: int = Field(default=10_485_760, ge=1)  # 10MB
@@ -38,14 +39,14 @@ class ODBCConfig(BaseModel):
 
     @field_validator("modified_column")
     @classmethod
-    def validate_modified_column(cls, v: Optional[str]) -> Optional[str]:
+    def validate_modified_column(cls, v: str | None) -> str | None:
         if v is not None:
             return _validate_identifier(v, "modified_column")
         return v
 
     @field_validator("columns")
     @classmethod
-    def validate_columns(cls, v: Optional[list[str]]) -> Optional[list[str]]:
+    def validate_columns(cls, v: list[str] | None) -> list[str] | None:
         if v is not None:
             return [_validate_identifier(col, f"columns[{i}]") for i, col in enumerate(v)]
         return v
@@ -56,7 +57,8 @@ class ODBCConfig(BaseModel):
         # T2C — block loopback / RFC1918 / link-local / localhost by default;
         # CONNECTOR_HOST_ALLOWLIST is the narrow explicit override. Fails closed
         # if no Server/Host/Data Source field is parseable.
-        from townlight_records.config import settings
         from townlight_core.security import validate_odbc_connection_string
+
+        from townlight_records.config import settings
         validate_odbc_connection_string(v, settings.connector_host_allowlist)
         return v

@@ -4,16 +4,16 @@ Called by test_desktop_zoning after its existing source/citation checks. No mode
 installer activation or external publication occurs. All municipal data is fictional.
 """
 import base64
-from datetime import date
 import hashlib
 import json
 import os
+from datetime import date
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 from sqlalchemy import text
 
-from tests.test_desktop_records_artifacts import prepare, complete, write_test_export
+from tests.test_desktop_records_artifacts import complete, prepare, write_test_export
 from tests.test_desktop_records_files import staged_file
 from tests.test_desktop_records_lifecycle import operation
 
@@ -21,8 +21,8 @@ from tests.test_desktop_records_lifecycle import operation
 async def check_planning(api, headers, actor_id, records_app, url, zoning, archive_id):
     from townlight_planning.main import app as planning_app
     from townlight_planning.migrations import source_engine, upgrade
-    from townlight_planning.source_store import PlanSourceRepository
     from townlight_planning.source_bundle import PlanBundle
+    from townlight_planning.source_store import PlanSourceRepository
     from townlight_planning.workflow_store import WorkflowRepository
     from townlight_runtime.planning_connections import configure
 

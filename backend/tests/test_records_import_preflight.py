@@ -4,7 +4,6 @@ import hashlib
 import json
 
 import pytest
-
 from townlight_runtime.records_import import preflight
 
 
@@ -16,8 +15,8 @@ def source(root, data):
 
 
 def sample():
-    audit = dict(id="audit-1", module_id="townlight_records", action="fixture", summary="Historical evidence",
-                 created_at_unix_seconds=1000, previous_hash="GENESIS")
+    audit = {"id": "audit-1", "module_id": "townlight_records", "action": "fixture", "summary": "Historical evidence",
+                 "created_at_unix_seconds": 1000, "previous_hash": "GENESIS"}
     audit["entry_hash"] = hashlib.sha256("\n".join(str(audit[k]) for k in (
         "previous_hash", "id", "module_id", "action", "summary", "created_at_unix_seconds")).encode()).hexdigest()
     return {"meetings": [], "code_sources": [], "code_handoffs": [], "audit_entries": [audit],
@@ -94,8 +93,8 @@ def test_preflight_preserves_and_validates_export_receipt_formats(tmp_path, suff
     export.write_bytes(b"Approved historical text")
     digest = hashlib.sha256(export.read_bytes()).hexdigest()
     receipt = export.with_name(export.name + suffix)
-    receipt.write_text(json.dumps(dict(schema_version=1, export_file=export.name,
-        size_bytes=export.stat().st_size, sha256=digest)))
+    receipt.write_text(json.dumps({"schema_version": 1, "export_file": export.name,
+        "size_bytes": export.stat().st_size, "sha256": digest}))
     data["records_requests"][0]["exports"] = [str(export)]
     path = source(tmp_path, data)
     original = path.read_bytes(), receipt.read_bytes()
