@@ -26,11 +26,12 @@ async def test_compute_file_hash():
 @pytest.mark.asyncio
 async def test_ingest_file_txt(client, admin_token):
     """Integration test: ingest a text file through the full pipeline."""
-    from tests.conftest import test_session_maker
+    from sqlalchemy import select
     from townlight_core.ingest.pipeline import ingest_file
+
+    from tests.conftest import test_session_maker
     from townlight_records.models.document import DataSource, IngestionStatus, SourceType
     from townlight_records.models.user import User
-    from sqlalchemy import select
 
     mock_embeddings = [[0.1] * 768]
     with patch("townlight_core.ingest.pipeline.embed_batch", new_callable=AsyncMock) as mock_embed:

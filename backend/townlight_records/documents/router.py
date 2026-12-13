@@ -1,12 +1,14 @@
 import uuid
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+
 from townlight_records.auth.dependencies import require_department_or_404, require_role
 from townlight_records.database import get_async_session
 from townlight_records.models.document import Document, DocumentChunk, IngestionStatus
 from townlight_records.models.user import User, UserRole
-from townlight_records.schemas.document import DocumentRead, DocumentChunkRead
+from townlight_records.schemas.document import DocumentChunkRead, DocumentRead
 
 router = APIRouter(prefix="/documents", tags=["documents"])
 

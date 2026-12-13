@@ -1,7 +1,8 @@
 # backend/app/notifications/sync_notifications.py
 """Sync failure notifications: circuit-open + recovery, with 5-min digest batching."""
 import logging
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
+
 from sqlalchemy.ext.asyncio import AsyncSession
 
 logger = logging.getLogger(__name__)
@@ -16,7 +17,7 @@ async def notify_circuit_open(session: AsyncSession, source) -> None:
     Rate-limiting: multiple sources going circuit-open within the same 5-minute window
     are batched into a single 'Multiple sources paused' digest email.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     window_start = now.replace(second=0, microsecond=0) - timedelta(
         minutes=now.minute % _DIGEST_WINDOW_MINUTES
     )

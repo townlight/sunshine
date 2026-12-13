@@ -25,5 +25,5 @@ def health_check():
 
 
 # Import tasks so Celery discovers them
-import townlight_records.ingestion.tasks  # noqa: F401, E402
-import townlight_records.ingestion.scheduler  # noqa: F401, E402
+import townlight_records.ingestion.scheduler  # noqa: E402
+import townlight_records.ingestion.tasks  # noqa: E402, F401

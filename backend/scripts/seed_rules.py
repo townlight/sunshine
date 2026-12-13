@@ -1,9 +1,11 @@
 """Seed exemption rules for all 50 states + DC."""
 import asyncio
+
+from sqlalchemy import select
+
 from townlight_records.database import async_session_maker
 from townlight_records.models.exemption import ExemptionRule, RuleType
 from townlight_records.models.user import User
-from sqlalchemy import select
 
 COLORADO_CORA_RULES = [
     {"category": "CORA - Trade Secrets", "rule_type": "keyword", "definition": "trade secret,proprietary,confidential business,competitive advantage"},

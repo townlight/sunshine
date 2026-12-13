@@ -13,7 +13,7 @@ import hashlib
 import logging
 import shutil
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from townlight_records.connectors.base import (
@@ -129,7 +129,7 @@ class ManualDropConnector(BaseConnector):
                 filename=file_path.name,
                 file_type=ext.lstrip("."),
                 file_size=stat.st_size,
-                last_modified=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+                last_modified=datetime.fromtimestamp(stat.st_mtime, tz=UTC),
                 metadata={
                     "relative_path": str(file_path.relative_to(self._drop_dir)),
                 },
@@ -185,7 +185,7 @@ class ManualDropConnector(BaseConnector):
         if dest.exists():
             stem = dest.stem
             suffix = dest.suffix
-            timestamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+            timestamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
             dest = dest.with_name(f"{stem}_{timestamp}{suffix}")
 
         shutil.move(str(file_path), str(dest))
@@ -217,7 +217,7 @@ class ManualDropConnector(BaseConnector):
                 latency_ms=latency,
                 records_available=count,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return HealthCheckResult(
                 status=HealthStatus.FAILED,
                 error_message=str(exc),

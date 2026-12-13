@@ -1,12 +1,12 @@
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.auth.dependencies import require_role
 from townlight_records.auth.department_grant_sync import sync_user_department_grants
+from townlight_records.auth.dependencies import require_role
 from townlight_records.config import settings
 from townlight_records.database import get_async_session
 from townlight_records.models.departments import Department

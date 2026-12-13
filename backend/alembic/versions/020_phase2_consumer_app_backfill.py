@@ -30,16 +30,15 @@ records-ai data. Idempotency: re-running this migration after the records
 rows already carry ``'townlight_records'`` matches zero rows and is a no-op.
 """
 
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 from alembic import op
 
-
 # revision identifiers
 revision: str = "020_phase2_consumer_app_backfill"
-down_revision: Union[str, None] = "019_encrypt_connection_config"
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = "019_encrypt_connection_config"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

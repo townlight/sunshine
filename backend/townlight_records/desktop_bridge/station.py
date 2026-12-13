@@ -2,29 +2,33 @@
 """Authenticated Station integration; Records retains disclosure authority."""
 import hashlib
 import os
-import sys
-from pathlib import Path
-import tempfile
 import shutil
+import sys
+import tempfile
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
-from uuid import UUID, NAMESPACE_URL, uuid5
+from uuid import NAMESPACE_URL, UUID, uuid5
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
 import httpx
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.desktop_session import validate_native_session
 from townlight_records.auth.native_identity import mapped_native_actor
 from townlight_records.database import get_async_session
 from townlight_records.desktop_bridge.projection import request_view
-from townlight_records.desktop_bridge.schemas import AttachDocument, ManagedFileReceipt, RecordsOperationRead
+from townlight_records.desktop_bridge.schemas import (
+    AttachDocument,
+    ManagedFileReceipt,
+    RecordsOperationRead,
+)
 from townlight_records.models.document import Document
 from townlight_records.models.request import RecordsRequest
 from townlight_records.requests import files, workflow
-from townlight_records.audit.logger import write_audit_log
 
 router = APIRouter(tags=['station-integration'])
 MAX_BYTES = 64 * 1024**3

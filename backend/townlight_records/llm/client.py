@@ -118,7 +118,7 @@ async def generate(
             timeout=timeout,
             **extra,
         )
-    except Exception as exc:  # noqa: BLE001 — preserve records-ai legacy contract
+    except Exception as exc:
         logger.error("Ollama generation failed: model=%s err=%s", resolved_model, exc)
         raise RuntimeError(f"Ollama generation failed: {exc}") from exc
 

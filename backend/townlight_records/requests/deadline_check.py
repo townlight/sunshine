@@ -6,13 +6,13 @@ without going through Celery task infrastructure.
 """
 
 import logging
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.notifications import NotificationLog, NotificationTemplate
+from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.user import User
 from townlight_records.notifications.service import queue_notification
 
@@ -31,7 +31,7 @@ async def _already_notified(
     event_type: str,
 ) -> bool:
     """Return True if a notification for this request+event_type was sent in the last DEDUP_HOURS."""
-    cutoff = datetime.now(timezone.utc) - timedelta(hours=DEDUP_HOURS)
+    cutoff = datetime.now(UTC) - timedelta(hours=DEDUP_HOURS)
     result = await session.execute(
         select(NotificationLog)
         .join(NotificationTemplate, NotificationLog.template_id == NotificationTemplate.id)
@@ -52,7 +52,7 @@ async def check_deadline_approaching(session: AsyncSession) -> dict:
 
     Returns {"checked": int, "notified": int}.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     window_end = now + timedelta(days=APPROACHING_WINDOW_DAYS)
 
     result = await session.execute(
@@ -102,7 +102,7 @@ async def check_deadline_overdue(session: AsyncSession) -> dict:
 
     Returns {"checked": int, "notified": int}.
     """
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     result = await session.execute(
         select(RecordsRequest, User)

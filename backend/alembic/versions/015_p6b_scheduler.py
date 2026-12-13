@@ -8,21 +8,21 @@ NOTE: As of 2026-04-16, no production rows have schedule_minutes set
 (the UI never exposed this field). The conversion loop will process 0 rows
 in a clean deployment. Verify before running on any deployment with schedule_minutes data.
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
 from sqlalchemy import inspect, text
-
 from townlight_core.migrations.guards import (
     has_table,
     idempotent_add_column,
 )
 
+from alembic import op
+
 revision: str = '015_p6b_scheduler'
-down_revision: Union[str, None] = '014_p6a_idempotency'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '014_p6a_idempotency'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 _ALLOWLIST = {
     5:    "*/5 * * * *",

@@ -7,9 +7,8 @@ tests ensure every dispatch path creates an actual notification record.
 
 import pytest
 
-from townlight_records.notifications.service import queue_notification
 from townlight_records.models.notifications import NotificationLog, NotificationTemplate
-
+from townlight_records.notifications.service import queue_notification
 
 # Every event_type that the requests router dispatches.
 # Source: backend/app/requests/router.py (grep for queue_notification).
@@ -53,10 +52,11 @@ async def test_seed_templates_cover_all_dispatched_event_types(client):
 @pytest.mark.asyncio
 async def test_queue_notification_creates_log_for_each_event_type(client, admin_token: str):
     """queue_notification() must create a NotificationLog row for every dispatched event_type."""
-    from tests.conftest import test_session_maker
-    from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
-    from townlight_records.models.user import User
     from sqlalchemy import select
+
+    from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
+    from tests.conftest import test_session_maker
+    from townlight_records.models.user import User
 
     # admin_token fixture creates a user; fetch it for template attribution
     async with test_session_maker() as session:
@@ -154,10 +154,11 @@ async def test_create_request_dispatches_request_received(client, admin_token: s
     queue_notification works in isolation, but neither exercises create_request
     end-to-end. This test asserts the wiring itself.
     """
-    from tests.conftest import test_session_maker
-    from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
-    from townlight_records.models.user import User
     from sqlalchemy import select
+
+    from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
+    from tests.conftest import test_session_maker
+    from townlight_records.models.user import User
 
     # Ensure the request_received template exists in the test DB
     async with test_session_maker() as session:
@@ -228,8 +229,9 @@ async def test_create_request_dispatches_request_received(client, admin_token: s
 @pytest.mark.asyncio
 async def test_create_request_skips_dispatch_when_no_email(client, admin_token: str):
     """POST /requests/ without a requester_email must not raise and must not create a log row."""
-    from tests.conftest import test_session_maker
     from sqlalchemy import select
+
+    from tests.conftest import test_session_maker
 
     resp = await client.post(
         "/requests/",

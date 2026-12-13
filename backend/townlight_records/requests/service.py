@@ -1,8 +1,8 @@
 """Shared Records operations; callers own their database transaction."""
 
-from dataclasses import dataclass
-from datetime import datetime, timezone
 import uuid
+from dataclasses import dataclass
+from datetime import UTC, datetime
 
 from sqlalchemy import Sequence, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -85,7 +85,7 @@ async def create_native_records_request(
     )
     number = await session.scalar(select(Sequence("records_public_tracking_seq").next_value()))
     tracking = f"REQ-{number:04d}"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     req.desktop_id = f"records-{req.id}"
     req.public_tracking_number = tracking
     req.submitted_via = "Staff intake"

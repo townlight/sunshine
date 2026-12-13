@@ -1,6 +1,7 @@
 """Represent anonymous native public intake honestly, without an invented admin."""
-from alembic import op
 import sqlalchemy as sa
+
+from alembic import op
 
 revision = "026_native_public_actor"
 down_revision = "025_records_artifacts"
