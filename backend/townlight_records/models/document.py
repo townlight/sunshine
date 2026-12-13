@@ -5,19 +5,28 @@ from typing import Any
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
-    BigInteger, Boolean, DateTime, Enum, ForeignKey, Index, Integer,
-    String, Text, TypeDecorator, func,
+    BigInteger,
+    Boolean,
+    DateTime,
+    Enum,
+    ForeignKey,
+    Index,
+    Integer,
+    String,
+    Text,
+    TypeDecorator,
+    func,
 )
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
-from townlight_records.models.user import Base
-from townlight_records.security.at_rest import decrypt_json, encrypt_json, is_encrypted
-
 # Phase 2 Step 5c: ModelRegistry ORM moved to townlight_core.llm.registry. Re-export
 # here so legacy import paths (`from townlight_records.models.document import ModelRegistry`)
 # keep working without code changes elsewhere.
-from townlight_core.llm.registry import ModelRegistry  # noqa: F401,E402
+from townlight_core.llm.registry import ModelRegistry  # noqa: F401
+
+from townlight_records.models.user import Base
+from townlight_records.security.at_rest import decrypt_json, encrypt_json, is_encrypted
 
 
 class EncryptedJSONB(TypeDecorator):

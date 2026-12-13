@@ -8,21 +8,21 @@ NOTE: As of 2026-04-17, no production rows have source_type IN ('rest_api', 'odb
 The dedup step is defensive — it will find 0 rows to remove in a clean deployment.
 Verify before running on any deployment that has ingested REST/ODBC data.
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
-
 from townlight_core.migrations.guards import (
     idempotent_add_column,
     idempotent_create_check_constraint,
     idempotent_create_index,
 )
 
+from alembic import op
+
 revision: str = '014_p6a_idempotency'
-down_revision: Union[str, None] = '013_connector_types'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '013_connector_types'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

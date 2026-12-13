@@ -2,6 +2,7 @@
 """Records compatibility facade for Core's shared systems catalog."""
 import json
 from pathlib import Path
+
 from sqlalchemy.ext.asyncio import AsyncSession
 from townlight_core.catalog import import_catalog
 

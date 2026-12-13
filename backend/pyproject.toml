@@ -34,7 +34,7 @@ dev = [
     "pytest>=9.0.0",
     "pytest-asyncio>=1.0.0",
     "respx>=0.22.0",
-    "ruff==0.15.21",
+    "ruff==0.17.6",
     "psycopg2-binary>=2.9.0",
 ]
 
@@ -53,3 +53,25 @@ include = ["townlight_records*"]
 [tool.ruff]
 target-version = "py312"
 line-length = 100
+
+[tool.ruff.lint]
+# Ruff 0.16 changed the default rule set and dropped 18 pycodestyle/pyflakes rules
+# that were on in 0.15 (E401, E402, E7xx, F403, F405, F722, ...). Re-add the old
+# families so this repo keeps the coverage it had before the bump.
+extend-select = ["E4", "E7", "E9", "F"]
+
+[tool.ruff.lint.flake8-bugbear]
+# FastAPI dependency injection calls are immutable by contract; B008 is a false
+# positive for them. See docs.astral.sh/ruff/settings/#lint_flake8-bugbear_extend-immutable-calls
+extend-immutable-calls = [
+    "fastapi.Body",
+    "fastapi.Cookie",
+    "fastapi.Depends",
+    "fastapi.File",
+    "fastapi.Form",
+    "fastapi.Header",
+    "fastapi.Path",
+    "fastapi.Query",
+    "fastapi.Security",
+    "townlight_records.auth.dependencies.require_role",
+]

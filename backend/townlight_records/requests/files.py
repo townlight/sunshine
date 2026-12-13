@@ -5,8 +5,8 @@ managed Records directory are read, and their size/hash are checked here.
 """
 import hashlib
 import json
-from pathlib import Path
 import uuid
+from pathlib import Path
 
 from sqlalchemy import select, text
 

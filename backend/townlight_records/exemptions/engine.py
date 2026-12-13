@@ -2,13 +2,21 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from townlight_core.exemptions import (
-    Rule, evaluate, FlagResult,
-    scan_chunk_builtin as scan_chunk_builtin,
-    scan_text_with_regex as scan_text_with_regex,
-    scan_text_with_keywords as scan_text_with_keywords,
+    FlagResult,
+    Rule,
+    evaluate,
 )
+from townlight_core.exemptions import (
+    scan_chunk_builtin as scan_chunk_builtin,  # noqa: PLC0414 - explicit re-export for type checkers
+)
+from townlight_core.exemptions import (
+    scan_text_with_keywords as scan_text_with_keywords,  # noqa: PLC0414 - explicit re-export for type checkers
+)
+from townlight_core.exemptions import (
+    scan_text_with_regex as scan_text_with_regex,  # noqa: PLC0414 - explicit re-export for type checkers
+)
+
 from townlight_records.models.document import DocumentChunk
 from townlight_records.models.exemption import ExemptionFlag, ExemptionRule, FlagStatus, RuleType
 

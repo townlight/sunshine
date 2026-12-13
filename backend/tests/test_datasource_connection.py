@@ -38,7 +38,8 @@ async def test_test_connection_file_share_failure(client: AsyncClient, admin_tok
 @pytest.mark.asyncio
 async def test_test_connection_does_not_persist(client: AsyncClient, admin_token: str):
     """Test-connection does NOT create a DataSource record."""
-    from sqlalchemy import select, func
+    from sqlalchemy import func, select
+
     from tests.conftest import test_session_maker
     from townlight_records.models.document import DataSource
 

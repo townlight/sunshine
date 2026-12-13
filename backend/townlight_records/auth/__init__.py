@@ -3,9 +3,9 @@ from townlight_records.auth.router import auth_router, register_router, users_ro
 
 __all__ = [
     "auth_router",
-    "register_router",
-    "users_router",
     "current_active_user",
     "fastapi_users",
+    "register_router",
     "require_role",
+    "users_router",
 ]

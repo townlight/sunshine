@@ -1,12 +1,14 @@
 import tempfile
 import zipfile
 from pathlib import Path
+
 from townlight_core.ingest.parsers import detect_parser, is_image_file
-from townlight_core.ingest.parsers.text import TextParser
 from townlight_core.ingest.parsers.csv_parser import CsvParser
-from townlight_core.ingest.parsers.html import HtmlParser
 from townlight_core.ingest.parsers.docx import DocxParser
+from townlight_core.ingest.parsers.html import HtmlParser
+from townlight_core.ingest.parsers.text import TextParser
 from townlight_core.ingest.parsers.xlsx import XlsxParser
+
 
 def test_text_parser():
     with tempfile.NamedTemporaryFile(suffix=".txt", mode="w", delete=False, encoding="utf-8") as f:
@@ -77,8 +79,10 @@ def _create_docx(path: Path, text: str = "Test paragraph"):
 def _inject_vba_entry(docx_path: Path, entry_name: str = "word/vbaProject.bin"):
     """Inject a fake VBA entry into an existing .docx ZIP archive."""
     tmp = docx_path.with_suffix(".tmp")
-    with zipfile.ZipFile(docx_path, "r") as zin:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+    with (
+        zipfile.ZipFile(docx_path, "r") as zin,
+        zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout,
+    ):
             for item in zin.namelist():
                 zout.writestr(item, zin.read(item))
             zout.writestr(entry_name, b"FAKE_VBA_MACRO_CONTENT")
@@ -139,8 +143,10 @@ def _create_xlsx(path: Path, data: list[list[str]] | None = None):
 def _inject_xlsx_vba(xlsx_path: Path):
     """Inject a fake VBA entry into an existing .xlsx ZIP archive."""
     tmp = xlsx_path.with_suffix(".tmp")
-    with zipfile.ZipFile(xlsx_path, "r") as zin:
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
+    with (
+        zipfile.ZipFile(xlsx_path, "r") as zin,
+        zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout,
+    ):
             for item in zin.namelist():
                 zout.writestr(item, zin.read(item))
             zout.writestr("xl/vbaProject.bin", b"FAKE_VBA_MACRO_CONTENT")

@@ -27,7 +27,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from pydantic import BaseModel, Field
@@ -169,7 +169,7 @@ async def submit_public_request(
     return PublicRequestSubmitResponse(
         request_id=req.id,
         status=req.status,
-        submitted_at=req.created_at or datetime.now(timezone.utc),
+        submitted_at=req.created_at or datetime.now(UTC),
         message=(
             "Your request has been submitted. Save your tracking id to "
             "reference this request when contacting the records office."

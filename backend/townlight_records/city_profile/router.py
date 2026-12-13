@@ -23,7 +23,11 @@ from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.dependencies import UserRole, require_role
 from townlight_records.database import get_async_session
 from townlight_records.models.city_profile import CityProfile
-from townlight_records.schemas.city_profile import CityProfileCreate, CityProfileRead, CityProfileUpdate
+from townlight_records.schemas.city_profile import (
+    CityProfileCreate,
+    CityProfileRead,
+    CityProfileUpdate,
+)
 
 router = APIRouter(tags=["city-profile"])
 

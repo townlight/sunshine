@@ -1,11 +1,12 @@
 # backend/tests/test_sync_runner_pipeline_failures.py
 """P7 D10 (429 Retry-After) and D13b (pipeline failure classification) tests."""
-import pytest
 from unittest.mock import AsyncMock, MagicMock, patch
+
+import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import SourceType
 
 
 async def _seed_source(session, source_id, name):
@@ -67,9 +68,11 @@ async def test_integrity_error_skips_task_retry(db_session):
     """ingest_structured_record raises IntegrityError → immediately permanently_failed,
     no task-level retry. Per D13b."""
     import uuid
-    from sqlalchemy.exc import IntegrityError
-    from townlight_records.models.sync_failure import SyncFailure
+
     from sqlalchemy import select
+    from sqlalchemy.exc import IntegrityError
+
+    from townlight_records.models.sync_failure import SyncFailure
 
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "integrity-test")
@@ -121,8 +124,10 @@ async def test_integrity_error_skips_task_retry(db_session):
 async def test_ioerror_triggers_task_retry(db_session):
     """ingest_structured_record raises IOError → sync_failures row has status=retrying. Per D13b."""
     import uuid
-    from townlight_records.models.sync_failure import SyncFailure
+
     from sqlalchemy import select
+
+    from townlight_records.models.sync_failure import SyncFailure
 
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "ioerror-test")
@@ -148,7 +153,7 @@ async def test_ioerror_triggers_task_retry(db_session):
 
     with patch(
         "townlight_records.ingestion.sync_runner.ingest_structured_record",
-        new=AsyncMock(side_effect=IOError("disk full")),
+        new=AsyncMock(side_effect=OSError("disk full")),
     ):
         result = await run_connector_sync_with_retry(
             connector=mock_connector,

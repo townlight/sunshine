@@ -1,17 +1,17 @@
 """Tests for IMAP email connector and attachment sanitization."""
 
-import pytest
-from email.mime.text import MIMEText
-from email.mime.multipart import MIMEMultipart
-from email.mime.base import MIMEBase
 from email import encoders
+from email.mime.base import MIMEBase
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
+
+import pytest
 
 from townlight_records.connectors.imap_email import (
+    MAX_ATTACHMENT_BYTES,
     ImapEmailConnector,
     is_attachment_safe,
-    MAX_ATTACHMENT_BYTES,
 )
-
 
 # ── Attachment Sanitization Tests ─────────────────────────────────────────────
 
@@ -23,28 +23,28 @@ def test_safe_pdf_attachment():
 
 def test_safe_docx_attachment():
     mime = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
-    safe, reason = is_attachment_safe("memo.docx", mime, 5000)
+    safe, _reason = is_attachment_safe("memo.docx", mime, 5000)
     assert safe is True
 
 
 def test_safe_xlsx_attachment():
     mime = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-    safe, reason = is_attachment_safe("budget.xlsx", mime, 10000)
+    safe, _reason = is_attachment_safe("budget.xlsx", mime, 10000)
     assert safe is True
 
 
 def test_safe_plain_text():
-    safe, reason = is_attachment_safe("notes.txt", "text/plain", 500)
+    safe, _reason = is_attachment_safe("notes.txt", "text/plain", 500)
     assert safe is True
 
 
 def test_safe_csv():
-    safe, reason = is_attachment_safe("data.csv", "text/csv", 2000)
+    safe, _reason = is_attachment_safe("data.csv", "text/csv", 2000)
     assert safe is True
 
 
 def test_safe_image_jpeg():
-    safe, reason = is_attachment_safe("scan.jpg", "image/jpeg", 3000000)
+    safe, _reason = is_attachment_safe("scan.jpg", "image/jpeg", 3000000)
     assert safe is True
 
 
@@ -107,7 +107,7 @@ def test_reject_exe_even_with_pdf_mime():
 
 def test_max_attachment_boundary():
     """Exactly at the limit should pass."""
-    safe, reason = is_attachment_safe("big.pdf", "application/pdf", MAX_ATTACHMENT_BYTES)
+    safe, _reason = is_attachment_safe("big.pdf", "application/pdf", MAX_ATTACHMENT_BYTES)
     assert safe is True
 
 

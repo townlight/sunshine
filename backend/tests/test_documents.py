@@ -1,6 +1,8 @@
 import uuid
+
 import pytest
 from httpx import AsyncClient
+
 
 @pytest.mark.asyncio
 async def test_list_documents_empty(client: AsyncClient, admin_token: str):

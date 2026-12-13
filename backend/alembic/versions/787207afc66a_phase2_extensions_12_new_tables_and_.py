@@ -4,24 +4,24 @@ Revision ID: 787207afc66a
 Revises: 006
 Create Date: 2026-04-12 14:28:53.902505
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
-from alembic import op
+import fastapi_users_db_sqlalchemy.generics
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
-import fastapi_users_db_sqlalchemy.generics
-
 from townlight_core.migrations.guards import (
     idempotent_add_column,
     idempotent_create_foreign_key,
     idempotent_create_table,
 )
 
+from alembic import op
+
 # revision identifiers
 revision: str = '787207afc66a'
-down_revision: Union[str, None] = '006'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '006'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

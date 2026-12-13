@@ -8,16 +8,16 @@ import sqlalchemy as sa
 from fastapi import HTTPException
 from httpx import AsyncClient
 from sqlalchemy import select
-
 from townlight_core.auth.department_scope import active_department_grants
-from townlight_records.auth.dependencies import require_department_or_404
+
+from tests.conftest import _create_test_user, test_session_maker
 from townlight_records.auth.department_grant_sync import (
     sync_all_department_grants,
     sync_user_department_grants,
 )
+from townlight_records.auth.dependencies import require_department_or_404
 from townlight_records.config import settings
 from townlight_records.models.user import User, UserRole
-from tests.conftest import _create_test_user, test_session_maker
 
 SCOPE = "records-test"
 RECORDED_BY = "synthetic-test-administrator"
