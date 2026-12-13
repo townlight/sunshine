@@ -1,6 +1,7 @@
-import pytest
-import httpx
 from unittest.mock import AsyncMock, patch
+
+import httpx
+import pytest
 
 from townlight_records.connectors.retry import RetryExhausted, _compute_delay, with_retry
 
@@ -32,9 +33,11 @@ async def test_retry_on_429_then_success():
 @pytest.mark.asyncio
 async def test_retry_exhausted_on_all_429():
     action = AsyncMock(return_value=httpx.Response(429))
-    with patch("townlight_records.connectors.retry.asyncio.sleep", new_callable=AsyncMock):
-        with pytest.raises(RetryExhausted):
-            await with_retry(action)
+    with (
+        patch("townlight_records.connectors.retry.asyncio.sleep", new_callable=AsyncMock),
+        pytest.raises(RetryExhausted),
+    ):
+        await with_retry(action)
 
 
 @pytest.mark.asyncio

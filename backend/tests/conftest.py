@@ -1,6 +1,9 @@
 import asyncio
+import os
+import sys
 import uuid
 from collections.abc import AsyncGenerator
+from pathlib import Path
 
 import pytest
 import sqlalchemy as sa
@@ -8,10 +11,6 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.pool import NullPool
-
-import os
-import sys
-from pathlib import Path
 
 # Set a proper-length JWT secret before importing settings to suppress warnings
 os.environ.setdefault("JWT_SECRET", "a" * 64)
@@ -35,9 +34,9 @@ import townlight_records.database
 from townlight_records.config import settings
 from townlight_records.database import get_async_session
 from townlight_records.main import create_app
-from townlight_records.models.user import User, UserRole
 from townlight_records.models.departments import Department
 from townlight_records.models.sync_failure import SyncFailure, SyncRunLog  # noqa: F401 — registers with Base.metadata
+from townlight_records.models.user import User, UserRole
 
 # Cross-repository desktop tests use the same pinned runtime as the installer.
 # CI supplies installed sibling packages; local work uses the adjacent checkout.
@@ -125,8 +124,8 @@ def setup_db():
     Uses a subprocess for alembic so asyncio.run() gets a fresh event loop and
     DATABASE_URL resolves to the test DB without touching the live DB.
     """
-    import sys
     import subprocess
+    import sys
     from pathlib import Path
 
     backend_dir = str(Path(__file__).parent.parent)
@@ -155,7 +154,7 @@ def setup_db():
         env={**os.environ, "DATABASE_URL": TEST_DATABASE_URL},
         capture_output=True,
         text=True,
-    )
+    check=False, )
     if result.returncode != 0:
         raise RuntimeError(
             f"alembic upgrade head failed:\n{result.stderr}\n{result.stdout}"
@@ -221,6 +220,7 @@ async def client(setup_db) -> AsyncGenerator[AsyncClient, None]:
 async def _create_test_user(email: str, password: str, full_name: str, role: UserRole) -> None:
     """Create a user directly via UserManager (no HTTP endpoint needed)."""
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
+
     from townlight_records.auth.manager import UserManager
     from townlight_records.schemas.user import AdminUserCreate
 
@@ -304,6 +304,7 @@ async def _create_test_user_in_dept(
 ) -> None:
     """Create a user with a department assignment."""
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
+
     from townlight_records.auth.manager import UserManager
     from townlight_records.schemas.user import AdminUserCreate
 

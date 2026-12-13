@@ -41,20 +41,21 @@ async def lifespan(app: FastAPI):
     # concurrent migration runs. This is safe for single-instance Docker Compose
     # but should be documented for Kubernetes deployments.
     import subprocess
-    result = subprocess.run(
+    result = subprocess.run(  # noqa: ASYNC221
         ["alembic", "upgrade", "head"],
-        capture_output=True, text=True, cwd="/app"
-    )
+        capture_output=True, text=True, cwd="/app",
+    check=False, )
     if result.returncode == 0:
         print("Migrations: up to date")
     else:
         print(f"Migration warning: {result.stderr.strip()}")
 
     # Create first admin user on startup if it doesn't exist
-    from sqlalchemy import select
-    from townlight_records.database import async_session_maker
-    from townlight_records.auth.manager import UserManager
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
+    from sqlalchemy import select
+
+    from townlight_records.auth.manager import UserManager
+    from townlight_records.database import async_session_maker
 
     async with async_session_maker() as session:
         result = await session.execute(select(User).limit(1))
@@ -229,8 +230,8 @@ def create_app(
     app.include_router(admin_router)
 
     from townlight_records.datasources import datasources_router
-    from townlight_records.documents import documents_router
     from townlight_records.datasources.sync_failures_router import router as sync_failures_router
+    from townlight_records.documents import documents_router
     app.include_router(datasources_router)
     app.include_router(documents_router)
     app.include_router(sync_failures_router)

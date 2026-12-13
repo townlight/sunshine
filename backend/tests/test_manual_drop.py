@@ -1,15 +1,15 @@
 """Tests for Manual/Export Drop connector."""
 
-import pytest
 import tempfile
 import uuid
 from pathlib import Path
 
-from townlight_records.connectors.manual_drop import (
-    ManualDropConnector,
-    MAX_FILE_BYTES,
-)
+import pytest
 
+from townlight_records.connectors.manual_drop import (
+    MAX_FILE_BYTES,
+    ManualDropConnector,
+)
 
 # ── Setup Helpers ─────────────────────────────────────────────────────────────
 
@@ -248,15 +248,16 @@ async def test_non_recursive_skips_subdirs(drop_dir):
 
 # ── Pipeline Dispatch Tests ───────────────────────────────────────────────────
 
-from townlight_records.connectors import manual_drop as _drop_mod  # noqa: E402  section-local import for "Pipeline Dispatch Tests" group below
+from townlight_records.connectors import manual_drop as _drop_mod  # noqa: E402
 
 
 @pytest.mark.asyncio
 async def test_ingest_manual_drop_dispatch(drop_dir):
     """_ingest_manual_drop_source discovers, fetches, ingests, and archives."""
     from unittest.mock import AsyncMock, MagicMock, patch
-    from townlight_records.ingestion.tasks import _ingest_manual_drop_source
+
     from townlight_records.connectors.base import DiscoveredRecord, FetchedDocument
+    from townlight_records.ingestion.tasks import _ingest_manual_drop_source
 
     source = MagicMock()
     source.id = "00000000-0000-0000-0000-000000000002"
@@ -325,6 +326,7 @@ async def test_ingest_manual_drop_dispatch(drop_dir):
 async def test_ingest_file_from_bytes_forwards_provenance_to_townlight_core():
     """Byte ingestion preserves the connector's source path and metadata."""
     from unittest.mock import AsyncMock, MagicMock, patch
+
     from townlight_records.ingestion.tasks import ingest_file_from_bytes
 
     source_id = uuid.uuid4()
@@ -364,6 +366,7 @@ async def test_ingest_file_from_bytes_forwards_provenance_to_townlight_core():
 async def test_ingest_manual_drop_auth_failure():
     """_ingest_manual_drop_source returns error on inaccessible folder."""
     from unittest.mock import AsyncMock, MagicMock, patch
+
     from townlight_records.ingestion.tasks import _ingest_manual_drop_source
 
     source = MagicMock()

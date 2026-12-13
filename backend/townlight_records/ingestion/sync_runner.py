@@ -2,20 +2,19 @@
 """P7 sync runner: two-layer retry, circuit breaker, partial-advance cursor, run log."""
 import logging
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from townlight_core.connectors import SyncCircuitState, SyncRunResult, apply_sync_run_result
-from townlight_core.ingest import ingest_structured_record
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from townlight_core.connectors import SyncCircuitState, SyncRunResult, apply_sync_run_result
+from townlight_core.ingest import ingest_structured_record
 
 from townlight_records.models.document import DataSource
 from townlight_records.models.sync_failure import SyncFailure, SyncRunLog
 
 logger = logging.getLogger(__name__)
 
-UTC = timezone.utc
 _DEFAULT_RETRY_BATCH_SIZE = 100
 _DEFAULT_RETRY_TIME_LIMIT_SECONDS = 90
 _DEAD_LETTER_MAX_RETRIES = 5
@@ -100,7 +99,7 @@ async def run_connector_sync_with_retry(
             except FileNotFoundError:
                 failure.status = "tombstone"
                 failure.last_retried_at = now
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 failure.retry_count += 1
                 failure.last_retried_at = now
                 failure.error_message = str(exc)[:500]
@@ -152,7 +151,7 @@ async def run_connector_sync_with_retry(
                 if record.last_modified:
                     last_successful_modified = record.last_modified
 
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 import sqlalchemy.exc
                 error_class = type(exc).__name__
 

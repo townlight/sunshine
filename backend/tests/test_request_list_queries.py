@@ -12,7 +12,7 @@ import sqlalchemy as sa
 from httpx import AsyncClient
 from sqlalchemy import event
 
-import tests.conftest as conftest
+from tests import conftest
 
 
 async def _create_admin(client: AsyncClient) -> tuple[str, uuid.UUID]:

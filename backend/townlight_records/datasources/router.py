@@ -7,18 +7,31 @@ import uuid
 from pathlib import Path
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException, UploadFile, File
-from townlight_core.connectors import SyncCircuitState, build_sync_source_status
+from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from townlight_core.connectors import SyncCircuitState, build_sync_source_status
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.dependencies import require_role
 from townlight_records.database import get_async_session
-from townlight_records.models.document import DataSource, Document, DocumentChunk, IngestionStatus, SourceType
+from townlight_records.models.document import (
+    DataSource,
+    Document,
+    DocumentChunk,
+    IngestionStatus,
+    SourceType,
+)
 from townlight_records.models.user import User, UserRole
-from townlight_records.schemas.document import DataSourceAdminRead, DataSourceCreate, DataSourceRead, DataSourceUpdate, IngestionStats
+from townlight_records.schemas.document import (
+    DataSourceAdminRead,
+    DataSourceCreate,
+    DataSourceRead,
+    DataSourceUpdate,
+    IngestionStats,
+)
+
 
 async def _double_fetch_hashes(
     connector, first_source_path: str, data_key: str | None
@@ -29,6 +42,7 @@ async def _double_fetch_hashes(
     Used to detect non-deterministic envelopes at test-connection time.
     """
     import json
+
     from townlight_records.connectors.rest_api import _extract_dotted
 
     async def _fetch_and_hash():
@@ -349,7 +363,7 @@ async def test_connection(
                             if h1 != h2:
                                 warning = "non_deterministic_response"
                                 differing_keys = diff_keys
-                    except Exception as poll_exc:
+                    except Exception as poll_exc:  # noqa: BLE001
                         logger.debug("Pollution detection skipped: %s", poll_exc)
 
                 return TestConnectionResponse(
@@ -367,7 +381,7 @@ async def test_connection(
             return TestConnectionResponse(
                 success=False, message="Connection timed out after 10 seconds"
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return TestConnectionResponse(
                 success=False, message=_scrub_error(str(exc))
             )

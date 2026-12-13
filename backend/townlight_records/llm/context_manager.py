@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import logging
 
-from townlight_core.llm.context import (  # noqa: F401
+from townlight_core.llm.context import (
     DEFAULT_CONTEXT_WINDOW,
     ContextBlock,
     TokenBudget,
@@ -70,6 +70,6 @@ __all__ = [
     "blocks_to_prompt",
     "count_tokens",
     "estimate_tokens",
-    "sanitize_for_llm",
     "get_active_model_context_window",
+    "sanitize_for_llm",
 ]

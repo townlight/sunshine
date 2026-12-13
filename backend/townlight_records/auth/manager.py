@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import Depends, Request
 from fastapi_users import BaseUserManager, UUIDIDMixin
@@ -27,7 +27,7 @@ class UserManager(UUIDIDMixin, BaseUserManager[User, uuid.UUID]):
 
     async def on_after_login(self, user: User, request: Request | None = None, response=None):
         await self._session.execute(
-            update(User).where(User.id == user.id).values(last_login=datetime.now(timezone.utc))
+            update(User).where(User.id == user.id).values(last_login=datetime.now(UTC))
         )
         await self._session.commit()
 

@@ -53,14 +53,15 @@ import uuid
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
+
 # Baseline datasets live in the seed scripts so the CLI and the lifespan
 # share a single source of truth. Importing from ``scripts`` works because
 # the api image COPYs ``backend/scripts`` to ``/app/scripts`` and ``/app``
 # is on the Python path (see Dockerfile.backend).
 from scripts.seed_rules import STATE_RULES_REGISTRY
-from scripts.seed_templates import TEMPLATE_DIR, TEMPLATES as DISCLOSURE_TEMPLATE_FILES
-from scripts.seed_notification_templates import NOTIFICATION_TEMPLATES
-
+from scripts.seed_templates import TEMPLATE_DIR
+from scripts.seed_templates import TEMPLATES as DISCLOSURE_TEMPLATE_FILES
 from townlight_records.models.exemption import DisclosureTemplate, ExemptionRule, RuleType
 from townlight_records.models.notifications import NotificationTemplate
 

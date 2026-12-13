@@ -5,8 +5,8 @@ Unit tests for test-connection endpoint safety:
 - Pollution detection (non-deterministic REST API responses)
 """
 import pytest
-from townlight_records.datasources.router import _scrub_error
 
+from townlight_records.datasources.router import _scrub_error
 
 CREDENTIAL_FIELDS = {"api_key", "token", "client_secret", "password", "connection_string"}
 
@@ -78,7 +78,8 @@ class TestTestConnectionPollutionDetection:
     @pytest.mark.asyncio
     async def test_test_connection_pollution_warning(self, client, admin_token):
         """test-connection with two differing fetches → success=True + warning: non_deterministic_response."""
-        from unittest.mock import patch, AsyncMock, MagicMock
+        from unittest.mock import AsyncMock, MagicMock, patch
+
         from townlight_records.connectors.base import HealthCheckResult, HealthStatus
 
         with patch("townlight_records.connectors.rest_api.RestApiConnector.authenticate", new_callable=AsyncMock, return_value=True), \
@@ -116,7 +117,8 @@ class TestTestConnectionPollutionDetection:
     @pytest.mark.asyncio
     async def test_test_connection_no_pollution_warning(self, client, admin_token):
         """Two identical fetches → no warning field in response."""
-        from unittest.mock import patch, AsyncMock, MagicMock
+        from unittest.mock import AsyncMock, MagicMock, patch
+
         from townlight_records.connectors.base import HealthCheckResult, HealthStatus
 
         with patch("townlight_records.connectors.rest_api.RestApiConnector.authenticate", new_callable=AsyncMock, return_value=True), \

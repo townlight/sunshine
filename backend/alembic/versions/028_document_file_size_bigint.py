@@ -3,9 +3,9 @@
 Revision ID: 028_document_file_size_bigint
 Revises: 027_import_artifact_order
 """
-from alembic import op
 import sqlalchemy as sa
 
+from alembic import op
 
 revision = "028_document_file_size_bigint"
 down_revision = "027_import_artifact_order"

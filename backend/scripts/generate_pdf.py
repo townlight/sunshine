@@ -4,9 +4,9 @@ The original fixed-content technical-document generator is preserved in
 docs/history/pre-naming-2026-11/generate_pdf.py. Historical output stays intact.
 Current rendering uses the coordinated Townlight documentation builder.
 """
-from pathlib import Path
 import subprocess
 import sys
+from pathlib import Path
 
 
 def main() -> int:

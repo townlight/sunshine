@@ -71,11 +71,11 @@ async def _main() -> int:
     print(f"  encrypted (v1 envelope):   {ok}")
     print(f"  NOT encrypted:             {len(bad)}")
     if bad:
-        print("")
+        print()
         print("Offending rows (id + value shape; values NOT printed):")
         for row_id, shape in bad:
             print(f"  {row_id}  ->  {shape}")
-        print("")
+        print()
         print(
             "To remediate: re-run the Alembic migration, which is "
             "idempotent — it will skip already-encrypted rows and "

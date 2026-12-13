@@ -6,16 +6,26 @@ import json
 import uuid
 
 import pytest
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from townlight_access.access_review import AccessibilityReviewRepository
-from townlight_runtime.access_bridge import ensure_native_schema, state as access_state
+from townlight_runtime.access_bridge import ensure_native_schema
+from townlight_runtime.access_bridge import state as access_state
 from townlight_runtime.records_import import preflight
-from townlight_runtime.records_import_store import ensure_schema, import_snapshot, imports, legacy_audit
+from townlight_runtime.records_import_store import (
+    ensure_schema,
+    import_snapshot,
+    imports,
+    legacy_audit,
+)
+
+from tests.conftest import TEST_DATABASE_URL
+from tests.conftest import test_session_maker as session_factory
+from tests.test_desktop_records import INTAKE
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_desktop_records import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_records_import_preflight import sample, source
 from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.models.request import RecordsRequest
-from tests.conftest import TEST_DATABASE_URL, test_session_maker as session_factory
-from tests.test_desktop_records import native_api as native_api, native_profile as native_profile, INTAKE # noqa: F401
-from tests.test_records_import_preflight import sample, source
 
 
 @pytest.mark.parametrize("entrypoint", ["records_cutover", "records_demo"])
@@ -31,7 +41,7 @@ def test_native_cli_initializes_profile_before_backend_imports(tmp_path, entrypo
     env.update(TOWNLIGHT_PROFILE_ROOT=str(tmp_path), TOWNLIGHT_DATA_DIR=str(tmp_path / "Data"),
                DATABASE_URL="postgresql+asyncpg://unused:unused@127.0.0.1:1/unused")
     result = subprocess.run([sys.executable, "-m", f"townlight_runtime.{entrypoint}"],
-                            env=env, cwd=tmp_path, capture_output=True, text=True, timeout=30)
+                            env=env, cwd=tmp_path, capture_output=True, text=True, timeout=30, check=False)
     assert result.returncode == 1  # No native activation journal/proof: refuse, do not connect.
     assert "Traceback" not in result.stderr
     assert "preserved" in result.stdout
@@ -81,20 +91,20 @@ def full_sample(root):
     row.update(public_tracking_number="REQ-0001", assigned_to="Historical officer",
         clarification_notes=["Scope agreed"], search_notes=["Archive searched"], citations=["Archive 1"],
         exemption_reviews=["Human-reviewed"], fee_estimate="$1.25", fee_waiver_reason="Historical reason",
-        timeline=[dict(id="tl-1", action="approved", actor="Historical approver", note="Approved text", created_at_unix_seconds=1001)],
-        messages=[dict(id="m-1", author="Historical resident", author_role="requester", body="Scope", visibility="requester thread", created_at_unix_seconds=1000)],
-        public_status_events=[dict(id="ps-1", label="Received", summary="Under review", status="received", created_at_unix_seconds=1000)],
-        exemption_decisions=[dict(id="ed-1", source="Page 1", kind="privacy", finding="Review", decision="redact", basis="Human basis", reviewer="Historical reviewer", created_at_unix_seconds=1000)],
-        fee_line_items=[dict(id="fee-1", description="Copy", schedule_basis="Historical schedule", amount_cents=125, created_at_unix_seconds=1000)],
-        search_sessions=[dict(id="search-1", query="Trail", locations="Archive", reviewer="Historical searcher", created_at_unix_seconds=1000,
-            results=[dict(id="hit-1", title="Minutes", citation="M1", summary="Trail work", status="Reviewed")])])
+        timeline=[{"id": "tl-1", "action": "approved", "actor": "Historical approver", "note": "Approved text", "created_at_unix_seconds": 1001}],
+        messages=[{"id": "m-1", "author": "Historical resident", "author_role": "requester", "body": "Scope", "visibility": "requester thread", "created_at_unix_seconds": 1000}],
+        public_status_events=[{"id": "ps-1", "label": "Received", "summary": "Under review", "status": "received", "created_at_unix_seconds": 1000}],
+        exemption_decisions=[{"id": "ed-1", "source": "Page 1", "kind": "privacy", "finding": "Review", "decision": "redact", "basis": "Human basis", "reviewer": "Historical reviewer", "created_at_unix_seconds": 1000}],
+        fee_line_items=[{"id": "fee-1", "description": "Copy", "schedule_basis": "Historical schedule", "amount_cents": 125, "created_at_unix_seconds": 1000}],
+        search_sessions=[{"id": "search-1", "query": "Trail", "locations": "Archive", "reviewer": "Historical searcher", "created_at_unix_seconds": 1000,
+            "results": [{"id": "hit-1", "title": "Minutes", "citation": "M1", "summary": "Trail work", "status": "Reviewed"}]}])
     folder = root / "Data" / "files" / "records"
     folder.mkdir(parents=True)
     original = folder / "original.txt"
     original.write_bytes(b"SYNTHETIC source")
-    row["documents"] = [dict(id="doc-1", title="Source", original_path="historical path",
-        stored_path=str(original), citation="Source 1", sha256=hashlib.sha256(original.read_bytes()).hexdigest(),
-        size_bytes=original.stat().st_size, status="attached for response review", added_by="Historical officer", created_at_unix_seconds=1000)]
+    row["documents"] = [{"id": "doc-1", "title": "Source", "original_path": "historical path",
+        "stored_path": str(original), "citation": "Source 1", "sha256": hashlib.sha256(original.read_bytes()).hexdigest(),
+        "size_bytes": original.stat().st_size, "status": "attached for response review", "added_by": "Historical officer", "created_at_unix_seconds": 1000}]
     release = folder / "release.txt"
     release.write_bytes(b"SYNTHETIC reviewed release")
     row["documents"][0].update(status="release-ready copy attached", release_original_path="historical reviewed copy",
@@ -106,15 +116,15 @@ def full_sample(root):
         artifact = folder / f"package-{index}.md"
         artifact.write_bytes(f"SYNTHETIC historical package {index}".encode())
         digest = hashlib.sha256(artifact.read_bytes()).hexdigest()
-        artifact.with_name(artifact.name + ".manifest.json").write_text(json.dumps(dict(schema_version=1,
-            export_file=artifact.name, sha256=digest, size_bytes=artifact.stat().st_size)))
-        row["release_packages"].append(dict(id=f"package-{index}", export_path=str(artifact), package_hash=digest,
-            document_count=1, release_artifact_count=1, search_session_count=1, release_count=1, redacted_count=0,
-            exempt_count=0, created_at_unix_seconds=1001))
-    data["access"] = {"reviews":[dict(review_id="review-1", title="Historical notice", body="Review me",
-        has_alt_text=False, language="en", status="needs-review", findings=[], disclaimer="Advisory",
-        ai_analysis="Historical advisory", ai_analysis_model="historical-model", created_at_unix_seconds=1000)],
-        "audit_events":[dict(event_id="access-audit-f724aa17-c39c-47e4-accf-83cdbf504995", action="review.create", subject_id="review-1", actor="historical actor", created_at_unix_seconds=1000)]}
+        artifact.with_name(artifact.name + ".manifest.json").write_text(json.dumps({"schema_version": 1,
+            "export_file": artifact.name, "sha256": digest, "size_bytes": artifact.stat().st_size}))
+        row["release_packages"].append({"id": f"package-{index}", "export_path": str(artifact), "package_hash": digest,
+            "document_count": 1, "release_artifact_count": 1, "search_session_count": 1, "release_count": 1, "redacted_count": 0,
+            "exempt_count": 0, "created_at_unix_seconds": 1001})
+    data["access"] = {"reviews":[{"review_id": "review-1", "title": "Historical notice", "body": "Review me",
+        "has_alt_text": False, "language": "en", "status": "needs-review", "findings": [], "disclaimer": "Advisory",
+        "ai_analysis": "Historical advisory", "ai_analysis_model": "historical-model", "created_at_unix_seconds": 1000}],
+        "audit_events":[{"event_id": "access-audit-f724aa17-c39c-47e4-accf-83cdbf504995", "action": "review.create", "subject_id": "review-1", "actor": "historical actor", "created_at_unix_seconds": 1000}]}
     data["demo_fixture"] = {"fixture_id":"synthetic-test", "watermark":"SYNTHETIC"}
     return data
 
@@ -183,13 +193,13 @@ async def test_import_failure_rolls_back_rows_and_completion_receipt(native_api)
 
 @pytest.mark.asyncio
 async def test_identity_mapping_does_not_repurpose_existing_users(client, native_profile):
-    from townlight_runtime.native_accounts import provision_accounts, accounts
+    from townlight_runtime.native_accounts import accounts, provision_accounts
+
     from townlight_records.models.user import User, UserRole
     root, _ = native_profile
     storage_schema()
-    async with session_factory() as session:
-        async with session.begin():
-            mapping = await provision_accounts(session, root)
+    async with session_factory() as session, session.begin():
+        mapping = await provision_accounts(session, root)
     async with session_factory() as session:
         admin = await session.get(User, mapping["admin@example.invalid"])
         staff = await session.get(User, mapping["records@example.invalid"])
@@ -197,9 +207,8 @@ async def test_identity_mapping_does_not_repurpose_existing_users(client, native
         assert staff.role == UserRole.STAFF
         assert not staff.is_superuser
         assert staff.hashed_password != "synthetic-credential-verifier"
-    async with session_factory() as session:
-        async with session.begin():
-            assert await provision_accounts(session, root) == mapping
+    async with session_factory() as session, session.begin():
+        assert await provision_accounts(session, root) == mapping
     # A different pre-existing account is not silently elevated or claimed.
     admin_path = root / "config" / "first-admin.json"
     admin_data = json.loads(admin_path.read_bytes())
@@ -225,8 +234,8 @@ async def test_cutover_recovers_committed_import_without_json_fallback(client, n
     backup = root / "before-cutover.json"
     backup.write_bytes(path.read_bytes())
     journal = root / "config" / "records-authority.json"
-    journal.write_text(json.dumps(dict(schema_version=1, phase="importing",
-        source_sha256=snapshot.source_sha256, backup_path=str(backup))))
+    journal.write_text(json.dumps({"schema_version": 1, "phase": "importing",
+        "source_sha256": snapshot.source_sha256, "backup_path": str(backup)}))
     with pytest.raises(PermissionError):
         await records_cutover.cutover(root, TEST_DATABASE_URL, staff_proof)
     admin = json.loads((root / "config" / "first-admin.json").read_bytes())
@@ -248,8 +257,8 @@ async def test_cutover_recovers_committed_import_without_json_fallback(client, n
     assert path.read_bytes() == backup.read_bytes()
     async with session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 1
-        from townlight_runtime.records_snapshot import snapshot as suite_snapshot
         from townlight_runtime.native_accounts import accounts
+        from townlight_runtime.records_snapshot import snapshot as suite_snapshot
         admin_id = await session.scalar(select(accounts.c.user_id).where(accounts.c.email == admin["email"]))
         view = await suite_snapshot(session, ["townlight_records", "townlight_access"], admin_id)
         assert view["demo_fixture"] == data["demo_fixture"]
@@ -258,7 +267,8 @@ async def test_cutover_recovers_committed_import_without_json_fallback(client, n
 
 @pytest.mark.asyncio
 async def test_canonical_demo_is_idempotent_and_exports_its_watermark(native_api):
-    from townlight_runtime.records_demo import load_demo, FIXTURE_HASH
+    from townlight_runtime.records_demo import FIXTURE_HASH, load_demo
+
     from tests.test_desktop_records_lifecycle import operation
     _, proof, actor_id, app = native_api
     api = native_api[0]
@@ -273,9 +283,8 @@ async def test_canonical_demo_is_idempotent_and_exports_its_watermark(native_api
     first = preflight(root)
     async with session_factory() as session:
         await import_snapshot(session, root, first.source_sha256, backup, actor_id)
-    async with session_factory() as session:
-        async with session.begin():
-            marker = await load_demo(session, root, actor_id)
+    async with session_factory() as session, session.begin():
+        marker = await load_demo(session, root, actor_id)
     async with session_factory() as session:
         async with session.begin():
             assert await load_demo(session, root, actor_id) == marker

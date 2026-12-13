@@ -4,15 +4,15 @@ Updated for P7: run_connector_sync_with_retry (continue-on-error contract) repla
 the old run_connector_sync bare-raise loop. Tests that asserted bare-raise propagation
 or cursor-held-on-partial-failure are removed — those invariants are now gone by design.
 """
-import uuid
 import logging
+import uuid
+from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
-from unittest.mock import MagicMock, AsyncMock, patch
 from sqlalchemy import text
 
-from townlight_records.models.document import DataSource, SourceType
 from tests.conftest import build_data_source
-
+from townlight_records.models.document import DataSource, SourceType
 
 # ---------------------------------------------------------------------------
 # Helpers

@@ -15,9 +15,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
-from typing import Callable
 
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -136,7 +136,7 @@ async def _checkpoint_loop(
                 logger.debug("Scheduled audit checkpoint skipped: %s", result.reason)
         except asyncio.CancelledError:
             raise
-        except Exception:  # noqa: BLE001 - one failed run must not stop the loop
+        except Exception:
             logger.exception("Scheduled audit checkpoint run failed; will retry")
         await asyncio.sleep(check_interval_seconds)
 

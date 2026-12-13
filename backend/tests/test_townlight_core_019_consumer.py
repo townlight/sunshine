@@ -1,12 +1,19 @@
 """TownlightCore v0.22.0 shared contract smoke tests for Records-AI."""
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from townlight_core.connectors import (
     DELTA_QUERY_PARAMS,
     SyncCircuitState,
     build_sync_source_status,
     plan_vendor_delta_request,
+)
+from townlight_core.scheduling import compute_next_sync_at, validate_cron_expression
+from townlight_core.security import (
+    parse_csv_setting,
+    validate_fernet_key_setting,
+    validate_password_setting,
+    validate_secret_setting,
 )
 from townlight_core.testing.mock_city import (
     assert_secret_free_report,
@@ -15,19 +22,12 @@ from townlight_core.testing.mock_city import (
     run_mock_city_contract_suite,
     run_mock_city_idp_contract_suite,
 )
-from townlight_core.security import (
-    parse_csv_setting,
-    validate_fernet_key_setting,
-    validate_password_setting,
-    validate_secret_setting,
-)
-from townlight_core.scheduling import compute_next_sync_at, validate_cron_expression
 
 
 def test_records_ai_can_use_shared_vendor_delta_planner():
     """Records-AI should consume the suite-wide delta URL contract from TownlightCore."""
 
-    watermark = datetime(2026, 5, 2, 16, 30, tzinfo=timezone.utc)
+    watermark = datetime(2026, 5, 2, 16, 30, tzinfo=UTC)
 
     plan = plan_vendor_delta_request(
         connector="legistar",
