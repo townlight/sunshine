@@ -31,11 +31,11 @@ import {
 } from "lucide-react";
 import { SourceCard, type DataSource } from "@/components/SourceCard";
 import { Checkbox } from "@/components/ui/checkbox";
-import { parseExpression } from "cron-parser";
+import { CronExpressionParser } from "cron-parser";
 
 export function formatNextRun(cron: string): string {
   try {
-    const interval = parseExpression(cron, { utc: true });
+    const interval = CronExpressionParser.parse(cron, { tz: "UTC" });
     const next = interval.next().toDate();
     const utcPart = next.toLocaleString("en-US", {
       timeZone: "UTC",
@@ -142,7 +142,7 @@ function validateStep(step: number, data: FormData): FieldErrors {
   } else if (step === 3) {
     if (data.schedule_enabled && data.sync_schedule.trim()) {
       try {
-        parseExpression(data.sync_schedule.trim(), { utc: true });
+        CronExpressionParser.parse(data.sync_schedule.trim(), { tz: "UTC" });
       } catch {
         errors.sync_schedule = "Sync schedule must be a valid 5-field cron expression (for example, 0 2 * * *).";
       }
