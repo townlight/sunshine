@@ -1,18 +1,14 @@
 # backend/tests/test_scheduler.py
 """P6b scheduler tests — TDD order. Tests must fail before implementation."""
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import patch
 
 import pytest
 
+from tests.conftest import build_data_source
 from townlight_records.ingestion.cron_utils import compute_next_sync_at
 from townlight_records.models.document import SourceType
-from tests.conftest import build_data_source
-
-
-UTC = timezone.utc
-
 
 # ---------------------------------------------------------------------------
 # Unit tests for scheduler trigger logic

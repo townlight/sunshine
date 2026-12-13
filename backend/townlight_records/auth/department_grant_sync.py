@@ -20,12 +20,12 @@ import uuid
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from townlight_core.auth.department_scope import (
     active_department_grants,
     record_department_grant,
     revoke_department_grant,
 )
+
 from townlight_records.models.departments import Department
 from townlight_records.models.user import User, UserRole
 

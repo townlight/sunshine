@@ -15,10 +15,10 @@ import uuid
 from unittest.mock import AsyncMock, patch
 
 import pytest
-
-from townlight_records.llm import client as llm_client_module
 from townlight_core.llm.providers import OllamaProvider
 from townlight_core.llm.providers.base import LLMProvider
+
+from townlight_records.llm import client as llm_client_module
 
 
 @pytest.mark.asyncio

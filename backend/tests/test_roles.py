@@ -1,6 +1,7 @@
 """Tests for liaison and public roles."""
 
 import uuid
+
 import pytest
 from httpx import AsyncClient
 

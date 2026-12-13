@@ -14,7 +14,6 @@ import pytest
 import sqlalchemy as sa
 from httpx import AsyncClient
 
-
 # ---------------------------------------------------------------------------
 # UserSelfUpdate — PATCH /users/me
 # ---------------------------------------------------------------------------
@@ -93,9 +92,9 @@ async def _seed_document_with_dept(dept_id: uuid.UUID | None, filename_suffix: s
     Returns the document's id. Matches the pattern used at the bottom of
     test_department_scoping.py.
     """
+    from tests.conftest import _create_test_user, test_session_maker
     from townlight_records.models.document import DataSource, Document, SourceType
     from townlight_records.models.user import User, UserRole
-    from tests.conftest import _create_test_user, test_session_maker
 
     seed_email = f"seed-{uuid.uuid4().hex[:8]}@test.com"
     await _create_test_user(seed_email, "seedpass123", "Seed User", UserRole.ADMIN)

@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
+
 from pydantic import BaseModel
 
-from townlight_records.models.exemption import RuleType, FlagStatus
+from townlight_records.models.exemption import FlagStatus, RuleType
 
 
 class ExemptionRuleCreate(BaseModel):
