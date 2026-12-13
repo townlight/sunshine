@@ -1,7 +1,9 @@
 """Attach an authorized Meetings snapshot using canonical Records evidence."""
 import hashlib
 import uuid
+
 from sqlalchemy import select
+
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.desktop_bridge.schemas import AttachDocument, ManagedFileReceipt
 from townlight_records.models.document import Document

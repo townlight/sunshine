@@ -2,11 +2,11 @@
 """P6a idempotency tests — TDD order: all [FIRST] tests must fail before implementation."""
 import json
 import uuid
+
 import pytest
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
-
+from townlight_records.models.document import SourceType
 
 # ---------------------------------------------------------------------------
 # Helpers
@@ -45,6 +45,7 @@ async def test_source_path_max_length_rejected():
     """
     import uuid
     from unittest.mock import MagicMock
+
     from townlight_core.ingest.pipeline import ingest_structured_record
 
     oversized_path = "https://api.example.com/records/" + "x" * 2030
@@ -150,7 +151,8 @@ class TestIngestStructuredRecord:
     @pytest.mark.asyncio
     async def test_structured_record_same_hash_is_noop(self, db_session):
         """Same source_path, same content hash → document unchanged, updated_at not set."""
-        from unittest.mock import patch, AsyncMock
+        from unittest.mock import AsyncMock, patch
+
         from townlight_core.ingest.pipeline import ingest_structured_record
         source_id = _make_source_id()
         await _seed_data_source(db_session, source_id)
@@ -182,9 +184,11 @@ class TestIngestStructuredRecord:
     @pytest.mark.asyncio
     async def test_structured_record_content_change_updates_document(self, db_session):
         """Same source_path, different content → document updated, updated_at set, no dup row."""
-        from unittest.mock import patch, AsyncMock
+        from unittest.mock import AsyncMock, patch
+
+        from sqlalchemy import func, select
         from townlight_core.ingest.pipeline import ingest_structured_record
-        from sqlalchemy import select, func
+
         from townlight_records.models.document import Document
         source_id = _make_source_id()
         await _seed_data_source(db_session, source_id)
@@ -224,9 +228,11 @@ class TestIngestStructuredRecord:
     @pytest.mark.asyncio
     async def test_update_deletes_old_chunks_before_reembed(self, db_session):
         """Same source_path, content changes → old DocumentChunk rows deleted before re-chunk."""
-        from unittest.mock import patch, AsyncMock
+        from unittest.mock import AsyncMock, patch
+
+        from sqlalchemy import func, select
         from townlight_core.ingest.pipeline import ingest_structured_record
-        from sqlalchemy import select, func
+
         from townlight_records.models.document import DocumentChunk
         source_id = _make_source_id()
         await _seed_data_source(db_session, source_id)
@@ -276,10 +282,12 @@ class TestConcurrency:
     async def test_concurrent_structured_insert_race(self, db_session, db_session_factory):
         """Two workers insert same (source_id, source_path) simultaneously → 1 document row."""
         import asyncio
-        from unittest.mock import patch, AsyncMock
+        from unittest.mock import AsyncMock, patch
+
+        from sqlalchemy import func, select, text
         from sqlalchemy.exc import IntegrityError
-        from sqlalchemy import select, func, text
         from townlight_core.ingest.pipeline import ingest_structured_record
+
         from townlight_records.models.document import Document
 
         source_id = uuid.uuid4()
@@ -331,10 +339,12 @@ class TestConcurrency:
         import os
         import tempfile
         from pathlib import Path
-        from unittest.mock import patch, AsyncMock
+        from unittest.mock import AsyncMock, patch
+
+        from sqlalchemy import func, select, text
         from sqlalchemy.exc import IntegrityError
-        from sqlalchemy import select, func, text
         from townlight_core.ingest.pipeline import ingest_file
+
         from townlight_records.models.document import Document
 
         source_id = uuid.uuid4()
@@ -381,9 +391,11 @@ class TestConcurrency:
     async def test_concurrent_update_select_for_update(self, db_session, db_session_factory):
         """Two workers detect same source_path with different hash → SELECT FOR UPDATE serializes."""
         import asyncio
-        from unittest.mock import patch, AsyncMock
-        from sqlalchemy import select, func, text
+        from unittest.mock import AsyncMock, patch
+
+        from sqlalchemy import func, select, text
         from townlight_core.ingest.pipeline import ingest_structured_record
+
         from townlight_records.models.document import Document, DocumentChunk
 
         source_id = uuid.uuid4()

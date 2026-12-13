@@ -1,12 +1,13 @@
-from typing import Annotated, Union
+from typing import Annotated
+
 from pydantic import Field
 
-from townlight_records.schemas.connectors.rest_api import RestApiConfig
 from townlight_records.schemas.connectors.odbc import ODBCConfig
+from townlight_records.schemas.connectors.rest_api import RestApiConfig
 
 ConnectorConfig = Annotated[
-    Union[RestApiConfig, ODBCConfig],
+    RestApiConfig | ODBCConfig,
     Field(discriminator="connector_type"),
 ]
 
-__all__ = ["ConnectorConfig", "RestApiConfig", "ODBCConfig"]
+__all__ = ["ConnectorConfig", "ODBCConfig", "RestApiConfig"]

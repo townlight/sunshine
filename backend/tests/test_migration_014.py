@@ -22,8 +22,9 @@ def test_migration_014_revision_metadata():
 
 def test_connector_type_column_on_document_model():
     """Document ORM model has connector_type mapped column."""
-    from townlight_records.models.document import Document
     from sqlalchemy import inspect
+
+    from townlight_records.models.document import Document
     mapper = inspect(Document)
     col_names = [c.key for c in mapper.mapper.column_attrs]
     assert "connector_type" in col_names, f"connector_type missing from Document model. Found: {col_names}"
@@ -31,8 +32,9 @@ def test_connector_type_column_on_document_model():
 
 def test_updated_at_column_on_document_model():
     """Document ORM model has updated_at mapped column."""
-    from townlight_records.models.document import Document
     from sqlalchemy import inspect
+
+    from townlight_records.models.document import Document
     mapper = inspect(Document)
     col_names = [c.key for c in mapper.mapper.column_attrs]
     assert "updated_at" in col_names, f"updated_at missing from Document model. Found: {col_names}"

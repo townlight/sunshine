@@ -1,6 +1,8 @@
 from pathlib import Path
 from typing import Annotated, Literal
 
+from pydantic import field_validator, model_validator
+from pydantic_settings import BaseSettings, NoDecode
 from townlight_core.security import (
     DEFAULT_INSECURE_FERNET_KEY_VALUES,
     DEFAULT_INSECURE_PASSWORD_VALUES,
@@ -10,8 +12,6 @@ from townlight_core.security import (
     validate_password_setting,
     validate_secret_setting,
 )
-from pydantic import field_validator, model_validator
-from pydantic_settings import BaseSettings, NoDecode
 
 APP_VERSION = "1.8.0.dev7"
 

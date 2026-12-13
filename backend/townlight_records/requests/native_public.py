@@ -1,12 +1,17 @@
 """Accepted local walk-up Records behavior, separate from authenticated web portal."""
-from datetime import datetime, timezone
 import hmac
+from datetime import UTC, datetime
+
 from sqlalchemy import Sequence, select
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.models.request import RecordsRequest
-from townlight_records.models.request_workflow import RequestMessage, RequestPublicStatus, RequestTimeline
+from townlight_records.models.request_workflow import (
+    RequestMessage,
+    RequestPublicStatus,
+    RequestTimeline,
+)
 from townlight_records.notifications.service import queue_local_notification
 from townlight_records.requests import service, workflow
 
@@ -59,7 +64,7 @@ async def submit(session, data):
     req.submitted_via = "Resident/Public local intake"
     req.deadline_label = data.deadline or "Pending clerk deadline review"
     req.display_status = "public intake received"
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     session.add(RequestTimeline(request_id=req.id, event_type="public intake", actor_id=None,
                                actor_role="resident/public", actor_label="resident/public", position=1,
                                description=f"Public request {tracking} received for staff review.", created_at=now))
@@ -80,7 +85,7 @@ async def submit(session, data):
 
 async def add_message(session, req, body):
     workflow.ensure_active(req)
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     req.display_status = "requester message received"
     session.add(RequestMessage(request_id=req.id, sender_type="requester", sender_id=None,
                                sender_label=req.requester_name, message_text=body, is_internal=False,

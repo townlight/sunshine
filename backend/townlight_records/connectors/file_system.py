@@ -4,23 +4,22 @@ Connects to local or mounted file directories to discover and fetch documents.
 Supports: PDF, DOCX, XLSX, CSV, TXT, HTML, EML
 """
 
+import hashlib
 import logging
 import os
-import hashlib
 import time
 from datetime import datetime
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
-from townlight_records.connectors.base import (  # noqa: E402  module-level logger configured above must be ready before base imports trigger their own logging
+from townlight_records.connectors.base import (  # noqa: E402
     BaseConnector,
     DiscoveredRecord,
     FetchedDocument,
     HealthCheckResult,
     HealthStatus,
 )
-
 
 SUPPORTED_EXTENSIONS = {
     ".pdf", ".docx", ".xlsx", ".csv", ".txt", ".html", ".htm", ".eml",

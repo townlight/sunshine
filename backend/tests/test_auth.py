@@ -1,8 +1,8 @@
 import uuid
 
 import pytest
-from sqlalchemy import select
 from httpx import AsyncClient
+from sqlalchemy import select
 
 from tests.conftest import _create_test_user, test_session_maker
 from townlight_records.models.user import User, UserRole

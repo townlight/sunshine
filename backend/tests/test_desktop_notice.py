@@ -8,7 +8,9 @@ import pytest
 from sqlalchemy import create_engine
 
 from tests.conftest import TEST_DATABASE_URL
-from tests.test_desktop_records import native_api as native_api, native_profile as native_profile, INTAKE  # noqa: F401
+from tests.test_desktop_records import INTAKE
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_desktop_records import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
 
 
 @pytest.mark.asyncio
@@ -39,9 +41,9 @@ async def test_notice_lifecycle_authority_and_verified_records_readback(native_a
     staff_path.write_text(json.dumps(staff))
     session_path.write_text(json.dumps(native))
     headers = {"X-Townlight-Session": native["session_hash"]}
-    document = dict(title="Synthetic hearing", body="Attend at City Hall.",
-                    notice_type="public hearing", statutory_basis="Staff-reviewed synthetic authority",
-                    event_date="2026-12-01", lead_days=10)
+    document = {"title": "Synthetic hearing", "body": "Attend at City Hall.",
+                    "notice_type": "public hearing", "statutory_basis": "Staff-reviewed synthetic authority",
+                    "event_date": "2026-12-01", "lead_days": 10}
     response = await api.post(endpoint + "/notices", json=document, headers=headers)
     assert response.status_code == 201, response.text
     saved = response.json()

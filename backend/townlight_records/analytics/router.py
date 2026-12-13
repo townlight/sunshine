@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import extract, func, select
@@ -34,7 +34,7 @@ async def get_operational_metrics(
     session: AsyncSession = Depends(get_async_session),
     user=Depends(require_role(UserRole.STAFF)),
 ):
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     dept_pred = _request_dept_predicate(user)
 
     # Requests by status
@@ -53,7 +53,7 @@ async def get_operational_metrics(
     total_open = sum(v for k, v in by_status.items() if k not in closed_statuses)
 
     # Overdue — use text cast to avoid PostgreSQL enum mismatch
-    from sqlalchemy import cast, String
+    from sqlalchemy import String, cast
     overdue_stmt = select(func.count()).where(
         RecordsRequest.statutory_deadline < now,
         cast(RecordsRequest.status, String).notin_(["fulfilled", "closed"]),

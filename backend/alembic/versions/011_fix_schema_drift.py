@@ -47,18 +47,18 @@ a schema that matches the models, while the live dev database — built by
 walking migrations — does not. Both drift instances ship to every operator
 install whose database was created via Alembic.
 """
-from typing import Sequence, Union
-from alembic import op
-import sqlalchemy as sa
+from collections.abc import Sequence
 
+import sqlalchemy as sa
 from townlight_core.migrations.guards import idempotent_add_column
 
+from alembic import op
 
 # revision identifiers
 revision: str = '011_fix_drift'
-down_revision: Union[str, None] = '010_remove_sent'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '010_remove_sent'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

@@ -2,15 +2,15 @@ import asyncio
 import logging
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 from townlight_core.ingest import ingest_bytes, ingest_directory, ingest_file
 
-from townlight_records.worker import celery_app
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.config import settings
+from townlight_records.worker import celery_app
 
 logger = logging.getLogger(__name__)
 
@@ -80,7 +80,7 @@ def task_ingest_file(
 
     try:
         return _run_async(_ingest())
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         raise self.retry(exc=exc, countdown=30)
 
 
@@ -88,8 +88,9 @@ def task_ingest_file(
 def task_ingest_source(self, source_id: str, user_id: str | None = None):
     async def _ingest():
         async with worker_session_scope() as session:
+            from datetime import datetime
+
             from townlight_records.models.document import DataSource
-            from datetime import datetime, timezone
 
             source = await session.get(DataSource, uuid.UUID(source_id))
             if not source:
@@ -116,7 +117,7 @@ def task_ingest_source(self, source_id: str, user_id: str | None = None):
                         source_id=source_id,
                         session=session,
                     )
-                except (IOError, OSError) as exc:
+                except OSError as exc:
                     # Task-level retry fires only for transient whole-run failures.
                     # Per-record errors are absorbed into sync_failures inside the runner.
                     raise self.retry(exc=exc, countdown=30)
@@ -131,7 +132,7 @@ def task_ingest_source(self, source_id: str, user_id: str | None = None):
                     directory=directory,
                     source_id=source.id,
                 )
-                source.last_ingestion_at = datetime.now(timezone.utc)
+                source.last_ingestion_at = datetime.now(UTC)
                 await session.commit()
 
                 await write_audit_log(
@@ -183,7 +184,7 @@ async def _ingest_manual_drop_source(session, source, user_id: str | None) -> di
                     # Archive the processed file
                     connector.archive_file(record.source_path)
 
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001
                 logger.error(
                     "Fetch failed",
                     extra={
@@ -196,9 +197,9 @@ async def _ingest_manual_drop_source(session, source, user_id: str | None) -> di
                 errors += 1
 
         # Cursor-on-success: only write after all fetches complete without unhandled error
-        source.last_ingestion_at = datetime.now(timezone.utc)
-        source.last_sync_at = datetime.now(timezone.utc)
-        source.last_sync_cursor = str(datetime.now(timezone.utc))
+        source.last_ingestion_at = datetime.now(UTC)
+        source.last_sync_at = datetime.now(UTC)
+        source.last_sync_cursor = str(datetime.now(UTC))
         await session.commit()
 
     finally:
@@ -242,6 +243,6 @@ async def ingest_file_from_bytes(
             source_path=source_path or filename,
             metadata=metadata,
         )
-    except Exception as exc:
+    except Exception as exc:  # noqa: BLE001
         logger.error("Failed to ingest %s: %s", filename, exc)
         return None

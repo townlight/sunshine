@@ -1,12 +1,13 @@
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from httpx import AsyncClient
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import SourceType
+
 
 @pytest.mark.asyncio
 async def test_create_datasource(client: AsyncClient, admin_token: str):
@@ -132,7 +133,7 @@ async def test_datasource_list_uses_shared_townlight_core_next_run_projection(
         schedule_enabled=True,
         sync_paused=False,
         consecutive_failure_count=0,
-        last_sync_at=datetime(2026, 5, 2, 2, 0, tzinfo=timezone.utc),
+        last_sync_at=datetime(2026, 5, 2, 2, 0, tzinfo=UTC),
         created_by=user_id,
     )
     await db_session.commit()

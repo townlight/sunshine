@@ -204,8 +204,9 @@ def _run_alembic_upgrade_head(database_url: str) -> subprocess.CompletedProcess[
     import contextlib
     import io
 
-    from alembic import command
     from alembic.config import Config
+
+    from alembic import command
 
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
 

@@ -1,6 +1,6 @@
 """Tests for prompt injection defense in context_manager.py."""
 
-from townlight_records.llm.context_manager import sanitize_for_llm, assemble_context
+from townlight_records.llm.context_manager import assemble_context, sanitize_for_llm
 
 
 def test_sanitize_role_override_ignore_instructions():

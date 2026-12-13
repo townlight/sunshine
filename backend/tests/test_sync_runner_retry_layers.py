@@ -2,11 +2,12 @@
 """P7 two-layer retry tests — real end-to-end calls into run_connector_sync_with_retry."""
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import SourceType
 
 
 async def _seed_source(session, source_id, name):

@@ -2,17 +2,17 @@
 import hashlib
 import hmac
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import select
 
-from townlight_records.models.request import RecordsRequest
-from townlight_records.models.audit import AuditLog
 from tests.conftest import test_session_maker as session_factory
-from tests.test_desktop_records import native_api as native_api # noqa: F401
-from tests.test_desktop_session import native_profile as native_profile # noqa: F401
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
 from tests.test_desktop_records_lifecycle import operation
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
+from townlight_records.models.audit import AuditLog
+from townlight_records.models.request import RecordsRequest
 
 
 @pytest.mark.asyncio
@@ -54,7 +54,7 @@ async def test_public_contact_boundary_and_actual_anonymous_actor(native_api):
         )))).scalars().all()
         assert len(entries) == 2 and all(entry.user_id is None for entry in entries)
         # Projection-only fixture: real fulfillment is covered by artifact test.
-        req.fulfilled_at = datetime.now(timezone.utc)
+        req.fulfilled_at = datetime.now(UTC)
         await session.commit()
     released = await api.post("/desktop/v1/public/lookup", headers=public, json={
         "trackingNumber": tracking, "requesterContact": payload["requesterContact"],

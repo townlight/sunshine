@@ -1,14 +1,16 @@
 """Large recorder receipts and explicit first-run pairing, without allocating GiB fixtures."""
 import json
+
 import pytest
 from fastapi import HTTPException
 from pydantic import ValidationError
+
 from townlight_records.desktop_bridge.schemas import ManagedFileReceipt
 from townlight_records.desktop_bridge.station import station_url
 
 
 def test_large_managed_receipt_preserves_size_without_32_bit_truncation():
-    value = dict(original_path='station://fixture', stored_path='recording.ts', file_name='recording.ts', sha256='a'*64, size_bytes=3*1024**3)
+    value = {'original_path': 'station://fixture', 'stored_path': 'recording.ts', 'file_name': 'recording.ts', 'sha256': 'a'*64, 'size_bytes': 3*1024**3}
     assert ManagedFileReceipt(**value).size_bytes == 3*1024**3
     for size in (64*1024**3+1, -1, True, '3000000000'):
         with pytest.raises(ValidationError):

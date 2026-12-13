@@ -2,9 +2,8 @@
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
-
+from townlight_records.models.document import SourceType
 
 _ALLOWLIST = {
     5:    "*/5 * * * *",

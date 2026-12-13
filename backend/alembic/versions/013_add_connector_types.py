@@ -4,16 +4,17 @@ Revision ID: 013_connector_types
 Revises: 012_add_liaison_public_roles
 Create Date: 2026-04-16
 """
-from typing import Sequence, Union
-import sqlalchemy as sa
-from alembic import op
+from collections.abc import Sequence
 
+import sqlalchemy as sa
 from townlight_core.migrations.guards import idempotent_add_column
 
+from alembic import op
+
 revision: str = '013_connector_types'
-down_revision: Union[str, None] = '012_liaison_public_roles'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '012_liaison_public_roles'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

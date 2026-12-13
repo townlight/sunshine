@@ -1,8 +1,9 @@
 """Lossless native Records intake/status/outbox mapping, not a second backend."""
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects.postgresql import UUID
+
+from alembic import op
 
 revision = "022_native_records_mapping"
 down_revision = "021_first_admin_rotate"

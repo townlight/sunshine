@@ -6,12 +6,12 @@ with a MagicMock whose .connect() returns a real in-memory SQLite connection.
 import asyncio
 import json
 import sqlite3
-
-import pytest
 from unittest.mock import MagicMock, patch
 
-from townlight_records.connectors.odbc import OdbcConnector, _validate_identifier
+import pytest
+
 from townlight_records.connectors.base import HealthStatus
+from townlight_records.connectors.odbc import OdbcConnector, _validate_identifier
 from townlight_records.schemas.connectors.odbc import ODBCConfig
 
 

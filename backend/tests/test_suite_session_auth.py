@@ -7,8 +7,11 @@ import uuid
 import pytest
 from httpx import AsyncClient
 
-from townlight_records.auth.suite_session import issue_suite_session_for_test, revoke_suite_session_for_test
 from tests.conftest import _create_test_user
+from townlight_records.auth.suite_session import (
+    issue_suite_session_for_test,
+    revoke_suite_session_for_test,
+)
 from townlight_records.models.user import UserRole
 
 

@@ -8,9 +8,9 @@ Verifies that:
 - test-connection returns actionable errors for file_system and manual_drop
 """
 import pytest
-from townlight_records.models.document import SourceType
-from townlight_records.connectors import _REGISTRY
 
+from townlight_records.connectors import _REGISTRY
+from townlight_records.models.document import SourceType
 
 # ── Enum / Registry ─────────────────────────────────────────────────────────
 
@@ -37,8 +37,8 @@ class TestCanonicalVocabulary:
         """Each registered connector class must be importable and instantiable."""
         from townlight_records.connectors.file_system import FileSystemConnector
         from townlight_records.connectors.manual_drop import ManualDropConnector
-        from townlight_records.connectors.rest_api import RestApiConnector
         from townlight_records.connectors.odbc import OdbcConnector
+        from townlight_records.connectors.rest_api import RestApiConnector
 
         assert _REGISTRY["file_system"] is FileSystemConnector
         assert _REGISTRY["manual_drop"] is ManualDropConnector

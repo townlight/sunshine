@@ -2,10 +2,9 @@ from __future__ import annotations
 
 import json
 import os
-from pathlib import Path
 import subprocess
 import sys
-
+from pathlib import Path
 
 ROOT = Path(os.environ.get("TOWNLIGHT_RECORDS_REPO_ROOT", Path(__file__).resolve().parents[2]))
 
@@ -46,16 +45,7 @@ def _write_umbrella_fixture(root: Path) -> None:
         encoding="utf-8",
     )
     (docs / "starter-set-release-contract.md").write_text(
-        "\n".join(
-            [
-                "| Records | townlight-records | 1.8.0.dev2 |",
-                "Townlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev3",
-                "Package workflow proof and source-only checks do not certify an installer.",
-                "new empty database and fresh profile",
-                "No in-place upgrade or import shim is supported.",
-                "Meetings → Station → Records",
-            ]
-        ),
+        "| Records | townlight-records | 1.8.0.dev2 |\nTownlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev3\nPackage workflow proof and source-only checks do not certify an installer.\nnew empty database and fresh profile\nNo in-place upgrade or import shim is supported.\nMeetings → Station → Records",
         encoding="utf-8",
     )
     (dist / "Townlight-clerk-core-linux-0.1.0.tar.gz").write_text("linux\n", encoding="utf-8")

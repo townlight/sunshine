@@ -1,16 +1,13 @@
 # backend/tests/test_sync_failures.py
 """P7 sync_failures table tests. All must fail until migration 016 runs."""
 import uuid
-from datetime import datetime, timezone, timedelta
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import SourceType
 from tests.conftest import build_data_source
-
-
-UTC = timezone.utc
+from townlight_records.models.document import SourceType
 
 
 async def _seed_source(session, source_id: uuid.UUID, name: str):
@@ -137,6 +134,7 @@ async def test_404_response_creates_tombstone(db_session):
 async def test_dismiss_sets_dismissed_status_not_deletes(db_session):
     """Dismiss → status=dismissed, row present, dismissed_at + dismissed_by set."""
     from sqlalchemy import select
+
     from townlight_records.models.sync_failure import SyncFailure
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "dismiss-test")
@@ -175,6 +173,7 @@ async def test_dismiss_sets_dismissed_status_not_deletes(db_session):
 async def test_cascade_delete_removes_failures_and_run_log(db_session):
     """Delete DataSource → sync_failures + sync_run_log rows cascade-deleted."""
     from sqlalchemy import select, text
+
     from townlight_records.models.sync_failure import SyncFailure, SyncRunLog
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "cascade-test")

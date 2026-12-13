@@ -2,11 +2,12 @@
 """P7 partial-failure cursor advance tests — real end-to-end calls asserting DB state."""
 import uuid
 from unittest.mock import AsyncMock, MagicMock, patch
+
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import DataSource, SourceType
 from tests.conftest import build_data_source
+from townlight_records.models.document import DataSource, SourceType
 
 
 async def _seed_source(session, source_id, name, **extra):
@@ -30,8 +31,9 @@ async def _seed_source(session, source_id, name, **extra):
 @pytest.mark.asyncio
 async def test_partial_failure_cursor_advances_past_successes(db_session):
     """8 records succeed, 2 fail → cursor advances, 2 rows in sync_failures."""
+    from sqlalchemy import func, select
+
     from townlight_records.models.sync_failure import SyncFailure
-    from sqlalchemy import select, func
 
     source_id = uuid.uuid4()
     await _seed_source(db_session, source_id, "cursor-test")
@@ -54,7 +56,7 @@ async def test_partial_failure_cursor_advances_past_successes(db_session):
 
     async def selective_fetch(path):
         if path in fail_paths:
-            raise IOError(f"Fetch failed: {path}")
+            raise OSError(f"Fetch failed: {path}")
         return FetchedDocument(
             source_path=path, filename="x.json", file_type="json",
             content=b'{"id":1}', file_size=7, metadata={},
@@ -110,7 +112,7 @@ async def test_full_failure_does_not_advance_cursor(db_session):
     mock_connector = AsyncMock()
     mock_connector.connector_type = "rest_api"
     mock_connector.discover = AsyncMock(return_value=discovered)
-    mock_connector.fetch = AsyncMock(side_effect=IOError("network down"))
+    mock_connector.fetch = AsyncMock(side_effect=OSError("network down"))
     mock_connector.close = MagicMock()
 
     from townlight_records.ingestion.sync_runner import run_connector_sync_with_retry
