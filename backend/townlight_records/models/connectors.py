@@ -1,7 +1,9 @@
 from datetime import datetime
-from sqlalchemy import DateTime, String, Text, Integer, func
+
+from sqlalchemy import DateTime, Integer, String, Text, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+
 from townlight_records.models.user import Base
 
 

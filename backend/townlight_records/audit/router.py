@@ -140,11 +140,12 @@ async def export_audit_logs(
     session: AsyncSession = Depends(get_async_session),
     user: User = Depends(require_role(UserRole.ADMIN)),
 ):
-    from datetime import datetime
-    from fastapi.responses import StreamingResponse
     import csv
     import io
     import json
+    from datetime import datetime
+
+    from fastapi.responses import StreamingResponse
 
     stmt = select(AuditLog).order_by(AuditLog.id.asc())
     if start_date:

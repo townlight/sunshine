@@ -1,28 +1,43 @@
 import re
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
-from sqlalchemy import select, func
+from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from townlight_core.exemptions import RuleEvaluationError
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.auth.dependencies import require_role, require_department_or_404, has_department_access
+from townlight_records.auth.dependencies import (
+    has_department_access,
+    require_department_or_404,
+    require_role,
+)
 from townlight_records.database import get_async_session
 from townlight_records.exemptions.engine import scan_request_documents
-from townlight_core.exemptions import RuleEvaluationError
 from townlight_records.models.city_profile import CityProfile
 from townlight_records.models.exemption import (
-    DisclosureTemplate, ExemptionFlag, ExemptionRule, FlagStatus, RuleType,
+    DisclosureTemplate,
+    ExemptionFlag,
+    ExemptionRule,
+    FlagStatus,
+    RuleType,
 )
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.user import User, UserRole
 from townlight_records.schemas.exemption import (
-    DisclosureTemplateCreate, DisclosureTemplateRead, DisclosureTemplateRendered,
-    DisclosureTemplateUpdate, ExemptionAccuracyReport, ExemptionDashboard,
-    ExemptionFlagRead, ExemptionFlagReview,
-    ExemptionRuleCreate, ExemptionRuleRead, ExemptionRuleUpdate,
+    DisclosureTemplateCreate,
+    DisclosureTemplateRead,
+    DisclosureTemplateRendered,
+    DisclosureTemplateUpdate,
+    ExemptionAccuracyReport,
+    ExemptionDashboard,
+    ExemptionFlagRead,
+    ExemptionFlagReview,
+    ExemptionRuleCreate,
+    ExemptionRuleRead,
+    ExemptionRuleUpdate,
 )
 
 router = APIRouter(prefix="/exemptions", tags=["exemptions"])
@@ -342,7 +357,7 @@ async def review_flag(
 
     flag.status = data.status
     flag.reviewed_by = user.id
-    flag.reviewed_at = datetime.now(timezone.utc)
+    flag.reviewed_at = datetime.now(UTC)
     flag.review_reason = data.review_reason
 
     await session.commit()
@@ -439,6 +454,7 @@ async def export_flag_data(
     if format == "csv":
         import csv
         import io
+
         from fastapi.responses import StreamingResponse
 
         output = io.StringIO()
@@ -575,7 +591,7 @@ async def render_template(
             "CONTACT_NAME": "",
             "CONTACT_EMAIL": "",
             "CONTACT_TITLE": "",
-            "EFFECTIVE_DATE": datetime.now(timezone.utc).strftime("%B %d, %Y"),
+            "EFFECTIVE_DATE": datetime.now(UTC).strftime("%B %d, %Y"),
             "STATE_STATUTE": "",
             "DISCLOSURE_URL": "",
             "FACILITY_ADDRESS": "",
@@ -622,7 +638,7 @@ async def update_template(
     if data.state_code is not None:
         template.state_code = data.state_code
     template.updated_by = user.id
-    template.updated_at = datetime.now(timezone.utc)
+    template.updated_at = datetime.now(UTC)
 
     await session.commit()
     await session.refresh(template)

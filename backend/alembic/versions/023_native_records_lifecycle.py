@@ -1,8 +1,9 @@
 """Lossless accepted Records lifecycle evidence, not a second state blob."""
 
-from alembic import op
 import sqlalchemy as sa
 from sqlalchemy.dialects import postgresql
+
+from alembic import op
 
 revision = "023_native_records_lifecycle"
 down_revision = "022_native_records_mapping"

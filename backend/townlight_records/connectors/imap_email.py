@@ -250,7 +250,7 @@ class ImapEmailConnector(BaseConnector):
                 status=HealthStatus.HEALTHY,
                 latency_ms=latency,
             )
-        except Exception as exc:
+        except Exception as exc:  # noqa: BLE001
             return HealthCheckResult(
                 status=HealthStatus.FAILED,
                 error_message=str(exc),

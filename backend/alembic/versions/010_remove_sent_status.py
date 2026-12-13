@@ -28,15 +28,15 @@ PostgreSQL has no DROP VALUE for enums, so we use the rename-recreate dance.
 The column default ('received'::request_status) must be dropped before the type
 swap because defaults bind to the type, then restored after.
 """
-from typing import Sequence, Union
-from alembic import op
+from collections.abc import Sequence
 
+from alembic import op
 
 # revision identifiers
 revision: str = '010_remove_sent'
-down_revision: Union[str, None] = '009_fee_waivers'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '009_fee_waivers'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

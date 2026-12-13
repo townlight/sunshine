@@ -1,17 +1,13 @@
 # backend/tests/test_circuit_breaker.py
 """P7 circuit breaker tests — real end-to-end calls asserting DB state."""
 import uuid
-from datetime import timezone
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from sqlalchemy import text
 
-from townlight_records.models.document import DataSource, SourceType
 from tests.conftest import build_data_source
-
-
-UTC = timezone.utc
+from townlight_records.models.document import DataSource, SourceType
 
 
 async def _seed_admin_user_id(session):
@@ -49,7 +45,7 @@ async def test_circuit_opens_after_5_consecutive_full_run_failures(db_session):
     mock_connector = AsyncMock()
     mock_connector.connector_type = "rest_api"
     mock_connector.discover = AsyncMock(return_value=discovered)
-    mock_connector.fetch = AsyncMock(side_effect=IOError("network down"))
+    mock_connector.fetch = AsyncMock(side_effect=OSError("network down"))
     mock_connector.close = MagicMock()
 
     from townlight_records.ingestion.sync_runner import run_connector_sync_with_retry
@@ -96,7 +92,7 @@ async def test_circuit_does_not_open_at_4_failures(db_session):
     mock_connector = AsyncMock()
     mock_connector.connector_type = "rest_api"
     mock_connector.discover = AsyncMock(return_value=discovered)
-    mock_connector.fetch = AsyncMock(side_effect=IOError("network down"))
+    mock_connector.fetch = AsyncMock(side_effect=OSError("network down"))
     mock_connector.close = MagicMock()
 
     from townlight_records.ingestion.sync_runner import run_connector_sync_with_retry
@@ -165,8 +161,8 @@ async def test_success_resets_consecutive_failure_count(db_session):
 @pytest.mark.asyncio
 async def test_zero_records_discovered_does_not_increment_counter(db_session):
     """discover() returns 0 five times → counter=0, no circuit open (M8)."""
-    from unittest.mock import AsyncMock
     import uuid
+    from unittest.mock import AsyncMock
 
     source_id = uuid.uuid4()
     await build_data_source(
@@ -214,9 +210,10 @@ async def test_zero_records_discovered_does_not_increment_counter(db_session):
 @pytest.mark.asyncio
 async def test_retry_success_with_zero_new_records_resets_counter(db_session):
     """0 new records discovered, but retrying rows succeed → counter resets to 0 (D-FAIL-4)."""
-    from townlight_records.models.sync_failure import SyncFailure
     import uuid
+
     from townlight_records.connectors.base import FetchedDocument
+    from townlight_records.models.sync_failure import SyncFailure
 
     source_id = uuid.uuid4()
     await build_data_source(
@@ -313,7 +310,7 @@ async def test_grace_period_trips_circuit_at_2_failures_not_5(db_session):
     mock_connector = AsyncMock()
     mock_connector.connector_type = "rest_api"
     mock_connector.discover = AsyncMock(return_value=discovered)
-    mock_connector.fetch = AsyncMock(side_effect=IOError("still broken"))
+    mock_connector.fetch = AsyncMock(side_effect=OSError("still broken"))
     mock_connector.close = MagicMock()
 
     from townlight_records.ingestion.sync_runner import run_connector_sync_with_retry

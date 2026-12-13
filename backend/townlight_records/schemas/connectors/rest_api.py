@@ -1,4 +1,5 @@
-from typing import Literal, Optional
+from typing import Literal
+
 from pydantic import AnyHttpUrl, BaseModel, Field, field_validator, model_validator
 
 
@@ -11,15 +12,15 @@ class RestApiConfig(BaseModel):
 
     # Auth
     auth_method: Literal["none", "api_key", "bearer", "oauth2", "basic"]
-    api_key: Optional[str] = None          # credential — omit from GET responses
+    api_key: str | None = None          # credential — omit from GET responses
     key_location: Literal["header", "query"] = "header"
     key_header: str = "X-API-Key"
-    token: Optional[str] = None            # bearer token — credential
-    client_id: Optional[str] = None
-    client_secret: Optional[str] = None   # credential
-    token_url: Optional[AnyHttpUrl] = None
-    username: Optional[str] = None
-    password: Optional[str] = None        # credential
+    token: str | None = None            # bearer token — credential
+    client_id: str | None = None
+    client_secret: str | None = None   # credential
+    token_url: AnyHttpUrl | None = None
+    username: str | None = None
+    password: str | None = None        # credential
 
     # Pagination
     pagination_style: Literal["none", "page", "offset", "cursor"] = "none"
@@ -31,15 +32,15 @@ class RestApiConfig(BaseModel):
 
     # Response
     response_format: Literal["json", "xml", "csv"] = "json"
-    results_field: Optional[str] = None   # JSON path to records array
+    results_field: str | None = None   # JSON path to records array
 
     # Idempotency (P6a)
-    data_key: Optional[str] = None          # dotted path to logical record; None = root object
+    data_key: str | None = None          # dotted path to logical record; None = root object
     id_field: str = "id"                    # field within each list element used as record ID
     envelope_excludes: list[str] = []       # reserved for v2 — not used in v1
 
     # Incremental sync
-    since_field: Optional[str] = None
+    since_field: str | None = None
     since_format: str = "%Y-%m-%dT%H:%M:%SZ"
 
     # Limits
@@ -62,7 +63,8 @@ class RestApiConfig(BaseModel):
         # legitimate on-prem targets.
         if v is None:
             return v
-        from townlight_records.config import settings
         from townlight_core.security import validate_url_host
+
+        from townlight_records.config import settings
         validate_url_host(str(v), settings.connector_host_allowlist)
         return v

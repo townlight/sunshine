@@ -39,7 +39,6 @@ from pydantic import ValidationError
 from townlight_records.config import Settings, settings
 from townlight_records.models.user import UserRole
 
-
 # --------------------------------------------------------------------------
 # 1. Config-level tests (no HTTP, no DB — just pydantic Settings)
 # --------------------------------------------------------------------------
@@ -202,11 +201,12 @@ async def public_user_token(client) -> str:
     mounted in the app instance ``client`` built.
     """
     from fastapi_users_db_sqlalchemy import SQLAlchemyUserDatabase
+
+    # Import by attribute so we see whatever the client fixture set up
+    import townlight_records.database as app_database
     from townlight_records.auth.manager import UserManager
     from townlight_records.models.user import User
     from townlight_records.schemas.user import AdminUserCreate
-    # Import by attribute so we see whatever the client fixture set up
-    import townlight_records.database as app_database
 
     email = f"public-user-{uuid.uuid4().hex[:8]}@test.com"
     password = "Tw3ntyCharacterPasswordX"

@@ -9,15 +9,17 @@ import json
 import pytest
 from sqlalchemy import select
 
+from tests.conftest import TEST_DATABASE_URL
+from tests.conftest import test_session_maker as session_factory
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_desktop_records import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
 from townlight_records.models.audit import AuditLog
-from tests.conftest import TEST_DATABASE_URL, test_session_maker as session_factory
-from tests.test_desktop_records import native_api as native_api, native_profile as native_profile # noqa: F401
 
 
 @pytest.mark.asyncio
 async def test_access_review_uses_existing_engine_and_keeps_capabilities_separate(native_api):
     from townlight_access.access_review import AccessibilityReviewRepository, review_accessibility
-    from townlight_runtime.access_bridge import router, ensure_native_schema
+    from townlight_runtime.access_bridge import ensure_native_schema, router
     api, proof, actor_id, app = native_api
     repository = AccessibilityReviewRepository(db_url=TEST_DATABASE_URL.replace("+asyncpg", "+psycopg2"))
     try:

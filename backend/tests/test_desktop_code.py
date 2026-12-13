@@ -7,8 +7,9 @@ from tests.test_desktop_records import native_api, native_profile  # noqa: F401
 
 async def check_code_source_boundary(runtime, headers, endpoint, source):
     import sqlalchemy as sa
-    from tests.conftest import TEST_DATABASE_URL
     from townlight_code.source_registry import source_registry_records as table
+
+    from tests.conftest import TEST_DATABASE_URL
 
     engine = sa.create_engine(TEST_DATABASE_URL.replace('+asyncpg', '+psycopg2'))
     try:
@@ -136,8 +137,9 @@ async def code_records_journey(runtime, headers, profile_root):
     plan = r.json()
     assert all(s['citation'] in plan['content'] for s in items)
     assert hashlib.sha256(plan['content'].encode()).hexdigest() == plan['sha256']
-    from tests.test_desktop_records_artifacts import write_test_export
     from types import SimpleNamespace
+
+    from tests.test_desktop_records_artifacts import write_test_export
     path = write_test_export(SimpleNamespace(state=SimpleNamespace(desktop_profile_root=profile_root)), plan)
     r = await runtime.post(endpoint + '/artifacts/' + plan['artifact_id'] + '/complete',
         headers=headers, json={'export_path': str(path)})
@@ -166,26 +168,28 @@ async def test_code_native_postgres_import(native_api, monkeypatch, tmp_path):  
     assert response.status_code == 403
 
     from pathlib import Path
+
     import townlight_code.main as code
-    from tests.conftest import TEST_DATABASE_URL
     from townlight_runtime.migrate import _run_alembic
+
+    from tests.conftest import TEST_DATABASE_URL
 
     root = Path(code.__file__).parent
     url = TEST_DATABASE_URL.replace("+asyncpg", "+psycopg2")
     monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
     monkeypatch.setenv("TOWNLIGHT_CODE_SOURCE_REGISTRY_DB_URL", url)
     _run_alembic("Code", root / "migrations/alembic.ini", root / "migrations", url)
-    from townlight_runtime.code_meetings import ensure_schema
     import sqlalchemy as sa
+    from townlight_runtime.code_meetings import ensure_schema
     schema_engine = sa.create_engine(url)
     try:
         ensure_schema(schema_engine)
     finally:
         schema_engine.dispose()
 
-    import json
-    import hmac
     import hashlib
+    import hmac
+    import json
 
     profile_root = app.state.desktop_profile_root
     config_dir = profile_root / "config"
@@ -286,13 +290,14 @@ async def test_code_native_postgres_import(native_api, monkeypatch, tmp_path):  
     assert resp.status_code == 200
     assert resp.json()["status"] == "refused"
 
+    import asyncio
     import os
     import socket
     import subprocess
     import sys
-    import asyncio
-    import httpx
     import time
+
+    import httpx
 
     _s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     bind_port = 15480 if os.environ.get("TOWNLIGHT_TEST_NATIVE_CODE_TRANSPORT") == "1" else 0
@@ -328,8 +333,8 @@ async def test_code_native_postgres_import(native_api, monkeypatch, tmp_path):  
     finally:
         fixture_engine.dispose()
     for iteration in range(2):
-        with open(tmp_path / f"code-runtime-{iteration}.log", "w") as log:
-            process = subprocess.Popen(
+        with open(tmp_path / f"code-runtime-{iteration}.log", "w") as log:  # noqa: ASYNC230
+            process = subprocess.Popen(  # noqa: ASYNC220
                 command, env=environment, stdout=log, stderr=log,
                 cwd=Path(__file__).resolve().parents[1],
             )
@@ -358,7 +363,7 @@ async def test_code_native_postgres_import(native_api, monkeypatch, tmp_path):  
                     current = (history.json(), citation.json())
                     if iteration == 0:
                         saved = current
-                        c3_endpoint, c3_sources = await code_records_journey(runtime, headers, profile_root)
+                        c3_endpoint, _c3_sources = await code_records_journey(runtime, headers, profile_root)
                         c3_view = (await runtime.get(c3_endpoint + "/view", headers=headers)).json()
                     else:
                         assert current == saved
@@ -375,11 +380,11 @@ async def test_code_native_postgres_import(native_api, monkeypatch, tmp_path):  
                             "TOWNLIGHT_TEST_CODE_BUNDLE": str(bundlepath),
                         }
                         desktoppath = Path(_townlight_services.__file__).resolve().parents[3]
-                        result = subprocess.run(
+                        result = subprocess.run(  # noqa: ASYNC221
                             ["cargo", "test", "--offline", "--manifest-path", "src-tauri/Cargo.toml",
                              "-j", "1", "native_code_roundtrip_with_real_runtime", "--", "--ignored", "--nocapture"],
                             cwd=str(desktoppath), env=nativeenv, capture_output=True, text=True, timeout=180,
-                        )
+                        check=False, )
                         assert result.returncode == 0, result.stdout + result.stderr
             finally:
                 process.terminate()

@@ -2,15 +2,15 @@
 
 from __future__ import annotations
 
-from contextlib import contextmanager
-from contextvars import ContextVar
-from dataclasses import dataclass
 import hashlib
 import hmac
 import json
 import logging
-from pathlib import Path
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
+from dataclasses import dataclass
+from pathlib import Path
 
 logger = logging.getLogger(__name__)
 
@@ -181,7 +181,7 @@ def validate_native_session(
         session = _json_file(config / "local-session.json")
         admin = _json_file(config / "first-admin.json")
         if not isinstance(session, dict) or not isinstance(admin, dict):
-            raise ValueError("Invalid native account state")
+            raise ValueError("Invalid native account state")  # noqa: TRY004
         email = session["email"]
         role = session["role"]
         expiry = session["expires_at_unix_seconds"]
@@ -215,7 +215,7 @@ def validate_native_session(
         key = bytes.fromhex((profile_root / "session-mac-secret.key").read_text().strip())
         if len(key) != 32 or len(supplied) != 32:
             raise PermissionError(denied)
-        message = f"{account_email.lower()}\n{role}\n{expiry}\n{verifier}".encode("utf-8")
+        message = f"{account_email.lower()}\n{role}\n{expiry}\n{verifier}".encode()
         expected = hmac.new(key, message, hashlib.sha256).digest()
         saved = bytes.fromhex(session["session_hash"])
         if not hmac.compare_digest(supplied, saved) or not hmac.compare_digest(saved, expected):

@@ -5,17 +5,17 @@ Revision ID: 016_p7_sync_failures
 Revises: 015_p6b_scheduler
 Create Date: 2026-04-16
 """
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
-
 from townlight_core.migrations.guards import idempotent_create_table
 
+from alembic import op
+
 revision: str = '016_p7_sync_failures'
-down_revision: Union[str, None] = '015_p6b_scheduler'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '015_p6b_scheduler'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def upgrade() -> None:

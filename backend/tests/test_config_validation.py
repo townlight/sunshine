@@ -14,7 +14,6 @@ from pydantic import ValidationError
 
 from townlight_records.config import Settings
 
-
 _VALID_JWT = "a" * 64
 _VALID_PASSWORD = "S3cure!FreshAdminPwd-2026"
 

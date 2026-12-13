@@ -37,18 +37,18 @@ Create Date: 2026-04-23
 from __future__ import annotations
 
 import json
-from typing import Sequence, Union
+from collections.abc import Sequence
 
 import sqlalchemy as sa
-from alembic import op
-
-from townlight_records.security.at_rest import decrypt_json, encrypt_json, is_encrypted
 from townlight_core.migrations.guards import has_table
 
+from alembic import op
+from townlight_records.security.at_rest import decrypt_json, encrypt_json, is_encrypted
+
 revision: str = '019_encrypt_connection_config'
-down_revision: Union[str, None] = '018_city_profile_state_nullable'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+down_revision: str | None = '018_city_profile_state_nullable'
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
 
 def _iter_rows(conn):
@@ -108,7 +108,7 @@ def upgrade() -> None:
         # loudly so the migration fails fast rather than silently
         # encrypting garbage.
         if not isinstance(cfg, dict):
-            raise RuntimeError(
+            raise RuntimeError(  # noqa: TRY004
                 f"data_sources.id={row_id}: connection_config is not a "
                 f"dict ({type(cfg).__name__}). Fix the offending row "
                 "before rerunning the T6 migration."

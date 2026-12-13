@@ -1,8 +1,10 @@
 import uuid
 from datetime import datetime
-from sqlalchemy import DateTime, String, Boolean, ForeignKey, func
+
+from sqlalchemy import Boolean, DateTime, ForeignKey, String, func
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column
+
 from townlight_records.models.user import Base
 
 

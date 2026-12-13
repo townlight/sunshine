@@ -43,6 +43,7 @@ import contextlib
 import uuid
 import weakref
 from pathlib import Path
+from typing import ClassVar, Self
 
 import pytest
 
@@ -69,10 +70,10 @@ class _FakeAsyncSession:
     passed to the patched ``ingest_file`` / ``write_audit_log`` callables.
     """
 
-    def __init__(self, engine: "_FakeAsyncEngine") -> None:
+    def __init__(self, engine: _FakeAsyncEngine) -> None:
         self._engine = engine
 
-    async def __aenter__(self) -> "_FakeAsyncSession":
+    async def __aenter__(self) -> Self:
         # This is the moment asyncpg would bind its protocol to the loop.
         # Delegate to the engine so cross-loop reuse raises the same way.
         self._engine._bind_or_check_loop()
@@ -94,7 +95,7 @@ class _FakeAsyncSession:
 class _FakeSessionMaker:
     """Stand-in for the ``async_sessionmaker(engine)`` callable."""
 
-    def __init__(self, engine: "_FakeAsyncEngine", **_kwargs) -> None:
+    def __init__(self, engine: _FakeAsyncEngine, **_kwargs) -> None:
         self._engine = engine
 
     def __call__(self) -> _FakeAsyncSession:
@@ -121,11 +122,11 @@ class _FakeAsyncEngine:
     # them. (weakref was the original choice; under the fix the engines go
     # out of scope on dispose, which makes the weakref tracker see 0
     # engines and miss the invariant.)
-    _all_engines: "list[_FakeAsyncEngine]" = []
+    _all_engines: ClassVar[list[_FakeAsyncEngine]] = []
 
     def __init__(self, url: str = "", **_kwargs) -> None:
         self.url = url
-        self._bound_loop_ref: "weakref.ref[asyncio.AbstractEventLoop] | None" = None
+        self._bound_loop_ref: weakref.ref[asyncio.AbstractEventLoop] | None = None
         # ``ever_bound`` is True once any session has opened on this engine,
         # regardless of subsequent ``dispose()``. The structural-invariant
         # test inspects this so the post-fix path (which disposes the
@@ -186,9 +187,9 @@ def _patched_ingestion_runtime(monkeypatch_target_session):
     ``create_async_engine`` returns a fresh ``_FakeAsyncEngine``, and the
     cross-loop check fires only when an engine is shared across loops.
     """
-    from townlight_records.ingestion import tasks as tasks_mod
-    from townlight_records.audit import logger as audit_logger_mod
     from townlight_records import database as database_mod
+    from townlight_records.audit import logger as audit_logger_mod
+    from townlight_records.ingestion import tasks as tasks_mod
 
     class _FakeDoc:
         id = uuid.uuid4()
@@ -209,7 +210,6 @@ def _patched_ingestion_runtime(monkeypatch_target_session):
 
     async def _fake_write_audit_log(session, **_kw):
         await asyncio.sleep(0)
-        return None
 
     # Snapshot the originals so we can restore them on exit. We patch the
     # *bindings inside ``app.ingestion.tasks``* — that module did
@@ -324,8 +324,9 @@ def test_task_ingest_file_runs_twice_same_process_prefork_pattern(
     code path traversed is the actual prefork bug surface, not the
     eager-mode fallback.
     """
-    from townlight_records.ingestion import tasks as tasks_mod
     from celery.signals import worker_process_init
+
+    from townlight_records.ingestion import tasks as tasks_mod
 
     p1, p2 = tmp_text_files
     source_id = str(uuid.uuid4())
@@ -419,8 +420,9 @@ def test_run_async_does_not_reuse_engine_across_loops(eager_celery, tmp_text_fil
     fix, two fake engines are built — one per call, each bound to its
     own loop.
     """
-    from townlight_records.ingestion import tasks as tasks_mod
     from celery.signals import worker_process_init
+
+    from townlight_records.ingestion import tasks as tasks_mod
 
     p1, p2 = tmp_text_files
     source_id = str(uuid.uuid4())

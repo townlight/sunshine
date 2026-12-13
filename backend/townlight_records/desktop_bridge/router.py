@@ -1,35 +1,41 @@
 """Native authentication/translation only; Records owns the domain operation."""
 
-from datetime import date, datetime, time, timezone
 import uuid
-
-from townlight_records.desktop_bridge.station import router as station_router
+from datetime import UTC, date, datetime, time
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
-from townlight_records.database import get_async_session
-from townlight_records.desktop_bridge.schemas import NativeRequestRead, RecordsCommand, RecordsOperationRead, RecordsStateRead, RecordsView, StaffRecordsIntake
-from townlight_records.desktop_bridge.projection import request_view, records_state
-from townlight_records.models.notifications import NotificationLog
 from townlight_records.audit.logger import write_audit_log
+from townlight_records.auth.desktop_session import validate_native_public_proof
+from townlight_records.database import get_async_session
+from townlight_records.desktop_bridge.projection import records_state, request_view
 from townlight_records.desktop_bridge.records import apply_command
+from townlight_records.desktop_bridge.schemas import (
+    ArtifactPlan,
+    AttachDocument,
+    AttachReleaseCopy,
+    CompleteArtifact,
+    GeneratedDraft,
+    NativeRequestRead,
+    PrepareArtifact,
+    PublicIntake,
+    PublicLookup,
+    PublicMessage,
+    RecordsCommand,
+    RecordsOperationRead,
+    RecordsStateRead,
+    RecordsView,
+    StaffRecordsIntake,
+)
+from townlight_records.desktop_bridge.station import router as station_router
+from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.user import User
-from townlight_records.requests import service
+from townlight_records.requests import artifacts, files, native_public, service, workflow
 from townlight_records.requests.workflow import RecordsActor
-from townlight_records.requests import files
-from townlight_records.desktop_bridge.schemas import AttachDocument, AttachReleaseCopy
-from townlight_records.desktop_bridge.schemas import PrepareArtifact, ArtifactPlan, CompleteArtifact
-from townlight_records.requests import artifacts
-from townlight_records.requests import native_public
-from townlight_records.auth.desktop_session import validate_native_public_proof
-from townlight_records.desktop_bridge.schemas import PublicIntake, PublicLookup, PublicMessage
-from townlight_records.desktop_bridge.schemas import GeneratedDraft
-from townlight_records.requests import workflow
-
-from pydantic import BaseModel, ConfigDict, Field
-from starlette.concurrency import run_in_threadpool
 
 router = APIRouter(prefix="/desktop/v1", tags=["native-desktop"])
 
@@ -66,7 +72,7 @@ async def code_sources(request, **kwargs):
         raise HTTPException(503, "Code sources are unavailable in this profile.")
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, "Code sources unavailable; no stale fallback used.") from None
 
 
@@ -76,7 +82,7 @@ async def meeting_sources(request, **kwargs):
         raise HTTPException(503, "Meetings sources are unavailable in this profile.")
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, "Meetings sources unavailable; no stale fallback used.") from None
 
 
@@ -86,7 +92,7 @@ async def planning_sources(request, **kwargs):
         raise HTTPException(503, "Planning sources unavailable; no cached fallback used.")
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, "Planning sources unavailable; no cached fallback used.") from None
 
 
@@ -96,7 +102,7 @@ async def permitting_sources(request, **kwargs):
         raise HTTPException(503, "Permitting sources unavailable in this profile.")
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, "Permitting sources unavailable; no cached fallback used.") from None
 
 async def inspections_sources(request, **kwargs):
@@ -105,7 +111,7 @@ async def inspections_sources(request, **kwargs):
         raise HTTPException(503, "Inspections sources unavailable in this profile.")
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, "Inspections sources unavailable; no cached fallback used.") from None
 
 async def zoning_sources(request, **kwargs):
@@ -114,7 +120,7 @@ async def zoning_sources(request, **kwargs):
         raise HTTPException(503)
     try:
         return await run_in_threadpool(provider, **kwargs)
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503) from None
 
 
@@ -431,7 +437,7 @@ async def mark_native_notification_sent(
     if item.sent_at is not None:
         raise HTTPException(400, "This local notification is already marked sent.")
     item.status = "sent / logged"
-    item.sent_at = datetime.now(timezone.utc)
+    item.sent_at = datetime.now(UTC)
     await write_audit_log(session=session, action="mark-notification-sent", resource_type="request",
                           resource_id=str(item.request_id), user_id=actor.id,
                           details={"native_role": request.state.native_role, "note": f"Marked local notification sent: {item.subject}"}, commit=False)
@@ -508,7 +514,7 @@ async def create_native_request(
         session, service.RequestIntake(
             requester_name=data.requester, description=data.summary,
             statutory_deadline=datetime.combine(
-                date.fromisoformat(data.deadline), time(), timezone.utc
+                date.fromisoformat(data.deadline), time(), UTC
             ),
         ),
         actor=actor, native_role=request.state.native_role,

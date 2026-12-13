@@ -49,7 +49,7 @@ def _extract_user_id(request: Request) -> uuid.UUID | None:
         sub = payload.get("sub")
         if sub:
             return uuid.UUID(sub)
-    except Exception:
+    except Exception:  # noqa: BLE001, S110
         pass
     return None
 
@@ -91,7 +91,7 @@ class AuditMiddleware(BaseHTTPMiddleware):
                         "client_ip": request.client.host if request.client else None,
                     },
                 )
-        except Exception:
+        except Exception:  # noqa: BLE001, S110
             pass
 
         return response

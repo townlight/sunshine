@@ -1,8 +1,9 @@
 import pytest
 from pydantic import ValidationError
-from townlight_records.schemas.connectors.rest_api import RestApiConfig
-from townlight_records.schemas.connectors.odbc import ODBCConfig
+
 from townlight_records.schemas.connectors import ConnectorConfig
+from townlight_records.schemas.connectors.odbc import ODBCConfig
+from townlight_records.schemas.connectors.rest_api import RestApiConfig
 
 
 class TestRestApiConfig:

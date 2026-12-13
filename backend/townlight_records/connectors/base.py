@@ -34,7 +34,6 @@ class BaseConnector(ABC):
 
     def close(self) -> None:
         """Release connector resources. Subclasses override for stateful connections."""
-        pass
 
     @property
     @abstractmethod
