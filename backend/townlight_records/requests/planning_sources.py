@@ -21,7 +21,7 @@ async def _validate_origin(session, document, origin):
     provider = session.info.get(f"{origin}_source_provider")
     try:
         if not callable(provider):
-            raise ValueError("Provider unavailable")
+            raise ValueError("Provider unavailable")  # noqa: TRY004
         sources = await run_in_threadpool(provider, source_id=provenance["source_id"])
         if len(sources) != 1:
             raise ValueError("Source unavailable")
@@ -31,7 +31,7 @@ async def _validate_origin(session, document, origin):
                 or source["sha256"] != digest or provenance["sha256"] != digest
                 or document.file_hash != digest):
             raise ValueError("Source changed or restricted")
-    except Exception:
+    except Exception:  # noqa: BLE001
         raise HTTPException(503, f"{origin.capitalize()} evidence unavailable or restricted; no cached release permitted.") from None
 
 

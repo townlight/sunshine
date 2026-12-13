@@ -135,9 +135,9 @@ async def test_no_new_entries_does_nothing(client, tmp_path, monkeypatch):
 async def test_no_key_settings_does_nothing_and_does_not_raise(
     client, tmp_path, monkeypatch
 ):
+    from tests.conftest import test_session_maker
     from townlight_records.audit.checkpoint_schedule import run_once
     from townlight_records.config import settings
-    from tests.conftest import test_session_maker
 
     monkeypatch.setattr(settings, "audit_checkpoint_key_file", "")
     monkeypatch.setattr(settings, "audit_checkpoint_key_password_file", "")

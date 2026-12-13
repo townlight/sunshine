@@ -1,5 +1,4 @@
 import pytest
-
 from townlight_core.ingest import embedder
 
 

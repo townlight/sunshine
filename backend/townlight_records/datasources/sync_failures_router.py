@@ -1,8 +1,7 @@
 # backend/app/datasources/sync_failures_router.py
 """API endpoints for sync failure management (P7)."""
 import uuid
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select
@@ -25,7 +24,7 @@ def _require_admin():
 @router.get("/{source_id}/sync-failures", response_model=list[SyncFailureRead])
 async def list_sync_failures(
     source_id: uuid.UUID,
-    status: Optional[str] = Query(None, description="Filter by status"),
+    status: str | None = Query(None, description="Filter by status"),
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
     db: AsyncSession = Depends(get_async_session),
@@ -66,7 +65,7 @@ async def dismiss_sync_failure(
     if not failure or failure.source_id != source_id:
         raise HTTPException(status_code=404, detail="Sync failure not found")
     failure.status = "dismissed"
-    failure.dismissed_at = datetime.now(timezone.utc)
+    failure.dismissed_at = datetime.now(UTC)
     failure.dismissed_by = current_user.id
     await db.commit()
     return {"status": "ok"}
@@ -107,7 +106,7 @@ async def dismiss_all_sync_failures(
         )
     )
     rows = result.scalars().all()
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     for row in rows:
         row.status = "dismissed"
         row.dismissed_at = now

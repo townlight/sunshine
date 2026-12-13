@@ -6,11 +6,11 @@ from functools import lru_cache
 from typing import Any
 
 from cryptography.fernet import Fernet
+from townlight_core.security import AtRestDecryptionError, is_encrypted
+from townlight_core.security import decrypt_json as _decrypt_json
+from townlight_core.security import encrypt_json as _encrypt_json
 
 from townlight_records.config import settings
-from townlight_core.security import AtRestDecryptionError, decrypt_json as _decrypt_json
-from townlight_core.security import encrypt_json as _encrypt_json
-from townlight_core.security import is_encrypted
 
 
 @lru_cache(maxsize=1)

@@ -1,8 +1,9 @@
 import uuid
 from datetime import datetime
+
 from pydantic import BaseModel, Field
 
-from townlight_records.models.request import RequestStatus, InclusionStatus
+from townlight_records.models.request import InclusionStatus, RequestStatus
 
 
 class RequestCreate(BaseModel):

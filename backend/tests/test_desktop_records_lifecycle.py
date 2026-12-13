@@ -1,21 +1,21 @@
 """P1/P3 accepted Records behavior, not a new policy or acceptance framework."""
 
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
 
 import pytest
 from sqlalchemy import select
 
+from tests.conftest import test_session_maker as session_factory
+from tests.test_desktop_records import INTAKE
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414 - explicit re-export for type checkers
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414 - explicit re-export for type checkers
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.request import RecordsRequest
 from townlight_records.schemas.request import RequestUpdate
-from tests.conftest import test_session_maker as session_factory
-from tests.test_desktop_records import INTAKE, native_api as native_api # noqa: F401
-from tests.test_desktop_session import native_profile as native_profile # noqa: F401
-
 
 FIXTURE = json.loads((Path(__file__).parent / "fixtures/records-desktop-lifecycle-v2.json").read_text())
 
@@ -37,7 +37,7 @@ async def operation(api, proof, request_id, action, payload=None, expected_statu
 
 @pytest.mark.asyncio
 async def test_generated_draft_and_outbox_use_current_authority(native_api):
-    api, proof, _, app = native_api
+    api, proof, _, _app = native_api
     request_id = await intake(api, proof)
     headers = {"X-Townlight-Session": proof}
     context_url = f"/desktop/v1/requests/{request_id}/draft-context"
@@ -166,6 +166,7 @@ async def test_invalid_command_and_money_accept_no_partial_work(native_api):
 async def test_existing_web_writer_cannot_leave_native_approval_on_replaced_text(native_api):
     """The shared row must not acquire an approval bypass through another writer."""
     from starlette.requests import Request
+
     from townlight_records.requests.router import update_request
 
     _ = native_api
@@ -176,7 +177,7 @@ async def test_existing_web_writer_cannot_leave_native_approval_on_replaced_text
         ))).scalar_one()
         req = RecordsRequest(requester_name="Synthetic", description="Shared row",
                              created_by=actor.id, response_draft="Approved text",
-                             approved_at=datetime.now(timezone.utc),
+                             approved_at=datetime.now(UTC),
                              approved_response_sha256=hashlib.sha256(b"Approved text").hexdigest())
         session.add(req)
         await session.commit()
@@ -198,23 +199,23 @@ async def test_existing_web_writer_cannot_leave_native_approval_on_replaced_text
 async def test_runtime_readiness_requires_the_lifecycle_schema(client, monkeypatch):
     """An intake-only schema is no longer enough for the changed domain app."""
     from sqlalchemy import text
-    from tests.conftest import TEST_DATABASE_URL, DESKTOP_RUNTIME_ROOT
+
+    from tests.conftest import DESKTOP_RUNTIME_ROOT, TEST_DATABASE_URL
 
     runtime_root = DESKTOP_RUNTIME_ROOT
     assert runtime_root is not None, "Install the pinned paired Townlight runtime for desktop tests"
     monkeypatch.syspath_prepend(str(runtime_root))
     monkeypatch.setenv("DATABASE_URL", TEST_DATABASE_URL)
-    from townlight_runtime.services import _domain_database_status
-
     from townlight_access.access_review import AccessibilityReviewRepository
     from townlight_runtime.access_bridge import ensure_native_schema
+    from townlight_runtime.services import _domain_database_status
     repository = AccessibilityReviewRepository(db_url=TEST_DATABASE_URL.replace("+asyncpg", "+psycopg2"))
     try:
         ensure_native_schema(repository.engine)
         from townlight_notice.workflow import NoticeWorkflow
         NoticeWorkflow(repository.engine)
-        from townlight_runtime.records_import_store import ensure_schema
         from townlight_runtime.native_accounts import metadata
+        from townlight_runtime.records_import_store import ensure_schema
         ensure_schema(repository.engine)
         metadata.create_all(repository.engine)
     finally:

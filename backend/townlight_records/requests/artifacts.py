@@ -1,9 +1,9 @@
 """Records export decisions and durable finalization; native code writes bytes."""
-from datetime import datetime, timezone
 import hashlib
 import json
-from pathlib import Path
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import select
 
@@ -61,11 +61,11 @@ def render(view, kind):
 async def prepare_artifact(session, req, actor, kind, *, demo_fixture=None):
     workflow.ensure_active(req)
     view = await request_view(session, req)
-    counts = dict(document_count=len(view.documents), release_artifact_count=sum(bool(doc.release_sha256) for doc in view.documents),
-                  search_session_count=len(view.search_sessions),
-                  release_count=sum(dec.decision == "release" for dec in view.exemption_decisions),
-                  redacted_count=sum(dec.decision == "redact" for dec in view.exemption_decisions),
-                  exempt_count=sum(dec.decision == "exempt" for dec in view.exemption_decisions))
+    counts = {"document_count": len(view.documents), "release_artifact_count": sum(bool(doc.release_sha256) for doc in view.documents),
+                  "search_session_count": len(view.search_sessions),
+                  "release_count": sum(dec.decision == "release" for dec in view.exemption_decisions),
+                  "redacted_count": sum(dec.decision == "redact" for dec in view.exemption_decisions),
+                  "exempt_count": sum(dec.decision == "exempt" for dec in view.exemption_decisions)}
     if kind == "response":
         require_current_approval(req)
     else:
@@ -131,7 +131,7 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
         if text_hash(req.response_draft) != artifact.response_sha256:
             raise ValueError("The response changed after export preparation. Prepare the approved current response again.")
     artifact.export_path = path
-    artifact.completed_at = datetime.now(timezone.utc)
+    artifact.completed_at = datetime.now(UTC)
     response = artifact.kind == "response"
     status = "response package exported" if response else "release package built"
     await workflow.record_progress(
@@ -163,7 +163,7 @@ async def fulfill(session, req, actor):
     exports = "; ".join(row.export_path for row in completed if row.kind == "response")
     tracking = req.public_tracking_number or "without tracking number"
     payload = f"Records request {tracking} fulfilled for {req.requester_name}. Deadline: {req.deadline_label}. Exports: {exports}."
-    req.fulfilled_at = datetime.now(timezone.utc)
+    req.fulfilled_at = datetime.now(UTC)
     session.add(RequestPublication(request_id=req.id, payload=payload, payload_hash=text_hash(payload), actor_id=actor.user.id))
     await workflow.record_progress(
         session, req, actor, action="fulfill-records-request", status="fulfilled", canonical_status=RequestStatus.FULFILLED,
@@ -181,7 +181,7 @@ async def close(session, req, actor):
         raise ValueError("This records request is already closed.")
     if req.fulfilled_at is None:
         raise ValueError("Fulfill the records request before closing it.")
-    req.closed_at = datetime.now(timezone.utc)
+    req.closed_at = datetime.now(UTC)
     await workflow.record_progress(
         session, req, actor, action="close-records-request", status="closed", canonical_status=RequestStatus.CLOSED,
         timeline_action="closed", timeline_note="Fulfilled request closed with audit, export, and notification evidence preserved.",
