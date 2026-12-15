@@ -170,11 +170,9 @@ export default function Exemptions({ token }: { token: string }) {
         title="Exemption Detection"
         actions={
           <Dialog open={showForm} onOpenChange={setShowForm}>
-            <DialogTrigger>
-              <Button onClick={() => setShowForm(true)}>
-                <Plus className="h-4 w-4 mr-2" />
-                Add Rule
-              </Button>
+            <DialogTrigger render={<Button />}>
+              <Plus className="h-4 w-4 mr-2" />
+              Add Rule
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
