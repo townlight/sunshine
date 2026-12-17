@@ -207,19 +207,46 @@ fi
 
 info "7. backend tests"
 if command -v docker >/dev/null 2>&1; then
+    pytest_env=()
+    if [ -d .ci-siblings ]; then
+        if docker compose run --rm --no-deps -v "$PWD:/repo" \
+            api python -m pip install --no-deps --target /repo/.ci-python \
+            /repo/.ci-siblings/core /repo/.ci-siblings/notice \
+            /repo/.ci-siblings/access \
+            /repo/.ci-siblings/townlight/desktop/runtime/python-services \
+            /repo/.ci-siblings/meetings \
+            /repo/.ci-siblings/ordinances \
+            /repo/.ci-siblings/zone /repo/.ci-siblings/plan \
+            > /tmp/townlight_records-ci-python-install.out 2>&1; then
+            pass "paired desktop integration packages installed"
+        else
+            fail "paired desktop integration package install failed (see /tmp/townlight_records-ci-python-install.out)"
+        fi
+        if docker compose exec -T -u root postgres bash -c \
+            'apt-get update && apt-get install -y postgresql-17-postgis-3' \
+            > /tmp/townlight_records-postgis-install.out 2>&1; then
+            pass "postgres PostGIS installed for zoning integration"
+        else
+            fail "postgres PostGIS install failed (see /tmp/townlight_records-postgis-install.out)"
+        fi
+        pytest_env=(-e TOWNLIGHT_TEST_RUNTIME_ROOT=/repo/.ci-python -e PYTHONPATH=/repo/.ci-python:/app)
+    fi
     collected=""
     passed=""
     if docker compose run --rm --no-deps \
         -e TOWNLIGHT_RECORDS_REPO_ROOT=/repo \
+        "${pytest_env[@]}" \
         -v "$PWD:/repo:ro" \
         api python -m pytest tests --collect-only -q > /tmp/townlight_records-pytest-collect.out 2>&1; then
         collected=$(grep -oE '[0-9]+ tests? collected' /tmp/townlight_records-pytest-collect.out | tail -1 | grep -oE '[0-9]+' || true)
         pass "pytest collect-only: ${collected:-unknown} test(s)"
     else
         fail "pytest collect-only failed (see /tmp/townlight_records-pytest-collect.out)"
+        cat /tmp/townlight_records-pytest-collect.out >&2 || true
     fi
     if docker compose run --rm --no-deps \
         -e TOWNLIGHT_RECORDS_REPO_ROOT=/repo \
+        "${pytest_env[@]}" \
         -v "$PWD:/repo:ro" \
         api python -m pytest tests -q > /tmp/townlight_records-pytest-run.out 2>&1; then
         passed=$(grep -oE '[0-9]+ passed' /tmp/townlight_records-pytest-run.out | tail -1 | grep -oE '[0-9]+' || true)
@@ -230,6 +257,7 @@ if command -v docker >/dev/null 2>&1; then
         fi
     else
         fail "pytest full suite failed (see /tmp/townlight_records-pytest-run.out)"
+        cat /tmp/townlight_records-pytest-run.out >&2 || true
     fi
 fi
 
@@ -237,9 +265,10 @@ info "8. frontend checks"
 if command -v npm >/dev/null 2>&1; then
     if (cd frontend && npm ci); then pass "npm ci"; else fail "npm ci failed"; fi
     if (cd frontend && npm audit --audit-level=moderate); then pass "npm audit --audit-level=moderate"; else fail "npm audit --audit-level=moderate failed"; fi
-    if (cd frontend && npm test); then pass "frontend vitest"; else fail "frontend vitest failed"; fi
+    if (cd frontend && npx playwright install chromium); then pass "Playwright Chromium installed"; else fail "Playwright Chromium install failed"; fi
+    if (cd frontend && npm test); then pass "frontend test gates (vitest + skip-link e2e)"; else fail "frontend test gates (vitest + skip-link e2e) failed"; fi
     if (cd frontend && npm run build); then pass "frontend production build"; else fail "frontend production build failed"; fi
-    if (cd frontend && npx playwright install chromium && npm run test:e2e); then pass "Playwright user-flow tests"; else fail "Playwright user-flow tests failed"; fi
+    if (cd frontend && npm run test:e2e); then pass "Playwright user-flow tests"; else fail "Playwright user-flow tests failed"; fi
 else
     fail "npm: not installed or not on PATH"
 fi

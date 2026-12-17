@@ -27,3 +27,17 @@ Cross-platform native installer parity is explicit follow-on work, not shipped i
 ---
 
 ## What's in this release
+
+1.8.0 was tagged but never published.
+
+First standalone Townlight Records release since v1.7.3. The product is now named Townlight Records (previously CivicRecords AI / CivicSunshine).
+
+### Added
+- Massachusetts public-records exemption rules covering every clause of G.L. c. 4 § 7(26), so the exemption reviewer recognizes every Massachusetts statutory exemption.
+- Microsoft 365 connectors: SharePoint document libraries through Microsoft Graph with the Sites.Selected permission, and Microsoft 365 mail through Microsoft Graph scoped with Exchange role-based access control. Includes an administrator setup guide. Not yet tested against a real Microsoft 365 tenant.
+
+### Fixed
+- Linux installation works on a fresh 32 GB Ubuntu server: fixed a `set -u` crash, corrected the 32 GB RAM prerequisite gate, and clarified the Docker group message.
+- Records services restart automatically after a server reboot, and Townlight Core is pinned to commit 9dc56e1 so the catalog reload survives restarts.
+- CI and release gates recognize the current Windows maintenance release and pass with the updated npm advisories.
+- The release verification gate checks out and installs the pinned sibling packages, installs PostGIS, and installs Playwright Chromium before the frontend tests.

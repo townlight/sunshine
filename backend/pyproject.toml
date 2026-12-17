@@ -1,6 +1,6 @@
 [project]
 name = "townlight-records"
-version = "1.8.0"
+version = "1.8.1"
 description = "Open-source AI-powered open records support for American cities"
 requires-python = ">=3.12"
 license = "Apache-2.0"
