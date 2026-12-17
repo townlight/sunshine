@@ -22,7 +22,7 @@ on:
       release_tag:
         description: "Published release tag to rehearse from cold caches"
         required: true
-        default: "v1.8.0.dev2"
+        default: "v1.8.0"
 
 permissions:
   contents: write
