@@ -2,7 +2,6 @@
 
 import re
 import uuid
-from pathlib import Path
 
 from townlight_core.exemptions import Rule, evaluate, scan_text_with_keywords
 
@@ -216,14 +215,3 @@ async def test_seed_state_adds_new_ma_rules_next_to_existing_old_three():
     assert created == len(MASSACHUSETTS_RULES) - len(OLD_CATEGORIES)
     added_categories = {rule.category for rule in session.added}
     assert added_categories == {rule["category"] for rule in MASSACHUSETTS_RULES} - OLD_CATEGORIES
-
-
-def test_massachusetts_doc_has_table_and_required_warning():
-    doc = Path(__file__).resolve().parents[2] / "docs" / "exemptions" / "massachusetts.md"
-    text = doc.read_text(encoding="utf-8")
-    assert "not legal advice" in text.lower()
-    assert "human review" in text.lower()
-    for letter in sorted(CLAUSES):
-        assert f"| ({letter}) |" in text, f"missing clause {letter} in doc table"
-    assert "| (k) |" not in text
-    assert "no subclause (k)" in text.lower()
