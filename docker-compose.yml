@@ -1,5 +1,6 @@
 services:
   postgres:
+    restart: unless-stopped
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: townlight_records
@@ -14,6 +15,7 @@ services:
       retries: 5
 
   redis:
+    restart: unless-stopped
     image: redis:7.2-alpine
     volumes:
       - redisdata:/data
@@ -24,6 +26,7 @@ services:
       retries: 5
 
   ollama:
+    restart: unless-stopped
     image: ollama/ollama:latest
     volumes:
       - ollamadata:/root/.ollama
@@ -34,6 +37,7 @@ services:
       retries: 10
 
   api:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile.backend
@@ -59,6 +63,7 @@ services:
       start_period: 30s
 
   worker:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile.backend
@@ -82,6 +87,7 @@ services:
       retries: 3
 
   beat:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile.backend
@@ -95,6 +101,7 @@ services:
         condition: service_healthy
 
   frontend:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: Dockerfile.frontend
