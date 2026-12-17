@@ -10107,7 +10107,9 @@
           "manual_drop",
           "file_system",
           "rest_api",
-          "odbc"
+          "odbc",
+          "sharepoint",
+          "m365_mail"
         ],
         "title": "SourceType"
       },
@@ -10439,6 +10441,30 @@
               }
             ],
             "title": "Odbc Config"
+          },
+          "sharepoint_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sharepoint Config"
+          },
+          "m365_mail_config": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "M365 Mail Config"
           }
         },
         "type": "object",

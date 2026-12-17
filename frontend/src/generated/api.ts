@@ -3229,7 +3229,7 @@ export interface components {
          * SourceType
          * @enum {string}
          */
-        SourceType: "manual_drop" | "file_system" | "rest_api" | "odbc";
+        SourceType: "manual_drop" | "file_system" | "rest_api" | "odbc" | "sharepoint" | "m365_mail";
         /** SyncFailureRead */
         SyncFailureRead: {
             /**
@@ -3341,6 +3341,14 @@ export interface components {
             } | null;
             /** Odbc Config */
             odbc_config?: {
+                [key: string]: unknown;
+            } | null;
+            /** Sharepoint Config */
+            sharepoint_config?: {
+                [key: string]: unknown;
+            } | null;
+            /** M365 Mail Config */
+            m365_mail_config?: {
                 [key: string]: unknown;
             } | null;
         };

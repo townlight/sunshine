@@ -71,8 +71,10 @@ export function SourceCard({
         {/* Left panel */}
         <div className="w-[90px] bg-[#EBF3FA] flex flex-col items-center justify-center gap-2 p-3">
           <div className="text-3xl">
-            {source.source_type === "rest_api" ? "🌐" :
-             source.source_type === "odbc"     ? "🗄️" : "📁"}
+            {source.source_type === "rest_api"   ? "🌐" :
+             source.source_type === "odbc"       ? "🗄️" :
+             source.source_type === "sharepoint" ? "🗂️" :
+             source.source_type === "m365_mail"  ? "📧" : "📁"}
           </div>
           <div className="flex items-center gap-1">
             <span

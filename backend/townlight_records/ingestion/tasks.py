@@ -84,7 +84,9 @@ def task_ingest_file(
         raise self.retry(exc=exc, countdown=30)
 
 
-@celery_app.task(name="townlight_records.ingest_source", bind=True, soft_time_limit=3600, time_limit=4200)
+@celery_app.task(
+    name="townlight_records.ingest_source", bind=True, soft_time_limit=3600, time_limit=4200
+)
 def task_ingest_source(self, source_id: str, user_id: str | None = None):
     async def _ingest():
         async with worker_session_scope() as session:
@@ -97,16 +99,21 @@ def task_ingest_source(self, source_id: str, user_id: str | None = None):
                 return {"error": "Source not found"}
 
             config = source.connection_config
-            source_type = source.source_type.value if hasattr(source.source_type, 'value') else str(source.source_type)
+            source_type = (
+                source.source_type.value
+                if hasattr(source.source_type, "value")
+                else str(source.source_type)
+            )
 
             # Dispatch by source type
             if source_type == "manual_drop":
                 return await _ingest_manual_drop_source(session, source, user_id)
 
             # Connector types with per-record failure tracking
-            if source_type in ("rest_api", "odbc"):
+            if source_type in ("rest_api", "odbc", "sharepoint", "m365_mail"):
                 from townlight_records.connectors import get_connector
                 from townlight_records.ingestion.sync_runner import run_connector_sync_with_retry
+
                 connector = get_connector(source_type, config)
                 authenticated = await connector.authenticate()
                 if not authenticated:

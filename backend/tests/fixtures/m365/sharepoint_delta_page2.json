@@ -1,0 +1,20 @@
+{
+  "value": [
+    {
+      "id": "01ITEM0003PERMIT",
+      "name": "permit-letter-APP-2024-0142.pdf",
+      "size": 268,
+      "lastModifiedDateTime": "2024-05-08T15:30:00Z",
+      "webUrl": "https://sampleton.sharepoint.com/sites/records/Shared%20Documents/Public%20Records/Permits/permit-letter-APP-2024-0142.pdf",
+      "eTag": "\"{SYNTHETIC-ETAG-2}\"",
+      "file": {
+        "mimeType": "application/pdf"
+      },
+      "parentReference": {
+        "driveId": "b!SyntheticRecordsDrive0000000000001",
+        "path": "/drives/b!SyntheticRecordsDrive0000000000001/root:/Public Records/Permits"
+      }
+    }
+  ],
+  "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!SyntheticRecordsDrive0000000000001/root/delta?token=delta-final"
+}

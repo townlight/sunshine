@@ -1,0 +1,12 @@
+{
+  "value": [
+    {
+      "@odata.type": "#microsoft.graph.fileAttachment",
+      "id": "ATT0001=",
+      "name": "permit-letter.pdf",
+      "contentType": "application/pdf",
+      "size": 75,
+      "contentBytes": "JVBERi0xLjQKJSBTeW50aGV0aWMgcGVybWl0IGxldHRlciBmb3IgcHVibGljIHJlY29yZHMgcmVxdWVzdCBQUi0yMDI0LTAxMDEK"
+    }
+  ]
+}

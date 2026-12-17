@@ -268,6 +268,19 @@ The isolated documentation exporter sets a fictional profile and unusable synthe
 
 SMTP settings include host, port, username/password, sender address and TLS choice. Configure and verify actual delivery only for a deployment that selects external mail. Connector host allowlists and encrypted data-source configuration are separate controls. Records fee schedules concern the records workflow; they do not authorize Permitting to calculate an official permit fee. Keep resident portal posture and self-registration separate from named local staff setup.
 
+### Data source connectors
+
+Townlight Records ships these connector types under **Data Sources → Add Source**:
+
+- `file_system` — local or mounted directory of files
+- `manual_drop` — watched drop folder with archive-on-process
+- `rest_api` — generic REST API (API key, bearer token, OAuth 2.0 client credentials or Basic auth; JSON/XML/CSV; page, offset or cursor pagination)
+- `odbc` — SQL database queried through an ODBC connection string
+- `sharepoint` — SharePoint Online document libraries through Microsoft Graph (app-only, `Sites.Selected`, per-site read grants; delta sync with a saved cursor)
+- `m365_mail` — Microsoft 365 mailboxes through Microsoft Graph (app-only, application `Mail.Read` limited by Exchange RBAC for Applications; message MIME and safe attachments; delta sync with a saved cursor)
+
+For Microsoft 365 app registration, admin consent, per-site SharePoint grants, mailbox scoping with Exchange RBAC for Applications and form field details, see [docs/m365-connectors-admin-guide.md](docs/m365-connectors-admin-guide.md).
+
 ## API and integration examples
 
 ### Native command example

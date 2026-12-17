@@ -110,3 +110,27 @@ describe("SourceCard — Sync Now button", () => {
     expect(screen.getByText(/7m/)).toBeInTheDocument();
   }, 30000);
 });
+
+describe("SourceCard — Microsoft 365 connector badges", () => {
+  it("renders SharePoint and Microsoft 365 Mail source types", () => {
+    const { rerender } = render(
+      <SourceCard
+        source={{ ...mockSource, name: "Records Library", source_type: "sharepoint" }}
+        onRefresh={vi.fn()}
+        token="test-token"
+      />,
+    );
+    expect(screen.getByText("sharepoint")).toBeInTheDocument();
+    expect(screen.getByText("🗂️")).toBeInTheDocument();
+
+    rerender(
+      <SourceCard
+        source={{ ...mockSource, name: "Records Mailbox", source_type: "m365_mail" }}
+        onRefresh={vi.fn()}
+        token="test-token"
+      />,
+    );
+    expect(screen.getByText("m365_mail")).toBeInTheDocument();
+    expect(screen.getByText("📧")).toBeInTheDocument();
+  });
+});
