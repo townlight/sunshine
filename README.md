@@ -1,3 +1,5 @@
+Linux server install (standalone Records): [docs/install-linux.md](docs/install-linux.md)
+
 ## Windows 1.12.0.1 current release
 
 Townlight for Windows 1.12.0.1 is the current signed public beta. See the [release notes](https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.12.0.1) and [acceptance record](https://github.com/townlight/townlight/releases/download/townlight-windows-v1.12.0.1/ACCEPTANCE-Windows-1.12.0.1.md).
