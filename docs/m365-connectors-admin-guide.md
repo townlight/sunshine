@@ -31,13 +31,17 @@ below are examples; use your own tenant ID, client ID and site/mailbox names.
 
 1. In the app registration, open **API permissions → Add a permission →
    Microsoft Graph → Application permissions**.
-2. Add:
-   - `Sites.Selected` — for the SharePoint connector. An administrator grants
-     the app access to each chosen site individually (step 4).
-   - `Mail.Read` — for the Microsoft 365 mail connector. The mailbox scope is
-     limited in step 5.
+2. Add `Sites.Selected` for the SharePoint connector. An administrator then
+   grants the app access to each chosen site individually (step 4).
 3. Select **Grant admin consent for <tenant>** and confirm the consent dialog.
-4. Verify both permissions show **Granted** status.
+4. Verify `Sites.Selected` shows **Granted** status.
+
+> **Do not add `Mail.Read` here.** The mail connector gets `Mail.Read` only
+> through Exchange RBAC for Applications (step 5), limited to the mailboxes you
+> choose. Microsoft combines Entra and Exchange grants: if `Mail.Read` is also
+> consented in Entra ID, the app can read **every** mailbox and the step 5
+> limit has no effect. If the app already has an Entra `Mail.Read` consent,
+> remove it.
 
 `Sites.Selected` does not allow the app to call `/search/query`. The connector
 does not use search; it resolves each configured site URL directly and walks
@@ -63,6 +67,11 @@ the library delta feed.
 Choose one of the following methods.
 
 ### Option A — Microsoft Graph (site permissions API)
+
+Make these calls as an administrator, for example in Graph Explorer, with an
+identity that has `Sites.FullControl.All` (Microsoft requires it to create
+site permission grants). The Townlight Records app itself never gets that
+permission.
 
 Get the site ID first:
 
@@ -107,13 +116,14 @@ can read files in document libraries on granted sites only.
 
 ## 5. Limit mailboxes with Exchange RBAC for Applications
 
-`Mail.Read` (application) is tenant-wide unless you scope it. Use Exchange
-Online PowerShell to create a service principal for the app and assign the
-`Application Mail.Read` management role against a mail-enabled scope (a
-recipient filter or an administrative unit). The app can then read only the
-mailboxes in that scope.
+The mail connector reads mail with the Exchange role `Application Mail.Read`,
+assigned only for the mailboxes you choose. Microsoft recommends an
+administrative unit that contains those mailboxes; a management scope on a
+mail-enabled group also works. Make sure `Mail.Read` is **not** consented in
+Entra ID (see step 2), or the limit has no effect.
 
-1. Find the app's **service principal object ID** (not the client ID):
+1. Find the app's **service principal object ID** (the Enterprise Application
+   object ID, not the client ID or the App Registration's object ID):
 
    ```powershell
    Connect-MgGraph -Scopes "Application.Read.All"
@@ -127,23 +137,34 @@ mailboxes in that scope.
    Connect-ExchangeOnline
    ```
 
-3. Register the service principal and restrict it to chosen mailboxes. This
-   example uses a mail-enabled security group or distribution list named
-   `Townlight Records Mailboxes` (or replace the filter with the specific
-   mailbox addresses/group you want the app to read):
+3. Register the service principal in Exchange:
 
    ```powershell
    New-ServicePrincipal `
      -AppId "<application-client-id>" `
      -ObjectId "<service-principal-object-id>" `
      -DisplayName "Townlight Records Connector"
+   ```
 
+4. Assign `Application Mail.Read` for the chosen mailboxes. **Either** use an
+   administrative unit that contains them (Microsoft's recommended way):
+
+   ```powershell
+   New-ManagementRoleAssignment `
+     -App "<service-principal-object-id>" `
+     -Role "Application Mail.Read" `
+     -RecipientAdministrativeUnitScope "<administrative-unit-object-id>"
+   ```
+
+   **Or** put the mailboxes in a mail-enabled security group or distribution
+   list and scope by membership. The filter needs the group's distinguished
+   name (`Get-Group "Townlight Records Mailboxes" | Select DistinguishedName`).
+   Members of nested groups are not included.
+
+   ```powershell
    New-ManagementScope `
      -Name "TownlightRecordsMailboxes" `
-     -RecipientRestrictionFilter "Name -eq 'Townlight Records Mailboxes'"
-   # Alternatively scope by administrative unit:
-   # New-ManagementScope -Name "TownlightRecordsMailboxes" `
-   #   -RecipientAdministrativeUnitScope "<administrative-unit-object-id>"
+     -RecipientRestrictionFilter "MemberOfGroup -eq '<group-distinguished-name>'"
 
    New-ManagementRoleAssignment `
      -App "<service-principal-object-id>" `
@@ -151,11 +172,20 @@ mailboxes in that scope.
      -CustomResourceScope "TownlightRecordsMailboxes"
    ```
 
-4. Confirm the assignment:
+5. Test one mailbox inside and one outside the scope. `InScope` should be
+   `True` and `False`:
 
    ```powershell
-   Get-ManagementRoleAssignment -RoleAssignee "<service-principal-object-id>"
+   Test-ServicePrincipalAuthorization `
+     -Identity "<service-principal-object-id>" `
+     -Resource "clerk@yourtown.gov" | Format-Table
    ```
+
+   This test does not see grants made in Entra ID, so also confirm that the app
+   has no `Mail.Read` consent there.
+
+Changes can take 30 minutes to 2 hours to apply (Exchange caches app
+permissions); the test command is not affected by that delay.
 
 If a mailbox is outside the scope, Graph returns `403 ErrorAccessDenied` for
 that mailbox. `New-ServicePrincipal` may fail if the service principal already
@@ -221,9 +251,9 @@ exists; in that case reuse the existing one.
 | Symptom | Likely cause | Fix |
 | --- | --- | --- |
 | `Microsoft 365 authentication failed ... (invalid_client)` / `AADSTS7000215` | Wrong client secret value, or pasted the secret ID instead of the value; wrong tenant or client ID | Recreate/copy the secret **Value** and re-enter tenant ID, client ID and secret |
-| `AADSTS65001` / consent error | Admin consent not granted | Grant admin consent for `Sites.Selected` and `Mail.Read` in Entra ID |
+| `AADSTS65001` / consent error | Admin consent not granted | Grant admin consent for `Sites.Selected` in Entra ID (mail access comes from step 5, not Entra) |
 | SharePoint `404` or `accessDenied` | Site not granted to the app, or wrong site URL | Complete step 4 for that exact site URL |
-| Mail `403 ErrorAccessDenied` | Mailbox outside the Exchange RBAC scope | Add the mailbox to the scope/group from step 5 and re-check the role assignment |
+| Mail `403 ErrorAccessDenied` | Mailbox outside the Exchange RBAC scope, or a recent change not yet applied | Add the mailbox to the administrative unit or group from step 5, check it with `Test-ServicePrincipalAuthorization`, and allow up to 2 hours for changes to apply |
 | Mail `404` on folder | Folder name not found in that mailbox | Use a well-known name such as `Inbox` or the folder ID |
 | Repeated `410 resyncRequired` | Delta cursor invalidated (for example, long gap or site change) | The connector restarts a full sync automatically; no action needed unless it persists |
 | Connection test times out | Outbound HTTPS to `login.microsoftonline.com` and `graph.microsoft.com` blocked | Allow those endpoints from the Townlight host |
