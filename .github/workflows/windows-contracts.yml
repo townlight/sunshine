@@ -23,7 +23,7 @@ jobs:
           cache: pip
           cache-dependency-path: '**/pyproject.toml'
       - name: Install pinned shared Core
-        run: python -m pip install git+https://github.com/townlight/core.git@1df4f23a6b5a548049374fe2a11f7573cb9c663a
+        run: python -m pip install git+https://github.com/townlight/core.git@3b97ed0ed9a5839559cfbaefa4a2507b394326f8
       - uses: actions/checkout@v7
         with:
           repository: townlight/townlight
@@ -52,7 +52,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: townlight/core
-          ref: 1df4f23a6b5a548049374fe2a11f7573cb9c663a
+          ref: 3b97ed0ed9a5839559cfbaefa4a2507b394326f8
           path: .ci-siblings/core
       - uses: actions/checkout@v7
         with:
