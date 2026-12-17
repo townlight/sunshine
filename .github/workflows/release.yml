@@ -1,9 +1,11 @@
 # Townlight Records — release-on-tag workflow (T5E).
 #
-# UNSIGNED BY DESIGN. Scott locked T5E signing posture = α (unsigned)
-# on 2026-04-22. This workflow contains no code-signing steps and
-# references no signing-cert secrets. A future release can add signing
-# without changing the structure.
+# SIGNED (decision 2026-12-17). Scott decided "Fix signing, then tag",
+# replacing the April 2026 T5E posture = α (unsigned) on 2026-04-22.
+# The Windows installer is now Authenticode-signed in build-windows-installer
+# via Azure Trusted Signing (scottconverse-signing / ScottConversePublic,
+# org secrets AZURE_CLIENT_ID / AZURE_TENANT_ID / AZURE_CLIENT_SECRET)
+# and verified before checksums, attestation, and publication.
 #
 # Adapted from patentforgelocal/.github/workflows/release.yml (Inno Setup
 # + choco + bash build driver shape). Townlight Records-specific deltas:
@@ -22,7 +24,12 @@ on:
       release_tag:
         description: "Published release tag to rehearse from cold caches"
         required: true
-        default: "v1.8.0.dev2"
+        default: "v1.8.0"
+      windows_installer_dry_run:
+        description: "Build, sign, verify and attest the Windows installer only; never publish a release"
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: write
@@ -31,7 +38,7 @@ permissions:
 jobs:
   cleanroom-rehearsal:
     name: cleanroom-rehearsal
-    if: github.event_name == 'workflow_dispatch'
+    if: github.event_name == 'workflow_dispatch' && inputs.windows_installer_dry_run != true
     runs-on: ubuntu-latest
     timeout-minutes: 15
     concurrency:
@@ -190,8 +197,8 @@ jobs:
         run: bash scripts/verify-release.sh
 
   build-windows-installer:
-    name: Build Windows installer (unsigned)
-    if: github.event_name == 'push'
+    name: Build Windows installer (signed)
+    if: always() && !failure() && !cancelled() && (github.event_name == 'push' || inputs.windows_installer_dry_run == true)
     runs-on: windows-latest
     needs: [preflight, verify-release-linux]
     steps:
@@ -218,10 +225,16 @@ jobs:
         id: version
         shell: bash
         run: |
-          # Strip leading "v" so "v1.2.0" becomes "1.2.0". The build driver
-          # then passes this through to ISCC via /DMyAppVersion=<semver>.
-          TAG="${GITHUB_REF_NAME}"
-          VERSION="${TAG#v}"
+          # On a tag push, strip leading "v" so "v1.2.0" becomes "1.2.0".
+          # On a dry-run dispatch against a branch there is no tag, so use
+          # backend/pyproject.toml (the same source local builds use).
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            TAG="${GITHUB_REF_NAME}"
+            VERSION="${TAG#v}"
+          else
+            VERSION=$(grep -E '^version[[:space:]]*=[[:space:]]*"[^"]+"' backend/pyproject.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
+            TAG="v${VERSION}"
+          fi
           if [ -z "$VERSION" ]; then
             echo "ERROR: could not derive version from GITHUB_REF_NAME='$TAG'."
             exit 1
@@ -237,6 +250,34 @@ jobs:
           # driver prefers this env var over backend/pyproject.toml.
           TOWNLIGHT_RECORDS_VERSION: ${{ steps.version.outputs.version }}
         run: bash installer/windows/build-installer.sh
+
+      - name: Sign installer (Azure Trusted Signing)
+        uses: azure/artifact-signing-action@v2
+        with:
+          endpoint: https://wcus.codesigning.azure.net
+          signing-account-name: scottconverse-signing
+          certificate-profile-name: ScottConversePublic
+          azure-client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          azure-tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          azure-client-secret: ${{ secrets.AZURE_CLIENT_SECRET }}
+          files-folder: build
+          files-folder-filter: exe
+          timestamp-rfc3161: http://timestamp.acs.microsoft.com
+
+      - name: Verify installer Authenticode signature
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem build -Filter *.exe | Select-Object -First 1
+          if (-not $exe) { Write-Error "No installer exe found in build/."; exit 1 }
+          $sig = Get-AuthenticodeSignature $exe.FullName
+          Write-Host "File:      $($exe.Name)"
+          Write-Host "Status:    $($sig.Status)"
+          Write-Host "Signer:    $($sig.SignerCertificate.Subject)"
+          Write-Host "Timestamp: $($sig.TimeStamperCertificate.Subject)"
+          if ($sig.Status -ne "Valid") { Write-Error "Signature NOT Valid ($($sig.Status))."; exit 1 }
+          if ($sig.SignerCertificate.Subject -notlike "*CN=Scott Converse*") { Write-Error "Unexpected signer subject: $($sig.SignerCertificate.Subject)"; exit 1 }
+          if (-not $sig.TimeStamperCertificate) { Write-Error "Signature has no timestamp."; exit 1 }
+          Write-Host "OK: installer signature Valid, signer CN=Scott Converse, timestamped."
 
       - name: Locate installer artifact
         id: locate
@@ -261,7 +302,7 @@ jobs:
           SHA256=$(sha256sum "$ART" | awk '{print $1}')
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
           echo ""
-          echo "Built unsigned installer:"
+          echo "Signed installer:"
           echo "  path:    $ART"
           echo "  size:    $SIZE"
           echo "  sha256:  $SHA256"
@@ -295,14 +336,21 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          ref_json="$(gh api "repos/${{ github.repository }}/git/ref/tags/${{ github.ref_name }}")"
-          tag_ref_type="$(echo "$ref_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['type'])")"
-          tag_ref_sha="$(echo "$ref_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['sha'])")"
-          if [ "$tag_ref_type" = "tag" ]; then
-            tag_json="$(gh api "repos/${{ github.repository }}/git/tags/${tag_ref_sha}")"
-            target_commit="$(echo "$tag_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['sha'])")"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            ref_json="$(gh api "repos/${{ github.repository }}/git/ref/tags/${{ github.ref_name }}")"
+            tag_ref_type="$(echo "$ref_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['type'])")"
+            tag_ref_sha="$(echo "$ref_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['sha'])")"
+            if [ "$tag_ref_type" = "tag" ]; then
+              tag_json="$(gh api "repos/${{ github.repository }}/git/tags/${tag_ref_sha}")"
+              target_commit="$(echo "$tag_json" | python -c "import json,sys; print(json.load(sys.stdin)['object']['sha'])")"
+            else
+              target_commit="$tag_ref_sha"
+            fi
           else
-            target_commit="$tag_ref_sha"
+            # Dry run on a branch: attest the dispatched commit directly.
+            tag_ref_type="commit"
+            tag_ref_sha="${GITHUB_SHA}"
+            target_commit="${GITHUB_SHA}"
           fi
           target_tree="$(git show -s --format=%T "$target_commit")"
           echo "tag_ref_type=$tag_ref_type" >> "$GITHUB_OUTPUT"
@@ -332,6 +380,7 @@ jobs:
         run: cosign sign-blob release-attestation.json --bundle release-attestation.json.bundle --yes
 
       - name: Verify release attestation before publication
+        if: inputs.windows_installer_dry_run != true
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
@@ -355,7 +404,7 @@ jobs:
 
   create-draft-release:
     name: Create draft GitHub Release
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [build-windows-installer]
     runs-on: ubuntu-latest
     steps:
@@ -432,7 +481,7 @@ jobs:
 
   release-cleanroom-rehearsal:
     name: cleanroom-rehearsal (release asset)
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [create-draft-release]
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -536,7 +585,7 @@ jobs:
 
   publish-release:
     name: Publish GitHub Release
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [release-cleanroom-rehearsal]
     runs-on: ubuntu-latest
     steps:

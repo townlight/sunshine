@@ -11,10 +11,27 @@ pointer and the trust artifact is the Sigstore-signed `release-attestation.json`
 plus `release-attestation.json.bundle`.
 
 The active release workflow now runs Townlight Core's adversarial provenance fixtures
-before any build, builds the unsigned Windows installer, writes a checksum,
+before any build, builds the Windows installer, signs it with Azure Trusted
+Signing before any checksum or attestation is produced, writes a checksum,
 generates a schema-version-1 release attestation, signs it with GitHub Actions
 OIDC via cosign, and verifies the attestation before the GitHub Release is
 published. Existing releases are not modified by this wiring.
+
+## Signing Posture (2026-12-17)
+
+On 2026-12-17 Scott decided "Fix signing, then tag", replacing the April 2026
+T5E posture = α (unsigned by design). The `build-windows-installer` job signs
+`Townlight Records-<ver>-Setup.exe` with Azure Trusted Signing
+(`azure/artifact-signing-action@v2`, endpoint `https://wcus.codesigning.azure.net`,
+signing account `scottconverse-signing`, certificate profile
+`ScottConversePublic`, RFC 3161 timestamp `http://timestamp.acs.microsoft.com`),
+authenticating with the org Actions secrets `AZURE_CLIENT_ID`,
+`AZURE_TENANT_ID`, and `AZURE_CLIENT_SECRET`. A fail-closed verification step
+then requires `Get-AuthenticodeSignature` Status `Valid`, a signer subject
+containing `CN=Scott Converse`, and a timestamp before the SHA-256, checksum,
+attestation, and cosign bundle are produced. A `workflow_dispatch` dry run
+(`windows_installer_dry_run=true`) runs only build, sign, verify, and
+attestation and uploads the artifact without creating or publishing a release.
 
 ## Verification Shape
 

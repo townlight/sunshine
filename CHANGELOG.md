@@ -2,6 +2,19 @@
 
 - License: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.
 
+## [1.8.0] - 2026-12-17
+
+First standalone Townlight Records release since v1.7.3. The product is now named Townlight Records (previously CivicRecords AI / CivicSunshine).
+
+### Added
+- Massachusetts public-records exemption rules covering every clause of G.L. c. 4 § 7(26), so the exemption reviewer recognizes every Massachusetts statutory exemption.
+- Microsoft 365 connectors: SharePoint document libraries through Microsoft Graph with the Sites.Selected permission, and Microsoft 365 mail through Microsoft Graph scoped with Exchange role-based access control. Includes an administrator setup guide. Not yet tested against a real Microsoft 365 tenant.
+
+### Fixed
+- Linux installation works on a fresh 32 GB Ubuntu server: fixed a `set -u` crash, corrected the 32 GB RAM prerequisite gate, and clarified the Docker group message.
+- Records services restart automatically after a server reboot, and Townlight Core is pinned to commit 9dc56e1 so the catalog reload survives restarts.
+- CI and release gates recognize the current Windows maintenance release and pass with the updated npm advisories.
+
 ## 1.8.0.dev3 - Windows maintenance
 
 Remove unused authentication dependencies; direct Windows installation to the signed Suite MSI.
