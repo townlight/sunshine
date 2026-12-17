@@ -174,18 +174,33 @@ fi
 echo "TOWNLIGHT_RECORDS_NPU_AVAILABLE=$NPU_AVAILABLE" >> "$HARDWARE_ENV_FILE"
 
 # ─── Memory Detection ─────────────────────────────────────────────────────────
-TOTAL_RAM_KB=$(grep MemTotal /proc/meminfo 2>/dev/null | awk '{print $2}' || echo "0")
+# Override for tests: TOWNLIGHT_RECORDS_MEMINFO_FILE points at a fake meminfo.
+MEMINFO_FILE="${TOWNLIGHT_RECORDS_MEMINFO_FILE:-/proc/meminfo}"
+TOTAL_RAM_KB=$(grep MemTotal "$MEMINFO_FILE" 2>/dev/null | awk '{print $2}' || echo "0")
+TOTAL_RAM_KB="${TOTAL_RAM_KB:-0}"
+RAM_PASS=false
 if [ "$TOTAL_RAM_KB" -eq 0 ] 2>/dev/null; then
     # macOS fallback
     TOTAL_RAM_BYTES=$(sysctl -n hw.memsize 2>/dev/null || echo "0")
+    TOTAL_RAM_BYTES="${TOTAL_RAM_BYTES:-0}"
     TOTAL_RAM_GB=$((TOTAL_RAM_BYTES / 1024 / 1024 / 1024))
+    if [ "$TOTAL_RAM_GB" -ge "$MIN_RAM_GB" ]; then
+        RAM_PASS=true
+    fi
 else
     TOTAL_RAM_GB=$((TOTAL_RAM_KB / 1024 / 1024))
+    # The kernel always reserves some RAM, so a 32 GB machine never reports a
+    # full 33554432 kB in MemTotal. Accept 90% of MIN_RAM_GB (30198988 kB for
+    # MIN_RAM_GB=32) while still advertising the 32 GB floor.
+    MIN_RAM_KB_EFFECTIVE=$((MIN_RAM_GB * 1024 * 1024 * 9 / 10))
+    if [ "$TOTAL_RAM_KB" -ge "$MIN_RAM_KB_EFFECTIVE" ]; then
+        RAM_PASS=true
+    fi
 fi
 echo ""
 echo "RAM: ${TOTAL_RAM_GB} GB total"
 
-if [ "$TOTAL_RAM_GB" -lt "$MIN_RAM_GB" ]; then
+if [ "$RAM_PASS" != "true" ]; then
     echo "ERROR: Townlight Records requires a minimum of ${MIN_RAM_GB} GB RAM (MIN_RAM_GB — see provenance block at top of this file). Found: ${TOTAL_RAM_GB} GB"
     echo "       No Gemma 4 tag is supportable below this floor. Aborting hardware gate."
     echo "       This matches scripts/detect_hardware.ps1 behavior on Windows (exits 1 below ${MIN_RAM_GB} GB)."

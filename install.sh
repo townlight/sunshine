@@ -15,8 +15,11 @@ if ! command -v docker &>/dev/null; then
     echo ">>> Docker not found. Installing..."
     if [ "$OS" = "Linux" ]; then
         curl -fsSL https://get.docker.com | sh
-        sudo usermod -aG docker "$USER"
-        echo "Docker installed. You may need to log out and back in for group changes."
+        sudo usermod -aG docker "${USER:-$(id -un)}"
+        echo ""
+        echo "Docker is installed, but your current shell is not in the 'docker' group yet."
+        echo "Log out and back in (or run: newgrp docker), then run ./install.sh again."
+        exit 1
     elif [ "$OS" = "Darwin" ]; then
         echo "Please install Docker Desktop for Mac from:"
         echo "  https://www.docker.com/products/docker-desktop/"
@@ -38,6 +41,11 @@ fi
 
 # Check Docker is running
 if ! docker info &>/dev/null; then
+    if sudo -n docker info &>/dev/null || { [ -S /var/run/docker.sock ] && [ ! -r /var/run/docker.sock ]; }; then
+        echo "ERROR: Docker permission denied — your user is not in the 'docker' group."
+        echo "       Log out and back in (or run: newgrp docker), then run ./install.sh again."
+        exit 1
+    fi
     echo "ERROR: Docker daemon is not running. Start Docker first."
     exit 1
 fi
@@ -94,7 +102,7 @@ if [ ! -f .env ]; then
     echo "  JWT secret from $SECRET_DIR/jwt_secret in a password manager"
     echo "  or secrets vault — NOT in the same location as DB backups."
     echo ""
-    read -p "Press Enter to continue, or Ctrl+C to edit .env first..."
+    read -r -p "Press Enter to continue, or Ctrl+C to edit .env first..." || true
 
     # T5D — install-time PORTAL_MODE selection. Default is "private" (the
     # safer posture — staff-only, no public surface). Operators choose
@@ -102,11 +110,11 @@ if [ ! -f .env ]; then
     # resident-registration path (locked B4=(b) minimal surface).
     # Non-interactive installs can set TOWNLIGHT_RECORDS_PORTAL_MODE before
     # invoking install.sh to skip the prompt.
-    if [ -n "$TOWNLIGHT_RECORDS_PORTAL_MODE" ]; then
-        PORTAL_MODE_CHOICE=$(echo "$TOWNLIGHT_RECORDS_PORTAL_MODE" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
+    if [ -n "${TOWNLIGHT_RECORDS_PORTAL_MODE:-}" ]; then
+        PORTAL_MODE_CHOICE=$(echo "${TOWNLIGHT_RECORDS_PORTAL_MODE:-}" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
         if [ "$PORTAL_MODE_CHOICE" != "public" ] && [ "$PORTAL_MODE_CHOICE" != "private" ]; then
             echo ""
-            echo "[WARN] TOWNLIGHT_RECORDS_PORTAL_MODE='$TOWNLIGHT_RECORDS_PORTAL_MODE' is not 'public' or 'private' — falling back to 'private'."
+            echo "[WARN] TOWNLIGHT_RECORDS_PORTAL_MODE='${TOWNLIGHT_RECORDS_PORTAL_MODE:-}' is not 'public' or 'private' — falling back to 'private'."
             PORTAL_MODE_CHOICE="private"
         else
             echo ""
@@ -433,7 +441,7 @@ echo "  API:          http://${IP}:8000"
 echo "  API docs:     http://${IP}:8000/docs"
 echo ""
 if [ "${TOWNLIGHT_RECORDS_GPU_ENABLED:-false}" = "true" ]; then
-    echo "  GPU inference: ENABLED (${TOWNLIGHT_RECORDS_PLATFORM} / GFX ${TOWNLIGHT_RECORDS_GFX_VERSION})"
+    echo "  GPU inference: ENABLED (${TOWNLIGHT_RECORDS_PLATFORM:-unknown} / GFX ${TOWNLIGHT_RECORDS_GFX_VERSION:-})"
 else
     echo "  GPU inference: DISABLED (CPU only)"
     echo "  See docs for GPU enablement on AMD Ryzen"
