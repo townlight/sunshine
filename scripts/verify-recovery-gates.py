@@ -123,6 +123,10 @@ def main() -> int:
                     "Windows 1.11.0.1", "townlight-records", "1.8.0.dev7",
                     "Apache-2.0", "Acceptance and limits",
                 ),
+                (
+                    "Windows 1.12.0.1", "townlight-records", "1.8.0.dev7",
+                    "Apache-2.0", "Acceptance and limits",
+                ),
             )
         )
         if has_published_maintenance_label and not rel.endswith(".txt"):
@@ -178,6 +182,16 @@ def main() -> int:
                         (
                             "townlight-windows-v1.11.0.1",
                             "ACCEPTANCE-Windows-1.11.0.1.md",
+                        ),
+                    ),
+                    (
+                        (
+                            "Windows 1.12.0.1", "townlight-records", "1.8.0.dev7",
+                            "Apache-2.0", "Acceptance and limits",
+                        ),
+                        (
+                            "townlight-windows-v1.12.0.1",
+                            "ACCEPTANCE-Windows-1.12.0.1.md",
                         ),
                     ),
                 )
