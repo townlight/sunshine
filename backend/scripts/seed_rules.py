@@ -442,17 +442,152 @@ MARYLAND_RULES = [
      "description": "Maryland Public Information Act exemption: Trade Secrets"},
 ]
 
-# Massachusetts Public Records Law
+# Massachusetts Public Records Law — M.G.L. c. 4, § 7, clause Twenty-sixth
 MASSACHUSETTS_RULES = [
-    {"category": "MA PRL - Law Enforcement", "rule_type": "keyword",
-     "definition": "investigation,informant,undercover,surveillance,criminal intelligence,investigatory material",
-     "description": "Massachusetts Public Records Law exemption: Law Enforcement Records"},
-    {"category": "MA PRL - Personnel Records", "rule_type": "keyword",
-     "definition": "personnel file,employee evaluation,disciplinary action,performance review,termination,medical information",
-     "description": "Massachusetts Public Records Law exemption: Personnel/Medical Records"},
-    {"category": "MA PRL - Attorney-Client", "rule_type": "keyword",
-     "definition": "attorney-client,legal privilege,work product,legal opinion,attorney advice",
-     "description": "Massachusetts Public Records Law exemption: Attorney-Client Privilege"},
+    {
+        "category": "MA PRL - Law Enforcement",
+        "rule_type": "keyword",
+        "definition": "investigation,informant,undercover,surveillance,criminal intelligence,investigatory material,witness statement",
+        "description": "Massachusetts Public Records Law exemption: investigatory materials compiled out of public view by law enforcement whose disclosure would prejudice effective law enforcement (G.L. c. 4, § 7(26)(f))",
+    },
+    {
+        "category": "MA PRL - Personnel Records",
+        "rule_type": "keyword",
+        "definition": "personnel file,employee evaluation,disciplinary action,performance review,termination,medical information,medical record,personnel record,employee medical file,unwarranted invasion of personal privacy",
+        "description": "Massachusetts Public Records Law exemption: personnel and medical files or information and other material whose disclosure may be an unwarranted invasion of personal privacy; does not apply to records related to a law enforcement misconduct investigation (G.L. c. 4, § 7(26)(c))",
+    },
+    {
+        "category": "MA PRL - Attorney-Client",
+        "rule_type": "keyword",
+        "definition": "attorney-client,legal privilege,work product,legal opinion,attorney advice,privileged communication",
+        "description": "Massachusetts Public Records Law exemption: attorney-client privilege and work product, recognized under case law (Suffolk Construction v. DCAM, 2007), not a clause of G.L. c. 4, § 7(26)",
+    },
+    {
+        "category": "MA PRL - Statutory Exemptions (26(a))",
+        "rule_type": "keyword",
+        "definition": "criminal offender record information,CORI,tax return information,child abuse report,51A report,Department of Children and Families,ballot,health record",
+        "description": "Massachusetts Public Records Law exemption: records exempted from disclosure by another statute; this keyword rule covers only common town statutory exemptions (CORI, G.L. c. 6, § 172; tax return information, G.L. c. 62C, § 21; child abuse reports, G.L. c. 119, § 51A; ballots; health records) (G.L. c. 4, § 7(26)(a))",
+    },
+    {
+        "category": "MA PRL - Internal Personnel Rules (26(b))",
+        "rule_type": "keyword",
+        "definition": "internal personnel rules,personnel rules and practices,internal work rules,departmental work rules,staff scheduling procedures,employee scheduling policy,internal operating procedures",
+        "description": "Massachusetts Public Records Law exemption: internal personnel rules and practices of the government unit, withheld only to the extent proper performance of necessary governmental functions requires (G.L. c. 4, § 7(26)(b))",
+    },
+    {
+        "category": "MA PRL - Deliberative Process (26(d))",
+        "rule_type": "keyword",
+        "definition": "inter-agency memoranda,intra-agency memoranda,interagency memorandum,intra-agency memorandum,inter-agency memorandum,intra-agency letter,inter-agency letter,draft policy,policy position,preliminary policy draft,deliberative process,internal policy discussion",
+        "description": "Massachusetts Public Records Law exemption: inter-agency or intra-agency memoranda or letters relating to policy positions being developed; does not cover reasonably completed factual studies or reports (G.L. c. 4, § 7(26)(d))",
+    },
+    {
+        "category": "MA PRL - Personal Notebooks (26(e))",
+        "rule_type": "keyword",
+        "definition": "personal notebook,personal notebooks,employee notebook,personal notes,personal daily planner,personal calendar notes,not maintained as part of the files",
+        "description": "Massachusetts Public Records Law exemption: notebooks and other materials prepared by an employee that are personal and not maintained as part of the governmental unit's files (G.L. c. 4, § 7(26)(e))",
+    },
+    {
+        "category": "MA PRL - Voluntary Confidential Commercial Information (26(g))",
+        "rule_type": "keyword",
+        "definition": "trade secret,trade secrets,voluntarily provided commercial information,voluntarily provided financial information,commercial or financial information,promise of confidentiality,proprietary business information,confidential commercial information,competitively sensitive",
+        "description": "Massachusetts Public Records Law exemption: trade secrets or commercial or financial information voluntarily provided to an agency for use in developing policy under a promise of confidentiality; does not cover information required by law or as a condition of a government contract or benefit (G.L. c. 4, § 7(26)(g))",
+    },
+    {
+        "category": "MA PRL - Bids and Proposals (26(h))",
+        "rule_type": "keyword",
+        "definition": "sealed bid,bid opening,competitive bid,bid evaluation,bid tabulation,bids received,invitation to bid,request for proposals,request for quotation,RFP,proposal opening,proposal evaluation,proposal submitted,bid proposal,contract negotiation",
+        "description": "Massachusetts Public Records Law exemption: proposals and bids until the bid opening or receipt deadline, and inter-agency or intra-agency communications during bid or proposal evaluation before a decision to negotiate or award (G.L. c. 4, § 7(26)(h))",
+    },
+    {
+        "category": "MA PRL - Real Property Appraisals (26(i))",
+        "rule_type": "keyword",
+        "definition": "appraisal,appraisals,property appraisal,real estate appraisal,property valuation,appraised value,appraisal report,land acquisition appraisal",
+        "description": "Massachusetts Public Records Law exemption: appraisals of real property acquired or to be acquired until a final agreement, related litigation ends, or the time to sue expires (G.L. c. 4, § 7(26)(i))",
+    },
+    {
+        "category": "MA PRL - Firearms License Records (26(j))",
+        "rule_type": "keyword",
+        "definition": "firearms license,firearm license,license to carry,firearms identification card,FID card,gun permit,firearm permit,firearms application,firearms transfer,firearm transfer,firearms sale,firearm sale,concealed carry permit,LTC application,pistol permit",
+        "description": "Massachusetts Public Records Law exemption: names and addresses in firearms license or firearms identification card applications and on firearms sales or transfers (G.L. c. 4, § 7(26)(j))",
+    },
+    {
+        "category": "MA PRL - Test and Examination Materials (26(l))",
+        "rule_type": "keyword",
+        "definition": "test questions,exam questions,examination questions,answer key,scoring key,scoring sheet,test administration materials,standardized test,assessment instrument,licensing exam,civil service exam,assessment questions",
+        "description": "Massachusetts Public Records Law exemption: questions, answers, scoring keys and other materials used to develop, administer or score a test, examination or assessment instrument intended for reuse (G.L. c. 4, § 7(26)(l))",
+    },
+    {
+        "category": "MA PRL - Health Care Contracts (26(m))",
+        "rule_type": "keyword",
+        "definition": "hospital contract,health care services contract,health care service contract,hospital services agreement,clinic services agreement,health maintenance organization,HMO contract,self-insured health plan,health insurance contract,medical service corporation,nonprofit hospital service corporation",
+        "description": "Massachusetts Public Records Law exemption: contracts for hospital or related health care services between a government-operated facility and an HMO, nonprofit hospital or medical service corporation, licensed health insurer or self-insured entity (G.L. c. 4, § 7(26)(m))",
+    },
+    {
+        "category": "MA PRL - Security and Safety Records (26(n))",
+        "rule_type": "keyword",
+        "definition": "blueprint,blueprints,floor plan,security plan,security measures,emergency preparedness,vulnerability assessment,threat assessment,security assessment,cyber security,cybersecurity,schematic drawing,facility layout,building layout,emergency response plan,security camera layout,critical infrastructure,internal layout,structural elements",
+        "description": "Massachusetts Public Records Law exemption: records such as blueprints, security and emergency plans, and vulnerability assessments whose disclosure is likely to jeopardize public safety or cyber security (G.L. c. 4, § 7(26)(n))",
+    },
+    {
+        "category": "MA PRL - Employee Personal Contact Information (26(o))",
+        "rule_type": "keyword",
+        "definition": "home address,home telephone,home phone,personal email,personal cell phone,personal telephone,mobile telephone,employee home address,employee personal email,employee home phone",
+        "description": "Massachusetts Public Records Law exemption: home address, personal email address and home telephone number of public employees, subject to the statute's disclosure exceptions (G.L. c. 4, § 7(26)(o))",
+    },
+    {
+        "category": "MA PRL - Employee Family Member Information (26(p))",
+        "rule_type": "keyword",
+        "definition": "family member,family members,employee family member,family member of a commonwealth employee,spouse of employee,child of employee,dependent of employee,family member home address,family member telephone,family member personal email",
+        "description": "Massachusetts Public Records Law exemption: name, home address, personal email address and home telephone number of a family member of a commonwealth employee (G.L. c. 4, § 7(26)(p))",
+    },
+    {
+        "category": "MA PRL - Adoption Contact Registry (26(q))",
+        "rule_type": "keyword",
+        "definition": "adoption contact registry,adoption contact information,adoption registry,adoption index,adoption contact",
+        "description": "Massachusetts Public Records Law exemption: adoption contact information and indices of the adoption contact registry (G.L. c. 4, § 7(26)(q))",
+    },
+    {
+        "category": "MA PRL - Child Advocate Records (26(r))",
+        "rule_type": "keyword",
+        "definition": "office of the child advocate,child advocate report,child advocate records,chapter 18C,18C investigation,child advocate information",
+        "description": "Massachusetts Public Records Law exemption: information and records acquired by the office of the child advocate under G.L. c. 18C (G.L. c. 4, § 7(26)(r))",
+    },
+    {
+        "category": "MA PRL - Energy Supplier Proprietary Information (26(s))",
+        "rule_type": "keyword",
+        "definition": "municipal aggregation,municipal aggregator,energy supplier,electric aggregation,community choice aggregation,competitive energy supplier,proprietary energy information,energy supply contract,wholesale energy pricing",
+        "description": "Massachusetts Public Records Law exemption: trade secrets and confidential or competitively sensitive information of a municipal aggregator, energy supplier or cooperative whose disclosure would harm its business (G.L. c. 4, § 7(26)(s))",
+    },
+    {
+        "category": "MA PRL - Pension Statements (26(t))",
+        "rule_type": "keyword",
+        "definition": "section 20C of chapter 32,20C statement,retirement board statement,pension statement,retirement system statement,pension forfeiture statement,statement filed under section 20C",
+        "description": "Massachusetts Public Records Law exemption: statements filed under G.L. c. 32, § 20C (G.L. c. 4, § 7(26)(t))",
+    },
+    {
+        "category": "MA PRL - University of Massachusetts Proprietary Information (26(u))",
+        "rule_type": "keyword",
+        "definition": "University of Massachusetts,UMass,university trade secret,university proprietary information,research sponsor information,UMass research,UMass proprietary",
+        "description": "Massachusetts Public Records Law exemption: trade secrets or other proprietary information of the University of Massachusetts, including information from research sponsors or private concerns (G.L. c. 4, § 7(26)(u))",
+    },
+    {
+        "category": "MA PRL - Health Policy Commission Records (26(v))",
+        "rule_type": "keyword",
+        "definition": "health policy commission,chapter 6D,section 8A of chapter 6D,HPC cost report,health care cost data,HPC records",
+        "description": "Massachusetts Public Records Law exemption: records disclosed to the health policy commission under G.L. c. 6D, § 8A(b) and (e) (G.L. c. 4, § 7(26)(v))",
+    },
+    {
+        "category": "MA PRL - Chapter 90K Personal Information (26(w))",
+        "rule_type": "keyword",
+        "definition": "chapter 90K,90K photograph,90K photographs,90K information,photographs collected under chapter 90K,personal identifying information collected under chapter 90K",
+        "description": "Massachusetts Public Records Law exemption: photographs and other personal identifying information collected under G.L. c. 90K (G.L. c. 4, § 7(26)(w))",
+    },
+    {
+        "category": "MA PRL - Reproductive and Gender-Affirming Care Provider Information (26(x))",
+        "rule_type": "keyword",
+        "definition": "reproductive health care,reproductive health care services,reproductive health services,reproductive health care provider,gender-affirming health care,gender-affirming health care services,gender affirming care,gender-affirming care provider,abortion provider,abortion clinic,family planning provider,transgender health care",
+        "description": "Massachusetts Public Records Law exemption: name, home address, personal email, home and mobile telephone numbers and other personal information of an individual engaged in providing, facilitating or promoting reproductive health care or gender-affirming health care services (G.L. c. 4, § 7(26)(x))",
+    },
 ]
 
 # Michigan FOIA
