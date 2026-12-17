@@ -24,7 +24,7 @@ on:
       release_tag:
         description: "Published release tag to rehearse from cold caches"
         required: true
-        default: "v1.8.0"
+        default: "v1.8.1"
       windows_installer_dry_run:
         description: "Build, sign, verify and attest the Windows installer only; never publish a release"
         required: false
