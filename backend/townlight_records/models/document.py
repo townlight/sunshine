@@ -63,12 +63,13 @@ class EncryptedJSONB(TypeDecorator):
         return decrypt_json(value)
 
 
-
 class SourceType(str, enum.Enum):
     MANUAL_DROP = "manual_drop"
     FILE_SYSTEM = "file_system"
     REST_API = "rest_api"
     ODBC = "odbc"
+    SHAREPOINT = "sharepoint"
+    M365_MAIL = "m365_mail"
 
 
 class IngestionStatus(str, enum.Enum):
@@ -83,7 +84,14 @@ class DataSource(Base):
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255), unique=True)
-    source_type: Mapped[SourceType] = mapped_column(Enum(SourceType, name="source_type", create_type=False, values_callable=lambda e: [m.value for m in e]))
+    source_type: Mapped[SourceType] = mapped_column(
+        Enum(
+            SourceType,
+            name="source_type",
+            create_type=False,
+            values_callable=lambda e: [m.value for m in e],
+        )
+    )
     # T6 / ENG-001 — at-rest encrypted via EncryptedJSONB TypeDecorator.
     # Storage shape in Postgres is JSONB (unchanged from 002_documents),
     # but the cell contents are the versioned envelope
@@ -93,7 +101,9 @@ class DataSource(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, default=True)
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
-    last_ingestion_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_ingestion_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
 
     # Phase 2 columns
     discovered_source_id: Mapped[uuid.UUID | None] = mapped_column(nullable=True)
@@ -120,13 +130,23 @@ class Document(Base):
     __tablename__ = "documents"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    source_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("data_sources.id"), index=True)
+    source_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("data_sources.id"), index=True
+    )
     source_path: Mapped[str] = mapped_column(Text)
     filename: Mapped[str] = mapped_column(String(500))
     file_type: Mapped[str] = mapped_column(String(50))
     file_hash: Mapped[str] = mapped_column(String(64), index=True)
     file_size: Mapped[int] = mapped_column(BigInteger, default=0)
-    ingestion_status: Mapped[IngestionStatus] = mapped_column(Enum(IngestionStatus, name="ingestion_status", create_type=False, values_callable=lambda e: [m.value for m in e]), default=IngestionStatus.PENDING)
+    ingestion_status: Mapped[IngestionStatus] = mapped_column(
+        Enum(
+            IngestionStatus,
+            name="ingestion_status",
+            create_type=False,
+            values_callable=lambda e: [m.value for m in e],
+        ),
+        default=IngestionStatus.PENDING,
+    )
     ingestion_error: Mapped[str | None] = mapped_column(Text, nullable=True)
     chunk_count: Mapped[int] = mapped_column(Integer, default=0)
     ingested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -150,7 +170,9 @@ class DocumentChunk(Base):
     __tablename__ = "document_chunks"
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
-    document_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True)
+    document_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("documents.id", ondelete="CASCADE"), index=True
+    )
     chunk_index: Mapped[int] = mapped_column(Integer)
     content_text: Mapped[str] = mapped_column(Text)
     embedding: Mapped[list | None] = mapped_column(Vector(768), nullable=True)

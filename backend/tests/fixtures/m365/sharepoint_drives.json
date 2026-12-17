@@ -1,0 +1,16 @@
+{
+  "value": [
+    {
+      "id": "b!SyntheticRecordsDrive0000000000001",
+      "name": "Records Library",
+      "driveType": "documentLibrary",
+      "webUrl": "https://sampleton.sharepoint.com/sites/records/Shared Documents"
+    },
+    {
+      "id": "b!SyntheticArchiveDrive0000000000002",
+      "name": "Archive",
+      "driveType": "documentLibrary",
+      "webUrl": "https://sampleton.sharepoint.com/sites/records/Archive"
+    }
+  ]
+}

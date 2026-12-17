@@ -1,0 +1,28 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(message)",
+  "value": [
+    {
+      "id": "AAMkAGMESSAGE001=",
+      "subject": "Public records request - permit letter",
+      "from": {
+        "emailAddress": {
+          "address": "clerk@sampleton.example",
+          "name": "Records Clerk"
+        }
+      },
+      "receivedDateTime": "2024-05-09T09:30:00Z",
+      "sentDateTime": "2024-05-09T09:29:00Z",
+      "hasAttachments": true,
+      "internetMessageId": "<synthetic-001@sampleton.example>",
+      "size": 2048
+    },
+    {
+      "id": "AAMkAGMESSAGE002=",
+      "@removed": {
+        "reason": "deleted"
+      },
+      "subject": "Removed synthetic message"
+    }
+  ],
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/users/records%40sampleton.example/mailFolders/Inbox/messages/delta?token=mailpage2"
+}

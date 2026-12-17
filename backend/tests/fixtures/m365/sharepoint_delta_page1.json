@@ -1,0 +1,47 @@
+{
+  "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#Collection(driveItem)",
+  "value": [
+    {
+      "id": "01ITEM0001MEETING",
+      "name": "meeting-minutes-2024-05-07.txt",
+      "size": 142,
+      "lastModifiedDateTime": "2024-05-08T14:00:00Z",
+      "webUrl": "https://sampleton.sharepoint.com/sites/records/Shared%20Documents/Public%20Records/meeting-minutes-2024-05-07.txt",
+      "eTag": "\"{SYNTHETIC-ETAG-1}\"",
+      "file": {
+        "mimeType": "text/plain"
+      },
+      "parentReference": {
+        "driveId": "b!SyntheticRecordsDrive0000000000001",
+        "path": "/drives/b!SyntheticRecordsDrive0000000000001/root:/Public Records"
+      }
+    },
+    {
+      "id": "01ITEM0002DELETED",
+      "name": "draft-notes.txt",
+      "size": 64,
+      "deleted": {
+        "state": "deleted"
+      },
+      "file": {
+        "mimeType": "text/plain"
+      },
+      "parentReference": {
+        "driveId": "b!SyntheticRecordsDrive0000000000001",
+        "path": "/drives/b!SyntheticRecordsDrive0000000000001/root:/Public Records"
+      }
+    },
+    {
+      "id": "01FOLDER0001PUBLIC",
+      "name": "Public Records",
+      "folder": {
+        "childCount": 2
+      },
+      "parentReference": {
+        "driveId": "b!SyntheticRecordsDrive0000000000001",
+        "path": "/drives/b!SyntheticRecordsDrive0000000000001/root:"
+      }
+    }
+  ],
+  "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/b!SyntheticRecordsDrive0000000000001/root/delta?token=page2"
+}

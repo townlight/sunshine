@@ -28,6 +28,7 @@ import {
   Mail,
   Database,
   Globe,
+  Share2,
 } from "lucide-react";
 import { SourceCard, type DataSource } from "@/components/SourceCard";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -59,9 +60,18 @@ export function formatNextRun(cron: string): string {
 const SOURCE_TYPES: { type: string; icon: typeof FolderOpen; label: string }[] = [
   { type: "file_system", icon: FolderOpen, label: "File System" },
   { type: "manual_drop", icon: Upload, label: "Manual Drop" },
+  { type: "sharepoint", icon: Share2, label: "SharePoint" },
+  { type: "m365_mail", icon: Mail, label: "Microsoft 365 Mail" },
   { type: "rest_api", icon: Globe, label: "REST API" },
   { type: "odbc", icon: Database, label: "ODBC / Database" },
 ];
+
+function parseList(value: string): string[] {
+  return value
+    .split(/[\n,]+/)
+    .map((item) => item.trim())
+    .filter(Boolean);
+}
 
 const SCHEDULE_PRESETS: { label: string; cron: string | null }[] = [
   { label: "Every 15 minutes", cron: "*/15 * * * *" },
@@ -87,6 +97,8 @@ type FormData = {
   pagination_style: string; max_records: string;
   connection_string: string; table_name: string; pk_column: string;
   modified_column: string; batch_size: string;
+  tenant_id: string; site_urls: string; library_names: string; folder_path: string;
+  mailbox_addresses: string; mail_folder: string; include_attachments: boolean;
   schedule_enabled: boolean; sync_schedule: string; schedule_preset: string;
 };
 
@@ -138,6 +150,28 @@ function validateStep(step: number, data: FormData): FieldErrors {
       if (!data.pk_column.trim()) {
         errors.pk_column = "Enter the primary key column — needed to track which records have been ingested.";
       }
+    } else if (data.sourceType === "sharepoint" || data.sourceType === "m365_mail") {
+      if (!data.tenant_id.trim()) {
+        errors.tenant_id = "Enter the Microsoft Entra tenant ID or domain (for example, contoso.onmicrosoft.com).";
+      }
+      if (!data.client_id.trim()) {
+        errors.client_id = "Client ID is required for the Entra app registration.";
+      }
+      if (!data.client_secret.trim()) {
+        errors.client_secret = "Client secret is required for the Entra app registration.";
+      }
+      if (data.sourceType === "sharepoint") {
+        if (!data.site_urls.trim()) {
+          errors.site_urls = "Enter at least one SharePoint site URL (for example, https://contoso.sharepoint.com/sites/records).";
+        }
+      } else {
+        if (!data.mailbox_addresses.trim()) {
+          errors.mailbox_addresses = "Enter at least one mailbox address (for example, records@contoso.gov).";
+        }
+        if (!data.mail_folder.trim()) {
+          errors.mail_folder = "Enter a mailbox folder name (default Inbox).";
+        }
+      }
     }
   } else if (step === 3) {
     if (data.schedule_enabled && data.sync_schedule.trim()) {
@@ -171,6 +205,9 @@ export default function DataSources({ token }: { token: string }) {
     pagination_style: "none", max_records: "1000",
     // odbc
     connection_string: "", table_name: "", pk_column: "", modified_column: "", batch_size: "500",
+    // sharepoint / m365_mail
+    tenant_id: "", site_urls: "", library_names: "", folder_path: "",
+    mailbox_addresses: "", mail_folder: "Inbox", include_attachments: true,
     // schedule
     schedule_enabled: true, sync_schedule: "0 2 * * *", schedule_preset: "Nightly at 2am UTC",
   });
@@ -219,6 +256,8 @@ export default function DataSources({ token }: { token: string }) {
       rest_username: "", rest_password: "",
       pagination_style: "none", max_records: "1000",
       connection_string: "", table_name: "", pk_column: "", modified_column: "", batch_size: "500",
+      tenant_id: "", site_urls: "", library_names: "", folder_path: "",
+      mailbox_addresses: "", mail_folder: "Inbox", include_attachments: true,
       schedule_enabled: true, sync_schedule: "0 2 * * *", schedule_preset: "Nightly at 2am UTC",
     });
     setTestResult(null);
@@ -271,6 +310,24 @@ export default function DataSources({ token }: { token: string }) {
           pk_column: formData.pk_column,
           ...(formData.modified_column ? { modified_column: formData.modified_column } : {}),
           batch_size: parseInt(formData.batch_size) || 500,
+        };
+      } else if (formData.sourceType === "sharepoint") {
+        body.sharepoint_config = {
+          tenant_id: formData.tenant_id.trim(),
+          client_id: formData.client_id.trim(),
+          client_secret: formData.client_secret,
+          site_urls: parseList(formData.site_urls),
+          ...(parseList(formData.library_names).length ? { library_names: parseList(formData.library_names) } : {}),
+          ...(formData.folder_path.trim() ? { folder_path: formData.folder_path.trim() } : {}),
+        };
+      } else if (formData.sourceType === "m365_mail") {
+        body.m365_mail_config = {
+          tenant_id: formData.tenant_id.trim(),
+          client_id: formData.client_id.trim(),
+          client_secret: formData.client_secret,
+          mailbox_addresses: parseList(formData.mailbox_addresses),
+          folder: formData.mail_folder.trim() || "Inbox",
+          include_attachments: formData.include_attachments,
         };
       } else {
         body.path = formData.path || undefined;
@@ -334,6 +391,25 @@ export default function DataSources({ token }: { token: string }) {
           batch_size: parseInt(formData.batch_size) || 500,
         };
         if (formData.modified_column) config.modified_column = formData.modified_column;
+      } else if (formData.sourceType === "sharepoint") {
+        config = {
+          tenant_id: formData.tenant_id.trim(),
+          client_id: formData.client_id.trim(),
+          client_secret: formData.client_secret,
+          site_urls: parseList(formData.site_urls),
+        };
+        const libraries = parseList(formData.library_names);
+        if (libraries.length) config.library_names = libraries;
+        if (formData.folder_path.trim()) config.folder_path = formData.folder_path.trim();
+      } else if (formData.sourceType === "m365_mail") {
+        config = {
+          tenant_id: formData.tenant_id.trim(),
+          client_id: formData.client_id.trim(),
+          client_secret: formData.client_secret,
+          mailbox_addresses: parseList(formData.mailbox_addresses),
+          folder: formData.mail_folder.trim() || "Inbox",
+          include_attachments: formData.include_attachments,
+        };
       }
       await apiFetch("/datasources/", {
         token,
@@ -785,6 +861,140 @@ export default function DataSources({ token }: { token: string }) {
                       </div>
                     )}
 
+                    {/* Microsoft 365 shared auth fields (SharePoint / Mail) */}
+                    {(formData.sourceType === "sharepoint" || formData.sourceType === "m365_mail") && (
+                      <div className="space-y-3">
+                        <div>
+                          <FieldLabel htmlFor="ds-m365-tenant-id" required>Tenant ID</FieldLabel>
+                          <Input
+                            id="ds-m365-tenant-id"
+                            value={formData.tenant_id}
+                            onChange={(e) => updateField("tenant_id", e.target.value)}
+                            placeholder="contoso.onmicrosoft.com or tenant GUID"
+                            aria-required="true"
+                            aria-invalid={fieldErrors.tenant_id ? "true" : undefined}
+                            aria-describedby={describedBy("ds-m365-tenant-id-hint", !!fieldErrors.tenant_id, "ds-m365-tenant-id-error")}
+                          />
+                          <p id="ds-m365-tenant-id-hint" className="text-xs text-muted-foreground mt-1">The Microsoft Entra tenant ID or tenant domain for your organization.</p>
+                          <FieldError id="ds-m365-tenant-id-error" message={fieldErrors.tenant_id} />
+                        </div>
+                        <div>
+                          <FieldLabel htmlFor="ds-m365-client-id" required>Client ID</FieldLabel>
+                          <Input
+                            id="ds-m365-client-id"
+                            value={formData.client_id}
+                            onChange={(e) => updateField("client_id", e.target.value)}
+                            placeholder="Application (client) ID from Entra ID"
+                            aria-required="true"
+                            aria-invalid={fieldErrors.client_id ? "true" : undefined}
+                            aria-describedby={describedBy(null, !!fieldErrors.client_id, "ds-m365-client-id-error")}
+                          />
+                          <FieldError id="ds-m365-client-id-error" message={fieldErrors.client_id} />
+                        </div>
+                        <div>
+                          <FieldLabel htmlFor="ds-m365-client-secret" required>Client Secret</FieldLabel>
+                          <Input
+                            id="ds-m365-client-secret"
+                            type="password"
+                            value={formData.client_secret}
+                            onChange={(e) => updateField("client_secret", e.target.value)}
+                            placeholder="Client secret value"
+                            aria-required="true"
+                            aria-invalid={fieldErrors.client_secret ? "true" : undefined}
+                            aria-describedby={describedBy("ds-m365-client-secret-hint", !!fieldErrors.client_secret, "ds-m365-client-secret-error")}
+                          />
+                          <p id="ds-m365-client-secret-hint" className="text-xs text-muted-foreground mt-1">Stored securely. Never logged or echoed.</p>
+                          <FieldError id="ds-m365-client-secret-error" message={fieldErrors.client_secret} />
+                        </div>
+
+                        {formData.sourceType === "sharepoint" && (
+                          <div className="space-y-3">
+                            <div>
+                              <FieldLabel htmlFor="ds-site-urls" required>SharePoint Site URLs</FieldLabel>
+                              <textarea
+                                id="ds-site-urls"
+                                rows={2}
+                                className="w-full border rounded-md px-2 py-1.5 text-sm bg-background"
+                                value={formData.site_urls}
+                                onChange={(e) => updateField("site_urls", e.target.value)}
+                                placeholder="https://contoso.sharepoint.com/sites/records"
+                                aria-required="true"
+                                aria-invalid={fieldErrors.site_urls ? "true" : undefined}
+                                aria-describedby={describedBy("ds-site-urls-hint", !!fieldErrors.site_urls, "ds-site-urls-error")}
+                              />
+                              <p id="ds-site-urls-hint" className="text-xs text-muted-foreground mt-1">One site URL per line or comma-separated. The app must be granted access to each site.</p>
+                              <FieldError id="ds-site-urls-error" message={fieldErrors.site_urls} />
+                            </div>
+                            <div>
+                              <FieldLabel htmlFor="ds-library-names">Library Names <span className="text-muted-foreground text-xs">(optional)</span></FieldLabel>
+                              <Input
+                                id="ds-library-names"
+                                value={formData.library_names}
+                                onChange={(e) => updateField("library_names", e.target.value)}
+                                placeholder="Documents, Public Records"
+                                aria-describedby="ds-library-names-hint"
+                              />
+                              <p id="ds-library-names-hint" className="text-xs text-muted-foreground mt-1">Comma-separated document library names. Leave blank for every library on the site.</p>
+                            </div>
+                            <div>
+                              <FieldLabel htmlFor="ds-folder-path">Folder Path <span className="text-muted-foreground text-xs">(optional)</span></FieldLabel>
+                              <Input
+                                id="ds-folder-path"
+                                value={formData.folder_path}
+                                onChange={(e) => updateField("folder_path", e.target.value)}
+                                placeholder="Public Records/Permits"
+                                aria-describedby="ds-folder-path-hint"
+                              />
+                              <p id="ds-folder-path-hint" className="text-xs text-muted-foreground mt-1">Only ingest files under this folder, relative to the library root.</p>
+                            </div>
+                          </div>
+                        )}
+
+                        {formData.sourceType === "m365_mail" && (
+                          <div className="space-y-3">
+                            <div>
+                              <FieldLabel htmlFor="ds-mailbox-addresses" required>Mailbox Addresses</FieldLabel>
+                              <textarea
+                                id="ds-mailbox-addresses"
+                                rows={2}
+                                className="w-full border rounded-md px-2 py-1.5 text-sm bg-background"
+                                value={formData.mailbox_addresses}
+                                onChange={(e) => updateField("mailbox_addresses", e.target.value)}
+                                placeholder="records@contoso.gov"
+                                aria-required="true"
+                                aria-invalid={fieldErrors.mailbox_addresses ? "true" : undefined}
+                                aria-describedby={describedBy("ds-mailbox-addresses-hint", !!fieldErrors.mailbox_addresses, "ds-mailbox-addresses-error")}
+                              />
+                              <p id="ds-mailbox-addresses-hint" className="text-xs text-muted-foreground mt-1">One mailbox address per line or comma-separated. Access is limited by Exchange RBAC for Applications.</p>
+                              <FieldError id="ds-mailbox-addresses-error" message={fieldErrors.mailbox_addresses} />
+                            </div>
+                            <div>
+                              <FieldLabel htmlFor="ds-mail-folder" required>Folder</FieldLabel>
+                              <Input
+                                id="ds-mail-folder"
+                                value={formData.mail_folder}
+                                onChange={(e) => updateField("mail_folder", e.target.value)}
+                                placeholder="Inbox"
+                                aria-required="true"
+                                aria-invalid={fieldErrors.mail_folder ? "true" : undefined}
+                                aria-describedby={describedBy("ds-mail-folder-hint", !!fieldErrors.mail_folder, "ds-mail-folder-error")}
+                              />
+                              <p id="ds-mail-folder-hint" className="text-xs text-muted-foreground mt-1">Well-known folder name (Inbox, SentItems) or folder ID.</p>
+                              <FieldError id="ds-mail-folder-error" message={fieldErrors.mail_folder} />
+                            </div>
+                            <label htmlFor="ds-mail-include-attachments" className="flex items-center gap-2 text-sm font-medium cursor-pointer">
+                              <Checkbox
+                                id="ds-mail-include-attachments"
+                                checked={formData.include_attachments}
+                                onCheckedChange={(checked) => updateField("include_attachments", Boolean(checked))}
+                              />
+                              Include attachments
+                            </label>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     <div className="flex justify-between">
                       <Button type="button" variant="outline" onClick={() => { setFieldErrors({}); setWizardStep(1); }}>Back</Button>
                       <Button type="button" onClick={() => tryAdvance(3)}>Next</Button>
@@ -884,6 +1094,27 @@ export default function DataSources({ token }: { token: string }) {
                             {formData.pk_column && <p><span className="font-medium">PK Column:</span> {formData.pk_column}</p>}
                             {formData.modified_column && <p><span className="font-medium">Modified Column:</span> {formData.modified_column}</p>}
                             <p><span className="font-medium">Batch Size:</span> {formData.batch_size}</p>
+                          </>
+                        )}
+                        {(formData.sourceType === "sharepoint" || formData.sourceType === "m365_mail") && (
+                          <>
+                            {formData.tenant_id && <p><span className="font-medium">Tenant ID:</span> {formData.tenant_id}</p>}
+                            {formData.client_id && <p><span className="font-medium">Client ID:</span> {formData.client_id}</p>}
+                            <p><span className="font-medium">Client Secret:</span> ••••••••</p>
+                            {formData.sourceType === "sharepoint" && (
+                              <>
+                                {formData.site_urls && <p><span className="font-medium">Site URLs:</span> {formData.site_urls}</p>}
+                                {formData.library_names && <p><span className="font-medium">Libraries:</span> {formData.library_names}</p>}
+                                {formData.folder_path && <p><span className="font-medium">Folder Path:</span> {formData.folder_path}</p>}
+                              </>
+                            )}
+                            {formData.sourceType === "m365_mail" && (
+                              <>
+                                {formData.mailbox_addresses && <p><span className="font-medium">Mailboxes:</span> {formData.mailbox_addresses}</p>}
+                                <p><span className="font-medium">Folder:</span> {formData.mail_folder}</p>
+                                <p><span className="font-medium">Include Attachments:</span> {formData.include_attachments ? "Yes" : "No"}</p>
+                              </>
+                            )}
                           </>
                         )}
                       </CardContent>

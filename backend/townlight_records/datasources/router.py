@@ -59,8 +59,7 @@ async def _double_fetch_hashes(
     differing_keys: list[str] = []
     if hash1 != hash2 and isinstance(parsed1, dict) and isinstance(parsed2, dict):
         differing_keys = [
-            k for k in set(parsed1) | set(parsed2)
-            if parsed1.get(k) != parsed2.get(k)
+            k for k in set(parsed1) | set(parsed2) if parsed1.get(k) != parsed2.get(k)
         ]
 
     return hash1, hash2, differing_keys
@@ -76,12 +75,18 @@ def _scrub_error(msg: str) -> str:
     """Remove credential values from error message strings."""
     return _CRED_SCRUB.sub(r"\1=[REDACTED]", msg)
 
+
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/datasources", tags=["datasources"])
 
+
 @router.post("/", response_model=DataSourceAdminRead, status_code=201)
-async def create_datasource(data: DataSourceCreate, session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.ADMIN))):
+async def create_datasource(
+    data: DataSourceCreate,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.ADMIN)),
+):
     existing = await session.execute(select(DataSource).where(DataSource.name == data.name))
     if existing.scalar_one_or_none():
         raise HTTPException(status_code=409, detail="Name already taken")
@@ -96,11 +101,22 @@ async def create_datasource(data: DataSourceCreate, session: AsyncSession = Depe
     session.add(source)
     await session.commit()
     await session.refresh(source)
-    await write_audit_log(session=session, action="create_datasource", resource_type="data_source", resource_id=str(source.id), user_id=user.id, details={"name": data.name, "type": data.source_type.value})
+    await write_audit_log(
+        session=session,
+        action="create_datasource",
+        resource_type="data_source",
+        resource_id=str(source.id),
+        user_id=user.id,
+        details={"name": data.name, "type": data.source_type.value},
+    )
     return source
 
+
 @router.get("/", response_model=list[DataSourceRead])
-async def list_datasources(session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.STAFF))):
+async def list_datasources(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.STAFF)),
+):
     from townlight_records.models.sync_failure import SyncFailure
 
     result = await session.execute(select(DataSource).order_by(DataSource.created_at.desc()))
@@ -147,8 +163,14 @@ async def list_datasources(session: AsyncSession = Depends(get_async_session), u
         output.append(data)
     return output
 
+
 @router.patch("/{source_id}", response_model=DataSourceAdminRead)
-async def update_datasource(source_id: uuid.UUID, data: DataSourceUpdate, session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.ADMIN))):
+async def update_datasource(
+    source_id: uuid.UUID,
+    data: DataSourceUpdate,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.ADMIN)),
+):
     source = await session.get(DataSource, source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Data source not found")
@@ -166,26 +188,40 @@ async def update_datasource(source_id: uuid.UUID, data: DataSourceUpdate, sessio
     await session.refresh(source)
     return source
 
+
 @router.post("/{source_id}/ingest")
-async def trigger_ingestion(source_id: uuid.UUID, session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.STAFF))):
+async def trigger_ingestion(
+    source_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.STAFF)),
+):
     source = await session.get(DataSource, source_id)
     if not source:
         raise HTTPException(status_code=404, detail="Data source not found")
     from townlight_records.ingestion.tasks import task_ingest_source
+
     task = task_ingest_source.delay(source_id=str(source_id), user_id=str(user.id))
     return {"task_id": task.id, "status": "queued"}
 
+
 @router.post("/upload")
-async def upload_file(file: UploadFile = File(...), session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.STAFF))):
+async def upload_file(
+    file: UploadFile = File(...),
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.STAFF)),
+):
     from pathlib import Path, PurePosixPath
+
     upload_dir = Path("/tmp/townlight_records-uploads")
     upload_dir.mkdir(parents=True, exist_ok=True)
     import uuid as _uuid
+
     # Sanitize filename to prevent path traversal attacks
     raw_name = file.filename or "upload"
     safe_name = PurePosixPath(raw_name).name or "upload"
     dest = upload_dir / f"{_uuid.uuid4().hex}_{safe_name}"
     import aiofiles
+
     MAX_UPLOAD_BYTES = 100 * 1024 * 1024  # 100 MB
     total = 0
     too_large = False
@@ -200,16 +236,26 @@ async def upload_file(file: UploadFile = File(...), session: AsyncSession = Depe
         dest.unlink(missing_ok=True)
         raise HTTPException(status_code=413, detail="File too large (max 100 MB)")
     tmp_path = str(dest)
-    result = await session.execute(select(DataSource).where(DataSource.name == "_uploads", DataSource.source_type == SourceType.MANUAL_DROP))
+    result = await session.execute(
+        select(DataSource).where(
+            DataSource.name == "_uploads", DataSource.source_type == SourceType.MANUAL_DROP
+        )
+    )
     upload_source = result.scalar_one_or_none()
     if not upload_source:
-        upload_source = DataSource(name="_uploads", source_type=SourceType.MANUAL_DROP, created_by=user.id)
+        upload_source = DataSource(
+            name="_uploads", source_type=SourceType.MANUAL_DROP, created_by=user.id
+        )
         session.add(upload_source)
         await session.commit()
         await session.refresh(upload_source)
     from townlight_records.ingestion.tasks import task_ingest_file
-    task = task_ingest_file.delay(file_path=tmp_path, source_id=str(upload_source.id), user_id=str(user.id))
+
+    task = task_ingest_file.delay(
+        file_path=tmp_path, source_id=str(upload_source.id), user_id=str(user.id)
+    )
     return {"task_id": task.id, "filename": file.filename, "status": "queued"}
+
 
 @router.post("/documents/{document_id}/re-ingest")
 async def re_ingest_document(
@@ -232,6 +278,7 @@ async def re_ingest_document(
     await session.commit()
 
     from townlight_records.ingestion.tasks import task_ingest_file
+
     task = task_ingest_file.delay(
         file_path=doc.source_path,
         source_id=str(doc.source_id),
@@ -239,27 +286,48 @@ async def re_ingest_document(
     )
 
     await write_audit_log(
-        session=session, action="re_ingest_document", resource_type="document",
-        resource_id=str(document_id), user_id=user.id,
+        session=session,
+        action="re_ingest_document",
+        resource_type="document",
+        resource_id=str(document_id),
+        user_id=user.id,
     )
 
     return {"task_id": task.id, "document_id": str(document_id), "status": "queued"}
 
 
 @router.get("/stats", response_model=IngestionStats)
-async def ingestion_stats(session: AsyncSession = Depends(get_async_session), user: User = Depends(require_role(UserRole.STAFF))):
+async def ingestion_stats(
+    session: AsyncSession = Depends(get_async_session),
+    user: User = Depends(require_role(UserRole.STAFF)),
+):
     total_sources = (await session.execute(select(func.count(DataSource.id)))).scalar() or 0
-    active_sources = (await session.execute(select(func.count(DataSource.id)).where(DataSource.is_active.is_(True)))).scalar() or 0
+    active_sources = (
+        await session.execute(
+            select(func.count(DataSource.id)).where(DataSource.is_active.is_(True))
+        )
+    ).scalar() or 0
     total_documents = (await session.execute(select(func.count(Document.id)))).scalar() or 0
     total_chunks = (await session.execute(select(func.count(DocumentChunk.id)))).scalar() or 0
     status_counts = {}
     for status in IngestionStatus:
-        count = (await session.execute(select(func.count(Document.id)).where(Document.ingestion_status == status))).scalar() or 0
+        count = (
+            await session.execute(
+                select(func.count(Document.id)).where(Document.ingestion_status == status)
+            )
+        ).scalar() or 0
         status_counts[status.value] = count
-    return IngestionStats(total_sources=total_sources, active_sources=active_sources, total_documents=total_documents, documents_by_status=status_counts, total_chunks=total_chunks)
+    return IngestionStats(
+        total_sources=total_sources,
+        active_sources=active_sources,
+        total_documents=total_documents,
+        documents_by_status=status_counts,
+        total_chunks=total_chunks,
+    )
 
 
 # --- Test connection (does NOT persist or log credentials) ---
+
 
 class TestConnectionRequest(BaseModel):
     """Dedicated schema for test-connection. NOT the create schema.
@@ -267,15 +335,18 @@ class TestConnectionRequest(BaseModel):
     Security: credentials in this request body are never persisted, never
     written to audit logs, and never returned in the response.
     """
-    source_type: str  # file_system/manual_drop/rest_api/odbc
+
+    source_type: str  # file_system/manual_drop/rest_api/odbc/sharepoint/m365_mail
     host: str | None = None
     port: int | None = None
     path: str | None = None
     username: str | None = None
     password: str | None = None
-    # Connector configs for rest_api and odbc
+    # Connector configs for rest_api, odbc, sharepoint and m365_mail
     rest_api_config: dict[str, Any] | None = None
     odbc_config: dict[str, Any] | None = None
+    sharepoint_config: dict[str, Any] | None = None
+    m365_mail_config: dict[str, Any] | None = None
 
 
 class TestConnectionResponse(BaseModel):
@@ -312,7 +383,9 @@ async def test_connection(
                 message=f"Path exists but is not a directory: {body.path}",
             )
         file_count = len(list(target.iterdir()))
-        return TestConnectionResponse(success=True, message=f"Directory accessible: {file_count} items found")
+        return TestConnectionResponse(
+            success=True, message=f"Directory accessible: {file_count} items found"
+        )
 
     elif body.source_type == "manual_drop":
         if not body.path:
@@ -330,15 +403,28 @@ async def test_connection(
             )
         return TestConnectionResponse(success=True, message=f"Drop folder accessible: {body.path}")
 
-    elif body.source_type in ("rest_api", "odbc"):
-        config_dict = body.rest_api_config if body.source_type == "rest_api" else body.odbc_config
+    elif body.source_type in ("rest_api", "odbc", "sharepoint", "m365_mail"):
+        config_map = {
+            "rest_api": body.rest_api_config,
+            "odbc": body.odbc_config,
+            "sharepoint": body.sharepoint_config,
+            "m365_mail": body.m365_mail_config,
+        }
+        config_key_map = {
+            "rest_api": "rest_api_config",
+            "odbc": "odbc_config",
+            "sharepoint": "sharepoint_config",
+            "m365_mail": "m365_mail_config",
+        }
+        config_dict = config_map[body.source_type]
         if not config_dict:
             return TestConnectionResponse(
                 success=False,
                 message=f"{body.source_type} requires a config object in "
-                        f"{'rest_api_config' if body.source_type == 'rest_api' else 'odbc_config'}",
+                f"{config_key_map[body.source_type]}",
             )
         from townlight_records.connectors import get_connector
+
         connector = None
         try:
             connector = get_connector(body.source_type, config_dict)
@@ -382,9 +468,7 @@ async def test_connection(
                 success=False, message="Connection timed out after 10 seconds"
             )
         except Exception as exc:  # noqa: BLE001
-            return TestConnectionResponse(
-                success=False, message=_scrub_error(str(exc))
-            )
+            return TestConnectionResponse(success=False, message=_scrub_error(str(exc)))
         finally:
             if connector is not None:
                 connector.close()

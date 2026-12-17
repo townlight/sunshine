@@ -1,0 +1,6 @@
+{
+  "error": {
+    "code": "resyncRequired",
+    "message": "Resync required. Replace any local items with the server's version of the items."
+  }
+}

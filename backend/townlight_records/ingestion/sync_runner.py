@@ -1,5 +1,6 @@
 # backend/app/ingestion/sync_runner.py
 """P7 sync runner: two-layer retry, circuit breaker, partial-advance cursor, run log."""
+
 import logging
 import uuid
 from datetime import UTC, datetime, timedelta
@@ -37,7 +38,9 @@ async def run_connector_sync_with_retry(
         raise ValueError(f"DataSource not found: {source_id}")
 
     connector_type = (
-        source.source_type.value if hasattr(source.source_type, "value") else str(source.source_type)
+        source.source_type.value
+        if hasattr(source.source_type, "value")
+        else str(source.source_type)
     )
     is_structured = connector_type in ("rest_api", "odbc")
     batch_size = source.retry_batch_size or _DEFAULT_RETRY_BATCH_SIZE
@@ -56,10 +59,12 @@ async def run_connector_sync_with_retry(
     try:
         # === Layer 2: record-level retry (process BEFORE discover) ===
         retrying_rows_result = await session.execute(
-            select(SyncFailure).where(
+            select(SyncFailure)
+            .where(
                 SyncFailure.source_id == source.id,
                 SyncFailure.status == "retrying",
-            ).limit(batch_size)
+            )
+            .limit(batch_size)
         )
         retrying_rows = retrying_rows_result.scalars().all()
 
@@ -71,7 +76,9 @@ async def run_connector_sync_with_retry(
             now = datetime.now(UTC)
 
             age = now - failure.first_failed_at
-            if failure.retry_count >= _DEAD_LETTER_MAX_RETRIES or age > timedelta(days=_DEAD_LETTER_MAX_AGE_DAYS):
+            if failure.retry_count >= _DEAD_LETTER_MAX_RETRIES or age > timedelta(
+                days=_DEAD_LETTER_MAX_AGE_DAYS
+            ):
                 failure.status = "permanently_failed"
                 await session.flush()
                 continue
@@ -83,6 +90,7 @@ async def run_connector_sync_with_retry(
                     await _ingest_structured(session, source, connector_type, fetched)
                 else:
                     from townlight_records.ingestion.tasks import ingest_file_from_bytes
+
                     await ingest_file_from_bytes(
                         session=session,
                         content=fetched.content,
@@ -112,10 +120,19 @@ async def run_connector_sync_with_retry(
             await session.flush()
 
         # === Discover new records ===
+        supports_cursor = connector_type in ("sharepoint", "m365_mail") and hasattr(
+            connector, "set_cursor"
+        )
+        if supports_cursor:
+            connector.set_cursor(source.last_sync_cursor)
         discovered_records = await connector.discover()
         discovered_count = len(discovered_records)
 
         if discovered_count == 0 and retries_attempted == 0:
+            if supports_cursor and failed == 0:
+                new_cursor = connector.get_cursor()
+                if isinstance(new_cursor, str) and new_cursor:
+                    source.last_sync_cursor = new_cursor
             run_log.finished_at = datetime.now(UTC)
             run_log.status = "success"
             run_log.records_attempted = 0
@@ -123,8 +140,11 @@ async def run_connector_sync_with_retry(
             run_log.records_failed = 0
             await session.commit()
             return {
-                "discovered": 0, "succeeded": succeeded, "failed": failed,
-                "retries_attempted": retries_attempted, "run_id": str(run_log.id),
+                "discovered": 0,
+                "succeeded": succeeded,
+                "failed": failed,
+                "retries_attempted": retries_attempted,
+                "run_id": str(run_log.id),
             }
 
         last_successful_modified: datetime | None = None
@@ -137,6 +157,7 @@ async def run_connector_sync_with_retry(
                     await _ingest_structured(session, source, connector_type, fetched)
                 else:
                     from townlight_records.ingestion.tasks import ingest_file_from_bytes
+
                     await ingest_file_from_bytes(
                         session=session,
                         content=fetched.content,
@@ -153,12 +174,16 @@ async def run_connector_sync_with_retry(
 
             except Exception as exc:  # noqa: BLE001
                 import sqlalchemy.exc
+
                 error_class = type(exc).__name__
 
                 failure_status = "retrying"
                 if isinstance(exc, sqlalchemy.exc.IntegrityError):
                     failure_status = "permanently_failed"
-                elif getattr(exc, "response", None) and getattr(exc.response, "status_code", None) == 404:
+                elif (
+                    getattr(exc, "response", None)
+                    and getattr(exc.response, "status_code", None) == 404
+                ):
                     failure_status = "tombstone"
 
                 failure = SyncFailure(
@@ -173,18 +198,30 @@ async def run_connector_sync_with_retry(
                 failed += 1
                 logger.error(
                     "Record fetch failed",
-                    extra={"source_id": str(source.id), "path": record.source_path, "error": str(exc)},
+                    extra={
+                        "source_id": str(source.id),
+                        "path": record.source_path,
+                        "error": str(exc),
+                    },
                 )
 
         await session.flush()
 
         # === Cursor advance (partial-safe) ===
         source.last_sync_at = datetime.now(UTC)
-        source.last_sync_cursor = (
-            last_successful_modified.isoformat()
-            if last_successful_modified
-            else datetime.now(UTC).isoformat()
-        )
+        if supports_cursor:
+            # Delta cursors advance only when the whole run succeeded; on a
+            # partial failure keep the previous cursor so the next run replays.
+            if failed == 0:
+                new_cursor = connector.get_cursor()
+                if isinstance(new_cursor, str) and new_cursor:
+                    source.last_sync_cursor = new_cursor
+        else:
+            source.last_sync_cursor = (
+                last_successful_modified.isoformat()
+                if last_successful_modified
+                else datetime.now(UTC).isoformat()
+            )
 
         # === Circuit breaker counter update ===
         previous_sync_paused = bool(source.sync_paused)
@@ -254,6 +291,7 @@ async def _fire_circuit_open_notification(session, source):
     """Fire circuit-open notification (rate-limited: 5-min digest window)."""
     try:
         from townlight_records.notifications.sync_notifications import notify_circuit_open
+
         await notify_circuit_open(session, source)
     except Exception:
         logger.exception("Failed to send circuit-open notification for source %s", source.id)
