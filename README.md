@@ -1,4 +1,4 @@
-Linux server install (standalone Records v1.8.1): [docs/install-linux.md](docs/install-linux.md)
+Linux server install (standalone Records v1.8.2): [docs/install-linux.md](docs/install-linux.md)
 
 ## Windows 1.12.0.1 current release
 
