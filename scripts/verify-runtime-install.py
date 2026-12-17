@@ -81,7 +81,7 @@ def main() -> int:
                 "from townlight_records.main import app; "
                 "from townlight_records.config import APP_VERSION; "
                 "from importlib.metadata import version; "
-                "assert APP_VERSION == version('townlight-records') == '1.8.1'; "
+                "assert APP_VERSION == version('townlight-records') == '1.8.2'; "
                 "assert version('townlight-core') == '1.3.0.dev3'; "
                 "from fastapi.testclient import TestClient; "
                 "r=TestClient(app).get('/health'); "

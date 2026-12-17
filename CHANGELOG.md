@@ -2,9 +2,9 @@
 
 - License: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.
 
-## [1.8.1] - 2026-12-17
+## [1.8.2] - 2026-12-17
 
-1.8.0 was tagged but never published.
+1.8.0 and 1.8.1 were tagged but never published.
 
 First standalone Townlight Records release since v1.7.3. The product is now named Townlight Records (previously CivicRecords AI / CivicSunshine).
 
@@ -17,6 +17,7 @@ First standalone Townlight Records release since v1.7.3. The product is now name
 - Records services restart automatically after a server reboot, and Townlight Core is pinned to commit 9dc56e1 so the catalog reload survives restarts.
 - CI and release gates recognize the current Windows maintenance release and pass with the updated npm advisories.
 - The release verification gate checks out and installs the pinned sibling packages, installs PostGIS, and installs Playwright Chromium before the frontend tests.
+- The release cleanroom rehearsal installs the uploaded wheel without forcing pip to re-resolve the pinned Townlight Core dependency, which is not on PyPI.
 
 ## 1.8.0.dev3 - Windows maintenance
 

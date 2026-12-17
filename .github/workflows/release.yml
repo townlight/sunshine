@@ -24,7 +24,7 @@ on:
       release_tag:
         description: "Published release tag to rehearse from cold caches"
         required: true
-        default: "v1.8.1"
+        default: "v1.8.2"
       windows_installer_dry_run:
         description: "Build, sign, verify and attest the Windows installer only; never publish a release"
         required: false
@@ -602,7 +602,7 @@ jobs:
             install --upgrade pip build
           python scripts/install-core-candidate.py
           python -m pip \
-            install --no-cache-dir --force-reinstall "${WHEEL}"
+            install --no-cache-dir "${WHEEL}"
           export TESTING=1
           python - <<PY
           from townlight_records.config import APP_VERSION

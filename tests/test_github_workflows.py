@@ -25,7 +25,7 @@ def test_release_workflow_dispatch_release_tag_contract() -> None:
     release_tag = workflow_dispatch["inputs"]["release_tag"]
 
     assert release_tag["required"] is True
-    assert release_tag["default"] == "v1.8.1"
+    assert release_tag["default"] == "v1.8.2"
 
 
 def test_release_workflow_cleanroom_release_gate_contract() -> None:
@@ -102,3 +102,23 @@ def test_release_workflow_dry_run_input_runs_only_installer_job() -> None:
             assert "windows_installer_dry_run != true" in jobs[skipped]["if"]
     for guarded in ("create-draft-release", "release-cleanroom-rehearsal", "publish-release"):
         assert "windows_installer_dry_run != true" in jobs[guarded]["if"]
+
+
+def test_release_workflow_cleanroom_wheel_install_keeps_pinned_core() -> None:
+    workflow = _workflow()
+    for job_name, step_names in (
+        ("cleanroom-rehearsal", ("Install published wheel from release URL",)),
+        ("release-cleanroom-rehearsal", ("Install uploaded wheel in cleanroom venv",)),
+    ):
+        steps = workflow["jobs"][job_name]["steps"]
+        runs = {
+            step.get("name", ""): str(step.get("run", ""))
+            for step in steps
+            if step.get("name", "") in step_names
+        }
+        assert len(runs) == 1
+        run = next(iter(runs.values()))
+        # The pinned Core wheel is installed first into the fresh venv and is
+        # not on PyPI; forcing reinstall would make pip re-resolve it.
+        assert run.index("scripts/install-core-candidate.py") < run.index('install --no-cache-dir')
+        assert "--force-reinstall" not in run

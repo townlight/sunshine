@@ -28,7 +28,7 @@ Cross-platform native installer parity is explicit follow-on work, not shipped i
 
 ## What's in this release
 
-1.8.0 was tagged but never published.
+1.8.0 and 1.8.1 were tagged but never published.
 
 First standalone Townlight Records release since v1.7.3. The product is now named Townlight Records (previously CivicRecords AI / CivicSunshine).
 
@@ -41,3 +41,4 @@ First standalone Townlight Records release since v1.7.3. The product is now name
 - Records services restart automatically after a server reboot, and Townlight Core is pinned to commit 9dc56e1 so the catalog reload survives restarts.
 - CI and release gates recognize the current Windows maintenance release and pass with the updated npm advisories.
 - The release verification gate checks out and installs the pinned sibling packages, installs PostGIS, and installs Playwright Chromium before the frontend tests.
+- The release cleanroom rehearsal installs the uploaded wheel without forcing pip to re-resolve the pinned Townlight Core dependency, which is not on PyPI.
