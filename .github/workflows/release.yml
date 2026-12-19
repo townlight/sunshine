@@ -39,7 +39,7 @@ jobs:
   cleanroom-rehearsal:
     name: cleanroom-rehearsal
     if: github.event_name == 'workflow_dispatch' && inputs.windows_installer_dry_run != true
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
       group: scott-desktop-cleanroom-${{ github.repository }}
@@ -127,7 +127,7 @@ jobs:
   preflight:
     name: Preflight release provenance fixtures
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
         with:
@@ -156,7 +156,7 @@ jobs:
   verify-release-linux:
     name: Verify release on Linux (compose + tests)
     if: github.event_name == 'push'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     needs: preflight
     steps:
       - uses: actions/checkout@v7
@@ -462,7 +462,7 @@ jobs:
     name: Create draft GitHub Release
     if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [build-windows-installer]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
 
@@ -539,7 +539,7 @@ jobs:
     name: cleanroom-rehearsal (release asset)
     if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [create-draft-release]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     concurrency:
       group: scott-desktop-cleanroom-${{ github.repository }}
@@ -643,9 +643,9 @@ jobs:
     name: Publish GitHub Release
     if: github.event_name == 'push' && inputs.windows_installer_dry_run != true
     needs: [release-cleanroom-rehearsal]
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - name: Publish release after cleanroom rehearsal
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "${{ github.ref_name }}" --draft=false
+        run: gh release edit "${{ github.ref_name }}" --repo "$GITHUB_REPOSITORY" --draft=false
