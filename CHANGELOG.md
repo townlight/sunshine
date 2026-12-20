@@ -2,6 +2,10 @@
 
 - License: versions already released keep the license they shipped with (AGPL-3.0-only); new versions are Apache-2.0 for code and CC BY 4.0 for documents.
 
+## [1.8.3] - 2026-12-20
+
+- Pins Townlight Core 1.3.0.dev4 (adds `sharepoint` and `m365_mail` source types, core#121; collation-independent repeat catalog import, core#122). Part of Townlight for Windows 1.13.0.1.
+
 ## [1.8.2] - 2026-12-17
 
 1.8.0 and 1.8.1 were tagged but never published.
