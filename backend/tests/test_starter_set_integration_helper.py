@@ -25,12 +25,12 @@ def _write_umbrella_fixture(root: Path) -> None:
                     }
                 ],
                 "modules": [
-                    {"id": "townlight_core", "current_version": "1.3.0.dev3", "selectable": False},
+                    {"id": "townlight_core", "current_version": "1.3.0.dev4", "selectable": False},
                     {
                         "id": "townlight_records",
                         "current_version": "1.8.0.dev2",
                         "selectable": True,
-                        "townlight_core_requirement": "1.3.0.dev3",
+                        "townlight_core_requirement": "1.3.0.dev4",
                         "dependencies": ["townlight_core"],
                     },
                     {
@@ -45,7 +45,7 @@ def _write_umbrella_fixture(root: Path) -> None:
         encoding="utf-8",
     )
     (docs / "starter-set-release-contract.md").write_text(
-        "| Records | townlight-records | 1.8.0.dev2 |\nTownlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev3\nPackage workflow proof and source-only checks do not certify an installer.\nnew empty database and fresh profile\nNo in-place upgrade or import shim is supported.\nMeetings → Station → Records",
+        "| Records | townlight-records | 1.8.0.dev2 |\nTownlight Meetings reports version 1.0.5 with Townlight Core 1.3.0.dev4\nPackage workflow proof and source-only checks do not certify an installer.\nnew empty database and fresh profile\nNo in-place upgrade or import shim is supported.\nMeetings → Station → Records",
         encoding="utf-8",
     )
     (dist / "Townlight-clerk-core-linux-0.1.0.tar.gz").write_text("linux\n", encoding="utf-8")

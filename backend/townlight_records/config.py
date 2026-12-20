@@ -13,7 +13,7 @@ from townlight_core.security import (
     validate_secret_setting,
 )
 
-APP_VERSION = "1.8.2"
+APP_VERSION = "1.8.3"
 
 _INSECURE_SECRETS = DEFAULT_INSECURE_SECRET_VALUES
 _INSECURE_ENCRYPTION_KEYS = DEFAULT_INSECURE_FERNET_KEY_VALUES

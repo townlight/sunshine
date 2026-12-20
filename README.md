@@ -1,4 +1,4 @@
-Linux server install (standalone Records v1.8.2): [docs/install-linux.md](docs/install-linux.md)
+Linux server install (standalone Records v1.8.3): [docs/install-linux.md](docs/install-linux.md)
 
 ## Windows 1.12.0.1 current release
 
@@ -536,7 +536,7 @@ with your locally built wheel directory from the matching pinned source and veri
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 $candidateWheels = (Resolve-Path 'C:\path\to\candidate-wheels').Path
-python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev3-py3-none-any.whl')
+python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev4-py3-none-any.whl')
 python -m pip install (Join-Path $candidateWheels 'townlight_records-1.8.0.dev2-py3-none-any.whl')
 python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 ```

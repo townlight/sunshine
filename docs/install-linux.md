@@ -1,6 +1,6 @@
 # Linux server install (standalone Townlight Records)
 
-This guide installs Townlight Records v1.8.2 on one Linux server in your town hall. Staff use it from any modern browser on the town network. Nothing is installed on their PCs.
+This guide installs Townlight Records v1.8.3 on one Linux server in your town hall. Staff use it from any modern browser on the town network. Nothing is installed on their PCs.
 
 ## What you need
 
@@ -21,7 +21,7 @@ This guide installs Townlight Records v1.8.2 on one Linux server in your town ha
    sudo apt update && sudo apt install -y git
    ```
 
-3. Download Townlight Records v1.8.2:
+3. Download Townlight Records v1.8.3:
 
    ```bash
    git clone https://github.com/townlight/sunshine.git

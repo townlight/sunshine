@@ -24,7 +24,7 @@ on:
       release_tag:
         description: "Published release tag to rehearse from cold caches"
         required: true
-        default: "v1.8.2"
+        default: "v1.8.3"
       windows_installer_dry_run:
         description: "Build, sign, verify and attest the Windows installer only; never publish a release"
         required: false
@@ -202,7 +202,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: townlight/core
-          ref: 9dc56e1899fd1324440df23419bb1acd314d3489
+          ref: c1e2bbc9d27ca725f900e447ac6ac61ac5776135
           path: .ci-siblings/core
 
       - name: Check out pinned Notice
