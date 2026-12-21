@@ -1,7 +1,7 @@
 # Townlight Records — candidate recovery status
 
-The 1.8.0.dev2 naming candidate has not completed exact signed Windows installed
-acceptance or publication. Its required recovery proof includes coherent backup,
+Townlight Records 1.8.3 is the current standalone release and is included in Townlight for Windows 1.13.0.1.
+Townlight for Windows 1.13.0.1 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1 and 1.12.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. Recovery proof for this candidate includes coherent backup,
 restore, restart/readback and refusal to adopt an existing unmarked legacy profile
 or database. Keep the prior signed release and its original profile/data intact.
 

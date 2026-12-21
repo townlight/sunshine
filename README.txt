@@ -1,8 +1,14 @@
-Windows 1.11.0.1 current release
+Linux server install (standalone Records v1.8.3): docs/install-linux.md
 
-Townlight for Windows 1.11.0.1 is the current signed public beta. See the release notes and acceptance record.
+Windows 1.13.0.1 current release
 
-For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.11.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. The upgrade from 1.10.0.1 kept existing data; Elections approval after the upgrade and data preservation after uninstall are not yet verified.
+Townlight for Windows 1.13.0.1 is the current signed public beta. See the release notes and acceptance record.
+
+This module is released as part of the Townlight Windows suite. For the current release, see Townlight Windows 1.13.0.1.
+
+Townlight for Windows 1.13.0.1 moves the suite to Townlight Core 1.3.0.dev4, which adds SharePoint and Microsoft 365 mail source types and a catalog import that does not depend on database collation. It ships Townlight Records 1.8.3, Townlight Meetings 1.0.9 and Townlight Code 1.0.11. All other modules are re-pinned to Core 1.3.0.dev4 with no version change. The Utilities, Library and Elections workflows are the same as in 1.12.0.1.
+
+For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.13.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. Townlight for Windows 1.13.0.1 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1 and 1.12.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. See the acceptance record.
 
 Authorized Records staff signed into the shared Windows workstation should open Records Requests and an existing saved request. Beside the private managed document, choose Download private attachment, then choose a new destination file or cancel. Townlight compares the byte count and SHA-256 before saving and reports the destination, count, and hash; protect the workstation copy as private Records evidence, with review and publication kept separate.
 
@@ -14,11 +20,11 @@ Acceptance used synthetic data and a test portal on the physical Windows host wi
 
 Release and downloads · Acceptance and limits · Windows staff workflow guide
 
-Windows x64 Beta 1 · MSI 1.11.0.1
+Windows x64 Beta 1 · MSI 1.13.0.1
 
 The previous Windows 1.9.0.1 acceptance remains available for its recorder and Records handoff evidence.
 
-Windows 1.8.1.1 adds shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
+Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
 
 - Townlight Records Manual
   - Contents
@@ -44,13 +50,13 @@ Windows 1.8.1.1 adds shared meeting imports for 31 source families, with 34 supp
 
 Townlight Records Manual
 
-Shared meeting imports · Windows 1.8.1.1
+Earlier release: shared meeting imports · Windows 1.8.1.1
 
-Windows 1.8.1.1 adds shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
+Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
 
 All 31 sources, formats and handoffs · Installed acceptance.
 
-The release acceptance summary and corresponding-source archive identify the exact packaged component sources, artifact hashes and installed evidence for Windows 1.11.0.1.
+The release acceptance summary and corresponding-source archive identify the exact packaged component sources, artifact hashes and installed evidence for Windows 1.13.0.1.
 
 Townlight Beta 1 · Naming candidate documentation edition 2 November 2026
 
@@ -84,31 +90,31 @@ Staff should begin with First run and Daily workflow. Administrators should also
 
 Beta identity
 
-  ---------------------------------------------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Identity                            Value
-  ----------------------------------- ---------------------------------------------------------------------------------
+  ----------------------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Documentation                       Townlight Beta 1
 
-  Windows MSI version                 1.11.0.1
+  Windows MSI version                 1.13.0.1
 
-  Product component                   townlight-records 1.8.0.dev7
+  Product component                   townlight-records 1.8.3
 
   Principal import package            townlight_records
 
-  Native desktop source version       1.11.0-1
+  Native desktop source version       1.13.0-1
 
   Published MSI checksums             SHA-256 checksums and Windows acceptance summary
 
   Current owned software license      Apache-2.0 (code) · CC BY 4.0 (documents)
 
-  Acceptance composition              Signed 1.11.0.1 fresh setup and backup/restore verified; upgrade from 1.10.0.1 partly verified; uninstall preservation not confirmed.
-  ---------------------------------------------------------------------------------------------------------------------
+  Acceptance composition              Townlight for Windows 1.13.0.1 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1 and 1.12.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data.
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 First run
 
 Fresh installation
 
-For a new city, install the signed Townlight Windows 1.11.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: ACCEPTANCE-Windows-1.11.0.1.md.
+For a new city, install the signed Townlight Windows 1.13.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: ACCEPTANCE-Windows-1.13.0.1.md.
 
 1.  Download the signed MSI, matching source companion and checksums from the public Windows release.
 2.  Verify the MSI hash and Authenticode publisher before installation. See the Windows acceptance summary for the tested setup.
@@ -221,7 +227,7 @@ Technical specifications
 
 Runtime and storage
 
-The 1.9.1.1 physical Station camera and microphone test applies only to that historical release. Current Windows 1.11.0.1 acceptance is documented in the release summary. Its native shell uses Rust 2021, Tauri 2 and Microsoft WebView2; browser assets are JavaScript built with Vite 8.1.6. This describes the native desktop frontend; Station has a separate React operator, specified below or in its product manual. Canonical business workflows use bundled CPython 3.13.5, FastAPI, Pydantic, SQLAlchemy and Alembic, with PostgreSQL 17 / PostGIS and managed original files. Bundled dependency versions are recorded with the release evidence. Package minimum Python requirements can differ from the bundled executable; the metadata reference preserves both. No stack rewrite is implied by the beta label.
+The 1.9.1.1 physical Station camera and microphone test applies only to that historical release. Current Windows 1.13.0.1 acceptance is documented in the release summary. Its native shell uses Rust 2021, Tauri 2 and Microsoft WebView2; browser assets are JavaScript built with Vite 8.1.6. This describes the native desktop frontend; Station has a separate React operator, specified below or in its product manual. Canonical business workflows use bundled CPython 3.13.5, FastAPI, Pydantic, SQLAlchemy and Alembic, with PostgreSQL 17 / PostGIS and managed original files. Bundled dependency versions are recorded with the release evidence. Package minimum Python requirements can differ from the bundled executable; the metadata reference preserves both. No stack rewrite is implied by the beta label.
 
 The native transport is fixed to loopback 127.0.0.1:15480; PostgreSQL uses the configured local runtime port (default 15432). Optional local model service defaults to 127.0.0.1:15434. Those are deployment defaults, not internet endpoints. The runtime has health, module and readiness endpoints; readiness is stronger than process existence. The task queue is the existing local Core task infrastructure, not an assertion that a separate Redis service is required for this desktop composition.
 
@@ -252,6 +258,19 @@ The isolated documentation exporter sets a fictional profile and unusable synthe
 Communications and review configuration
 
 SMTP settings include host, port, username/password, sender address and TLS choice. Configure and verify actual delivery only for a deployment that selects external mail. Connector host allowlists and encrypted data-source configuration are separate controls. Records fee schedules concern the records workflow; they do not authorize Permitting to calculate an official permit fee. Keep resident portal posture and self-registration separate from named local staff setup.
+
+Data source connectors
+
+Townlight Records ships these connector types under Data Sources → Add Source:
+
+- file_system — local or mounted directory of files
+- manual_drop — watched drop folder with archive-on-process
+- rest_api — generic REST API (API key, bearer token, OAuth 2.0 client credentials or Basic auth; JSON/XML/CSV; page, offset or cursor pagination)
+- odbc — SQL database queried through an ODBC connection string
+- sharepoint — SharePoint Online document libraries through Microsoft Graph (app-only, Sites.Selected, per-site read grants; delta sync with a saved cursor)
+- m365_mail — Microsoft 365 mailboxes through Microsoft Graph (app-only, application Mail.Read limited by Exchange RBAC for Applications; message MIME and safe attachments; delta sync with a saved cursor)
+
+For Microsoft 365 app registration, admin consent, per-site SharePoint grants, mailbox scoping with Exchange RBAC for Applications and form field details, see docs/m365-connectors-admin-guide.md.
 
 API and integration examples
 
@@ -383,7 +402,7 @@ Software license and rights
 
 Current Townlight-owned distributions identified in this candidate use Apache-2.0 for code and CC BY 4.0 for documents. The full license is supplied with this documentation and with the source companion. The license governs rights to run, copy, modify and convey the covered software; these operational terms do not add restrictions to those rights. Historical grants and dependency licenses retain their own terms. CivicCast remains a separate product and is not relicensed by this documentation work.
 
-When conveying covered software, retain applicable notices and provide the corresponding source and installation/build information required by the license. For a modified version supporting remote network interaction, follow section 4’s notice requirement. The companion archive identifies the source for this candidate; a link to a different public branch is not a substitute for the matching source. Read the supplied license for the complete conditions. See the GNU license reference and GNU licensing FAQ.
+When conveying covered software, retain applicable notices and provide the corresponding source and installation/build information required by the license. For a modified version supporting remote network interaction, follow section 4’s notice requirement. The companion archive identifies the source for this candidate; a link to a different public branch is not a substitute for the matching source. Read the supplied license for the complete conditions. See the Apache License 2.0.
 
 Data ownership and access
 
@@ -399,7 +418,7 @@ Staff verify the jurisdiction, source currency, permissions, citations and propo
 
 Beta operation and recovery
 
-For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.11.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. The upgrade from 1.10.0.1 kept existing data; Elections approval after the upgrade and data preservation after uninstall are not yet verified.
+For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.13.0.1 MSI, then reopen Townlight under the same Windows account and existing profile. Townlight for Windows 1.13.0.1 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1 and 1.12.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. See the acceptance record.
 
 Warranty and liability
 
@@ -518,10 +537,10 @@ In a new Windows virtual environment, replace the example wheel-directory path w
     .\.venv\Scripts\Activate.ps1
     $candidateWheels = (Resolve-Path 'C:\path\to\candidate-wheels').Path
     python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev4-py3-none-any.whl')
-    python -m pip install (Join-Path $candidateWheels 'townlight_records-1.8.0.dev2-py3-none-any.whl')
+    python -m pip install (Join-Path $candidateWheels 'townlight_records-1.8.3-py3-none-any.whl')
     python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 
-Expected principal import: townlight_records; expected distribution version: 1.8.0.dev2. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade.
+Expected principal import: townlight_records; expected distribution version: 1.8.3. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade.
 
 License and responsible use
 
@@ -539,9 +558,8 @@ Windows 1.9.2.1 includes the shared Windows host publisher; the separately deplo
 
 This portal beta is distributed separately from the desktop installer. The existing signed Beta 1 installer and historical Sandbox results do not establish that it contains or deploys this portal. CivicCast remains separate.
 
-Windows 1.11.0.1 department integration
+Earlier release: Windows 1.11.0.1 department integration
 
-On the Windows 1.11.0.1 beta, approved Library programs and Elections information publish through Communications with a Records archive for each revision. Records roles govern archive access. Utilities public replies appear in 311 request history. Hosted fresh testing verified all three workflows, and the two-PC test verified the Library archive after desktop exit.
+On the Windows 1.11.0.1 beta, approved Library programs and Elections information publish through Communications with a Records archive for each revision. Records roles govern archive access. Utilities public replies appear in 311 request history. Hosted fresh testing verified all three workflows.
 
-Signed beta release: https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.11.0.1
-Department workflow guide: https://github.com/townlight/townlight/blob/main/docs/windows-utilities-library-elections.md
+Signed beta release · Department workflow guide
