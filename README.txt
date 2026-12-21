@@ -16,15 +16,13 @@ Windows 1.9.2.1 historical shared staff release
 
 The Windows 1.9.2.1 Suite release let named Records staff work from a Windows workstation through the city host, attach verified Station copies, and queue only separately approved release copies for portal delivery. This is a Suite integration, not a standalone Records release.
 
-Acceptance used synthetic data and a test portal on the physical Windows host with a clean Windows Sandbox guest on the same PC. It does not establish recovery on another computer or account, production portal or city network operation, direct MSI upgrade from an earlier version, new hardware or broadcast acceptance, or PDF/UA and full assistive-technology review.
+Acceptance used synthetic data and a test portal on the physical Windows host with a clean Windows Sandbox guest on the same PC. It does not establish recovery under another Windows account, on a production portal or in city network operation, direct MSI upgrade from an earlier version, new hardware or broadcast acceptance, or PDF/UA and full assistive-technology review.
 
 Release and downloads · Acceptance and limits · Windows staff workflow guide
 
-Windows x64 Beta 1 · MSI 1.13.0.1
+Townlight for Windows 1.13.0.1 (signed public beta)
 
 The previous Windows 1.9.0.1 acceptance remains available for its recorder and Records handoff evidence.
-
-Windows 1.8.1.1 added shared meeting imports for 31 source families, with 34 supported source/format pairs. Installed Windows Sandbox checks exercised preview, save and durable readback using public captures and fixtures, plus the documented Townlight handoffs. These checks do not establish automatic discovery on every live portal or a complete retest of every module.
 
 - Townlight Records Manual
   - Contents
@@ -114,15 +112,15 @@ First run
 
 Fresh installation
 
-For a new city, install the signed Townlight Windows 1.13.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: ACCEPTANCE-Windows-1.13.0.1.md.
+For a new city, install the signed Townlight Windows 1.13.0.1 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: the acceptance and limits record.
 
 1.  Download the signed MSI, matching source companion and checksums from the public Windows release.
 2.  Verify the MSI hash and Authenticode publisher before installation. See the Windows acceptance summary for the tested setup.
-3.  Launch Townlight under the intended Windows account and choose storage folders. On the setup screen, choose the full bundled profile labeled Townlight Inspections candidate; it includes all 22 modules: Core, Records, Meetings, Code, Access, Notice, Zoning, Planning, Permitting, Inspections, Boards & Commissions, Contracts, Procurement, Data, Budget, Grants, 311, Communications, Parks, Utilities, Library and Elections.
+3.  Launch Townlight under the intended Windows account and choose storage folders. On the setup screen, choose the profile labeled Townlight Inspections candidate (it installs all 22 modules): Core, Records, Meetings, Code, Access, Notice, Zoning, Planning, Permitting, Inspections, Boards & Commissions, Contracts, Procurement, Data, Budget, Grants, 311, Communications, Parks, Utilities, Library and Elections.
 4.  Enter the city profile, time zone and contacts. Create the first named local administrator, sign in and choose protected backup storage. Continue without local AI is valid for the deterministic workflows.
 5.  Select Run Health Check, then choose Finish setup; in System Health, if Prepare Records appears, choose it and follow its prompts, otherwise skip it.
 6.  Create named staff through Settings. Import authorized sources using each product’s source library. All examples in this package are synthetic; they are not municipal authority.
-7.  Set up Station during first run with the full profile or with Meetings and Records selected. On an existing installation, open Settings → Modules → Townlight Station → Set up meeting recording. Configure vision explicitly only if automatic photo drafting is selected.
+7.  Set up Station during first run with the profile labeled Townlight Inspections candidate or with Meetings and Records selected. On an existing installation, open Settings → Modules → Townlight Station → Set up meeting recording. Configure vision explicitly only if automatic photo drafting is selected.
 
 Daily workflow
 
@@ -189,17 +187,11 @@ Fees messages notifications and local intake
 
 Record a fee line or waiver
 
-Open the saved request’s existing fee controls. Enter the description, adopted schedule/source basis and exact amount in dollars and cents. For example, a synthetic line can use description “Synthetic reproduction,” basis “Fictional test schedule” and amount 12.50. Save and reopen the request. Inspect fee_line_items, fee_status and the resulting estimate. The native line validator accepts positive exact cents; additional fractional cents, negative values and a zero line are refused.
+Open the saved request’s existing fee controls. Enter the description, adopted schedule/source basis and exact amount in dollars and cents. Save and reopen the request. Inspect the fee line items, fee status and the resulting estimate. The native line validator accepts positive exact cents; additional fractional cents, negative values and a zero line are refused.
 
 To waive the request fee, record the actual waiver reason and save through the waiver control. Reopen the request and confirm waived status and the zero-dollar waiver explanation. Adding a later line preserves the waiver in the current workflow; do not assume it reinstates a payable balance. These are Records workflow amounts and decisions, not an official permit-fee calculator or payment service.
 
-A trusted native client uses records_domain_request with operation: 'apply', the real request_id, and action/payload fields from the fragments below at the same level as operation and request_id. Examples of command payloads follow; IDs and permissions still come from the signed-in synthetic account.
-
-    {"action":"add-records-fee-line","payload":{"feeLineDescription":"Synthetic reproduction","feeScheduleBasis":"Fictional test schedule","feeLineAmount":"12.50"}}
-
-    {"action":"waive-records-fee","payload":{"feeWaiverReason":"Synthetic public-interest exercise"}}
-
-Use the exact outer apply contract in the API reference rather than sending these command fragments to an arbitrary URL. After either operation, read the request again; a saved amount does not approve or fulfill the response.
+Command payload examples are in the Records API reference. After either operation, read the request again; a saved amount does not approve or fulfill the response.
 
 Save staff and requester messages
 
@@ -211,7 +203,7 @@ Administrators use the existing /notifications/templates create/list/update API 
 
 The existing delivery function is app.notifications.smtp_delivery.deliver_queued_notifications(session). A technical operator invokes it only in the matching configured application environment, with an application-owned async session. It processes queued email entries, commits sent or failed status, and returns counts. Missing SMTP configuration returns reason: smtp_not_configured. Missing rendered subject/body or recipient is a failure, not delivery.
 
-SMTP settings are SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL and SMTP_USE_TLS. Keep secrets in protected process configuration. Inspect the actual setting names/defaults in that reference before selecting a mail server. This beta has no automatic failed-entry retry or native “Retry email” button: failed rows are not selected by the queued-only delivery loop. Preserve errors and resolve the cause through the owning deployment’s supported process; do not invent a retry or reset database rows by hand. The native notification “sent” acknowledgement is not an SMTP transmission receipt. External mail remains a separately selected deployment configuration, not a requirement to send email during synthetic development.
+SMTP settings are SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_EMAIL and SMTP_USE_TLS. Keep secrets in protected process configuration. Inspect the actual setting names/defaults in that reference before selecting a mail server. This beta does not retry a failed email automatically and has no native “Retry email” button; failed rows are not sent again by the queued delivery loop. Preserve the error and resolve the cause through the supported process. The native notification “sent” acknowledgement is not an SMTP transmission receipt. External mail remains a separately selected deployment configuration, not a requirement to send email during synthetic development.
 
 Exercise existing local public intake and tracking
 
@@ -221,17 +213,17 @@ This is the existing local contract, not a new internet portal deployment. Under
 
 Retain the returned tracking information privately. POST /desktop/v1/public/lookup requires both trackingNumber and matching requesterContact; it returns the permitted public status rather than staff notes. /desktop/v1/public/messages additionally requires publicRequestMessage. Read the status/response detail and treat a portal-mode or identity refusal as a refusal. Do not remove that gate, expose tracking/contact values in logs or assume that changing PORTAL_MODE commissions a public website. Named staff still use their own authenticated workspace.
 
-Source contracts: app/desktop_bridge/schemas.py, app/requests/workflow.py, notification service/router/SMTP delivery, and the public desktop bridge routes. Full outer command shapes and endpoint authentication remain in the Records API reference.
+Source contracts: the Records desktop bridge schemas and request workflow, notification service/router/SMTP delivery, and the public desktop bridge routes. Full outer command shapes and endpoint authentication remain in the Records API reference.
 
 Technical specifications
 
 Runtime and storage
 
-The 1.9.1.1 physical Station camera and microphone test applies only to that historical release. Current Windows 1.13.0.1 acceptance is documented in the release summary. Its native shell uses Rust 2021, Tauri 2 and Microsoft WebView2; browser assets are JavaScript built with Vite 8.1.6. This describes the native desktop frontend; Station has a separate React operator, specified below or in its product manual. Canonical business workflows use bundled CPython 3.13.5, FastAPI, Pydantic, SQLAlchemy and Alembic, with PostgreSQL 17 / PostGIS and managed original files. Bundled dependency versions are recorded with the release evidence. Package minimum Python requirements can differ from the bundled executable; the metadata reference preserves both. No stack rewrite is implied by the beta label.
+The 1.9.1.1 physical Station camera and microphone test applies only to that historical release. Current Windows 1.13.0.1 acceptance is documented in the release summary. Its native shell uses Rust 2021, Tauri 2 and Microsoft WebView2; browser assets are JavaScript built with Vite 8.4.2. This describes the native desktop frontend; Station has a separate React operator, specified below or in its product manual. Canonical business workflows use bundled CPython 3.13.5, FastAPI, Pydantic, SQLAlchemy and Alembic, with PostgreSQL 17 / PostGIS and managed original files. Bundled dependency versions are recorded with the release evidence. Package minimum Python requirements can differ from the bundled executable; the metadata reference preserves both. No stack rewrite is implied by the beta label.
 
 The native transport is fixed to loopback 127.0.0.1:15480; PostgreSQL uses the configured local runtime port (default 15432). Optional local model service defaults to 127.0.0.1:15434. Those are deployment defaults, not internet endpoints. The runtime has health, module and readiness endpoints; readiness is stronger than process existence. The task queue is the existing local Core task infrastructure, not an assertion that a separate Redis service is required for this desktop composition.
 
-The default native profile is %LOCALAPPDATA%\CivicSuite; the historical directory name remains part of compatibility. Do not rename it to Townlight. A configured TOWNLIGHT_PROFILE_ROOT must be absolute. Local configuration and secrets live under that profile; protected managed files and database state must be backed up coherently. Source/runtime identity is distinct from a product’s display label.
+The default native profile is the application-data folder Townlight creates for your Windows account; the historical directory name remains part of compatibility. Do not rename it. A configured TOWNLIGHT_PROFILE_ROOT must be absolute. Local configuration and secrets live under that profile; protected managed files and database state must be backed up coherently. Source/runtime identity is distinct from a product’s display label.
 
 Data and consistency
 
@@ -249,7 +241,7 @@ Configuration and administration
 
 Native deployment configuration
 
-Use Setup, Settings and System Health for supported staff operation. Administrators provision folders, backup storage, named accounts and the city profile. Select inspections-preview for the bounded desktop composition, including Access and Notice. Station remains a separate service boundary. Do not use a standalone product’s demo server as a substitute for the installed workspace.
+Use Setup, Settings and System Health for supported staff operation. Administrators provision folders, backup storage, named accounts and the city profile. Select the profile labeled Townlight Inspections candidate (it installs all 22 modules) for the bounded desktop composition, including Access and Notice. Station remains a separate service boundary. Do not use a standalone product’s demo server as a substitute for the installed workspace.
 
 Technical deployments use TOWNLIGHT_PRODUCT_PROFILE, TOWNLIGHT_PROFILE_ROOT, DATABASE_URL, TOWNLIGHT_RUNTIME_PORT, PORTAL_MODE and the runtime-managed secret files. Treat database URLs and native session proofs as secrets. The installed native domain runtime explicitly refuses non-loopback binding. PORTAL_MODE=private is the accepted posture; changing it does not by itself commission an internet portal, authentication provider or reverse proxy.
 
@@ -286,7 +278,7 @@ Trusted local HTTP example
 
 An administrator/developer can inspect an already-configured isolated runtime from a trusted local process. This PowerShell example reads the signed-in synthetic profile’s existing proof into memory; it does not create a user, seed a session, reveal the proof in output or bypass a permission check. Do not use real city data in development examples. A read response does not prove approval or publication.
 
-    $profilePath = Join-Path $env:LOCALAPPDATA 'CivicSuite'
+    $profilePath = '<your Townlight native profile folder>'
     $sessionPath = Join-Path $profilePath 'config\local-session.json'
     $session = Get-Content -LiteralPath $sessionPath -Raw | ConvertFrom-Json
     $headers = @{ 'X-Townlight-Session' = $session.session_hash }
@@ -297,7 +289,7 @@ A synthetic write with subsequent readback
 
 This example demonstrates the existing Meetings HTTP contract in an isolated exercise. It is intentionally fictional. It does not start a service. Its authentication setup is included so it can be run independently under the signed-in synthetic account. If a write times out, inspect current records before repeating it.
 
-    $profilePath = Join-Path $env:LOCALAPPDATA 'CivicSuite'
+    $profilePath = '<your Townlight native profile folder>'
     $sessionPath = Join-Path $profilePath 'config/local-session.json'
     $session = Get-Content -LiteralPath $sessionPath -Raw | ConvertFrom-Json
     $headers = @{ 'X-Townlight-Session' = $session.session_hash }
@@ -325,7 +317,7 @@ MCP and automation boundary
 
 No direct product MCP server is exposed by the accepted Townlight desktop or Station boundary. Do not configure an invented townlight mcp command or assume an AI client has staff permissions. The integration surfaces for this beta are native IPC, the documented HTTP APIs, source bundle imports, exact exports and the existing Station CLI.
 
-The bundled transcription code includes a TextFlowKit MCP adapter as a separate source capability. It offers job-based transcribe_media, get_transcript, list_jobs, get_job_status and export_transcript, and additional tools declared in that adapter. It uses stdio first and optional Streamable HTTP, with the MCP SDK as an optional extra. It is not automatically launched, authenticated as Townlight staff or accepted as a Townlight product MCP deployment. This documentation does not add such a service.
+The bundled transcription code includes a optional transcription adapter as a separate source capability. It offers job-based transcribe_media, get_transcript, list_jobs, get_job_status and export_transcript, and additional tools declared in that adapter. It uses stdio first and optional Streamable HTTP, with the MCP SDK as an optional extra. It is not automatically launched, authenticated as Townlight staff or accepted as a Townlight product MCP deployment. This documentation does not add such a service.
 
 For a transcription client already provisioned separately, an illustrative tool call is:
 
@@ -381,7 +373,9 @@ Troubleshooting
 
 Verified workflows and limits
 
-The table records selected synthetic workflows from the original Windows 1.6.0.1 Beta 1 Sandbox run. Station’s later delivery has separate Windows 1.6.0.1 acceptance. See the Windows 1.8.0.1 acceptance summary for the workflows and upgrade path exercised on the previous 1.8.0.1 MSI.
+Earlier release: Windows 1.6.0.1 Beta 1
+
+The table lists selected synthetic workflows recorded in the original Windows 1.6.0.1 Beta 1 Sandbox run. Station’s later delivery had separate Windows 1.6.0.1 acceptance. The Windows 1.8.0.1 acceptance summary recorded the workflows and upgrade path exercised on the previous 1.8.0.1 MSI.
 
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Product                 Recorded result         Precisely exercised
@@ -390,7 +384,7 @@ The table records selected synthetic workflows from the original Windows 1.6.0.1
 
   ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
-The Windows 1.8.0.1 acceptance covers the tested installation paths and selected synthetic workflows, including Boards & Commissions, Contracts, and Procurement. Earlier results apply to their original builds. City field acceptance, physical equipment and network commissioning, Station automatic provisioning, and comprehensive UI and role coverage remain outside the 1.8.0.1 checks.
+The Windows 1.8.0.1 acceptance covered the tested installation paths and selected synthetic workflows, including Boards & Commissions, Contracts, and Procurement. Earlier results applied to their original builds. City field acceptance, physical equipment and network commissioning, Station automatic provisioning, and comprehensive UI and role coverage were outside the 1.8.0.1 checks.
 
 Terms of service and license
 
@@ -402,7 +396,7 @@ Software license and rights
 
 Current Townlight-owned distributions identified in this release use Apache-2.0 for code and CC BY 4.0 for documents. The full license is supplied with this documentation and with the source companion. The license governs rights to run, copy, modify and convey the covered software; these operational terms do not add restrictions to those rights. Historical grants and dependency licenses retain their own terms. CivicCast remains a separate product and is not relicensed by this documentation work.
 
-When conveying covered software, retain applicable notices and provide the corresponding source and installation/build information required by the license. For a modified version supporting remote network interaction, follow section 4’s notice requirement. The companion archive identifies the source for this release; a link to a different public branch is not a substitute for the matching source. Read the supplied license for the complete conditions. See the Apache License 2.0.
+When conveying covered software, retain applicable notices and provide the corresponding source and installation/build information required by the license. For a modified version you redistribute, include a copy of the License and retain the required notices, as section 4 of the Apache License, Version 2.0 describes. The companion archive identifies the source for this release; a link to a different public branch is not a substitute for the matching source. Read the supplied license for the complete conditions. See the Apache License 2.0.
 
 Data ownership and access
 
@@ -430,7 +424,7 @@ Use the project’s existing SUPPORT and SECURITY guidance for its matching repo
 
 Ending a beta exercise and document changes
 
-When an organization ends testing, it controls retention/export and removes access according to its policy. Uninstall may retain data; back up and inspect the selected removal options. Ending an exercise does not revoke rights already granted by the applicable license. Later software/documentation versions must identify their changed candidate and scope; historical receipts retain their original identities. These terms do not claim that a city has accepted a contract merely by reading a manual.
+When an organization ends testing, it controls retention/export and removes access according to its policy. Uninstall may retain data; back up and inspect the selected removal options. Ending an exercise does not revoke rights already granted by the applicable license. Later software/documentation versions must identify their changed release and scope; historical receipts retain their original identities. These terms do not claim that a city has accepted a contract merely by reading a manual.
 
 Glossary
 
@@ -441,7 +435,7 @@ Glossary
 
   Canonical record                    The owning product’s retained identity and saved version, rather than an editable copied label.
 
-  Composition                         The selected set of desktop modules; inspections-preview, the profile Windows 1.13.0.1 installs, includes all 22 modules.
+  Composition                         The selected set of desktop modules; the profile labeled Townlight Inspections candidate (it installs all 22 modules) is the profile Windows 1.13.0.1 installs.
 
   Corresponding source                The source/build material matching the delivered covered program, subject to its license.
 
@@ -529,15 +523,15 @@ The resident portal is deployed separately. See the Townlight Portal Guide for i
 
 Source package installation
 
-Use locally built wheels from the exact component sources in the corresponding-source companion and verify their hashes. Do not relabel historical release assets. Installation of these Python packages is a developer/package check; the signed Windows MSI and its installed acceptance remain separate.
+Use locally built wheels from the exact component sources in the corresponding-source companion and verify their hashes. Do not relabel historical release assets. **Developer and package-maintainer check only.** Installing these Python packages from locally built wheels is a developer/package check; the signed Windows MSI and its installed acceptance remain separate.
 
 In a new Windows virtual environment, replace the example wheel-directory path with your locally built wheel directory from the matching pinned source and verify its SHA256 manifest:
 
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
-    $candidateWheels = (Resolve-Path 'C:\path\to\candidate-wheels').Path
-    python -m pip install (Join-Path $candidateWheels 'townlight_core-1.3.0.dev4-py3-none-any.whl')
-    python -m pip install (Join-Path $candidateWheels 'townlight_records-1.8.3-py3-none-any.whl')
+    $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
+    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev4-py3-none-any.whl')
+    python -m pip install (Join-Path $wheelDir 'townlight_records-1.8.3-py3-none-any.whl')
     python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 
 Expected principal import: townlight_records; expected distribution version: 1.8.3. For standalone component workflow testing, use a fresh empty database and profile. These component commands do not perform a Windows MSI upgrade. See First run for the supported Windows upgrade.
@@ -548,11 +542,11 @@ Current owned code is Apache-2.0. Preserve full license, matching corresponding 
 
 Earlier documentation
 
-Previous editions are retained under docs/history/pre-townlight-beta-1/. They describe their original software and license grants. Use the current manual for Townlight for Windows 1.13.0.1.
+Earlier editions are retained in the repository history folder. They describe their original software and license grants. Use the current manual for Townlight for Windows 1.13.0.1.
 
 Public meeting portal (separately deployed beta)
 
-Townlight’s separately deployed portal can publish a reviewed Meetings archive with an explicitly selected, verified Records release copy of the matching completed Station recording. Staff must separately approve publication; fulfilling a Records request does not make the copy public. Review public text and the selected file, then use the Wagtail superuser publication form. Explicit withdrawal hides the published meeting and file. An unsuccessful sync preserves the previous publication. Keep the private original and never expose the native session proof. See the portal guide for staff steps, setup, API, recovery and source obligations.
+Townlight’s separately deployed portal can publish a reviewed Meetings archive with an explicitly selected, verified Records release copy of the matching completed Station recording. Staff must separately approve publication; fulfilling a Records request does not make the copy public. Review public text and the selected file, then use the portal publication form. Explicit withdrawal hides the published meeting and file. An unsuccessful sync preserves the previous publication. Keep the private original and never expose the native session proof. See the portal guide for staff steps, setup, API, recovery and source obligations.
 
 Windows 1.9.2.1 includes the shared Windows host publisher; the separately deployed Townlight Portal server remains outside the MSI. Every packet or recording selection requires separate explicit approval, and delivery, correction or withdrawal is confirmed in Meetings. Fulfilling a Records request alone does not make it public.
 
