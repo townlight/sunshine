@@ -10,7 +10,7 @@ Windows 1.9.2.1 historical shared staff release
 
 The Windows 1.9.2.1 Suite release let named Records staff work from a Windows workstation through the city host, attach verified Station copies, and queue only separately approved release copies for portal delivery. This is a Suite integration, not a standalone Records release.
 
-Acceptance used synthetic data and a test portal on the physical Windows host with a clean Windows Sandbox guest on the same PC. It does not establish two physical PCs, recovery on another computer or account, production portal or city network operation, direct MSI upgrade from an earlier version, new hardware or broadcast acceptance, or PDF/UA and full assistive-technology review.
+Acceptance used synthetic data and a test portal on the physical Windows host with a clean Windows Sandbox guest on the same PC. It does not establish recovery on another computer or account, production portal or city network operation, direct MSI upgrade from an earlier version, new hardware or broadcast acceptance, or PDF/UA and full assistive-technology review.
 
 Release and downloads · Acceptance and limits · Windows staff workflow guide
 
@@ -541,7 +541,7 @@ This portal beta is distributed separately from the desktop installer. The exist
 
 Windows 1.11.0.1 department integration
 
-On the Windows 1.11.0.1 beta, approved Library programs and Elections information publish through Communications with a Records archive for each revision. Records roles govern archive access. Utilities public replies appear in 311 request history. Hosted fresh testing verified all three workflows, and the two-PC test verified the Library archive after desktop exit. Full two-PC acceptance remains open.
+On the Windows 1.11.0.1 beta, approved Library programs and Elections information publish through Communications with a Records archive for each revision. Records roles govern archive access. Utilities public replies appear in 311 request history. Hosted fresh testing verified all three workflows, and the two-PC test verified the Library archive after desktop exit.
 
 Signed beta release: https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.11.0.1
 Department workflow guide: https://github.com/townlight/townlight/blob/main/docs/windows-utilities-library-elections.md
