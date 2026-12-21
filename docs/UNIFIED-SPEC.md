@@ -11,9 +11,9 @@ this changed candidate. The approved naming/fresh-install decisions supersede
 its old distribution, import and upgrade assumptions.
 
 Use the [current operating manual](../USER-MANUAL.md) for the bounded Windows
-workflow and its deployment limits. The [current API reference](beta-1/api/records.html)
+workflow and its deployment limits. The [current API reference](https://townlight.github.io/api/records.html)
 and [generated OpenAPI schema](openapi.json) describe the current source routes;
-the [source inventory](beta-1/reference/index.html) identifies the inspected files.
+the [source inventory](https://townlight.github.io/reference/) identifies the inspected files.
 The [README](../README.md) provides exact local-wheel installation instructions.
 
 The native Windows product and the standalone Compose deployment have different
