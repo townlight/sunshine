@@ -1,0 +1,16 @@
+{
+  "id": "ma_public_records",
+  "state": "MA",
+  "title": "Massachusetts public records, 10 business days",
+  "days": 10,
+  "day_kind": "business_day",
+  "day_one_words": "First business day after the receipt date. A request that arrives on a Saturday, Sunday, legal holiday, or a day the office is unexpectedly closed is received on the next business day.",
+  "outside_limit_days": 25,
+  "outside_limit_words": "25 business days, and only when the town answered in writing within 10 business days. After that, later only by agreement with the requester or by a supervisor's extension.",
+  "extension": "The supervisor of public records may extend the time, or the town and the requester may agree in writing to a later time.",
+  "citation": "M.G.L. c. 66 s. 10; 950 CMR 32.03(3), 32.06(2)",
+  "law_url": "https://malegislature.gov/Laws/GeneralLaws/PartI/TitleX/Chapter66/Section10",
+  "rule_url": "https://www.law.cornell.edu/regulations/massachusetts/950-CMR-32-06",
+  "checked_on": "2026-12-22",
+  "notes": "The law is silent on the time of day a request arrives and on unexpected office closings. Where the law is silent this counter takes the earlier date, unless the town sets a cutoff or closed dates. The outside limit counts business days from day 1, the same start as the 10-day count."
+}

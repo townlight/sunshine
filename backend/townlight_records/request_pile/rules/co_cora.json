@@ -1,0 +1,15 @@
+{
+  "id": "co_cora",
+  "state": "CO",
+  "title": "Colorado Open Records Act, 3 working days",
+  "days": 3,
+  "day_kind": "working_day",
+  "day_one_words": "First working day after receipt (C.R.S. 2-4-108(1)).",
+  "outside_limit_days": null,
+  "outside_limit_words": "",
+  "extension": "May be extended by at most 7 working days, only for the reasons listed in the law, with a written finding inside the 3 working days.",
+  "citation": "C.R.S. 24-72-203(3)(b)",
+  "law_url": "https://colorado.public.law/statutes/crs_24-72-203",
+  "checked_on": "2026-12-22",
+  "notes": "The law is silent on the time of day a request arrives and on days the office is unexpectedly closed. Where the law is silent this counter takes the earlier date, unless the town sets a cutoff or closed dates."
+}

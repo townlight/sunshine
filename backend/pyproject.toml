@@ -50,6 +50,9 @@ markers = [
 [tool.setuptools.packages.find]
 include = ["townlight_records*"]
 
+[tool.setuptools.package-data]
+"townlight_records.request_pile" = ["rules/*.json"]
+
 [tool.ruff]
 target-version = "py312"
 line-length = 100

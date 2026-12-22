@@ -1,0 +1,15 @@
+{
+  "id": "co_criminal_justice",
+  "state": "CO",
+  "title": "Colorado criminal justice records, 3 working days to set a time to inspect",
+  "days": 3,
+  "day_kind": "working_day",
+  "day_one_words": "First working day after receipt (C.R.S. 2-4-108(1)).",
+  "outside_limit_days": null,
+  "outside_limit_words": "",
+  "extension": "No extension is allowed in this section.",
+  "citation": "C.R.S. 24-72-303(3)",
+  "law_url": "https://colorado.public.law/statutes/crs_24-72-303",
+  "checked_on": "2026-12-22",
+  "notes": "This section gives 3 working days to set a time to inspect records in use or in storage. The law is silent on the time of day a request arrives and on days the office is unexpectedly closed. Where the law is silent this counter takes the earlier date, unless the town sets a cutoff or closed dates."
+}
