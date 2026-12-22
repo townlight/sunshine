@@ -1,0 +1,10 @@
+{
+  "department": "City Clerk",
+  "email": "monica.vargas@example.com",
+  "form": "Public Records Request",
+  "name": "Monica Vargas",
+  "phone": "970-555-0140",
+  "request": "Request for public records (the month of May 2027): all liquor license applications and renewals from the month of May 2027; all ordinances and resolutions adopted in the month of May 2027; all annexation, easement and subdivision files from the month of May 2027; all body camera index and retention records from the month of May 2027; all arrest and accident reports from the month of May 2027; all budgets and payment registers from the month of May 2027; all records about Juniper Way Street Reconstruction during the month of May 2027; all correspondence about 1420 Juniper Way during the month of May 2027.\nPlease include all responsive documents from every office that may hold them and provide an index if records are withheld.",
+  "submitted_at": "2027-10-13T09:53:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

@@ -190,7 +190,7 @@ def render_list(style: str, items: list[str]) -> str:
         lines = []
         for i, item in enumerate(items, 1):
             lines.append(f"{i}. {item}")
-            lines.append("   - any attachments, drafts or emails about this item")
+            lines.append("   - any attachments or drafts for this item")
         return "\n".join(lines)
     return "\n".join(items)
 

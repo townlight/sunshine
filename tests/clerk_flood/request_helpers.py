@@ -448,9 +448,12 @@ def _build_broad(profile: dict, world: dict, topic_book: TopicBook, shared: dict
                 text = text.replace(token, value)
         text = text.replace("{period}", period_label)
         item_texts.append(text)
+        all_records = bool(item.get("all_records"))
         queries.append({"kinds": list(item["kinds"]), "refs": refs,
                         "period": [period[0].isoformat(), period[1].isoformat()]})
-        answers.update(topic_book.find_docs(item["kinds"], refs, period))
+        if all_records:
+            queries[-1]["all_records"] = True
+        answers.update(topic_book.find_docs(item["kinds"], refs, period, all_records=all_records))
     ordered = sorted(answers)
     body = render_broad(style, item_texts, period_label)
     signature = json.dumps(queries, sort_keys=True)

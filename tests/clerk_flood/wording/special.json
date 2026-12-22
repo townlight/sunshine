@@ -325,7 +325,7 @@
     ],
     "year_range": [
       {
-        "text": "Hola, solicito copias de las actas y registros municipales de {period}.",
+        "text": "Hola, solicito copias de las actas y agendas de las reuniones del gobierno municipal de {period}.",
         "asks": [
           "council_minutes",
           "council_agenda",
@@ -339,7 +339,7 @@
         "all_records": false
       },
       {
-        "text": "Buenos dias. Necesito los registros publicos del municipio correspondientes a {period}.",
+        "text": "Buenos dias. Necesito las actas, agendas y documentos de las reuniones del gobierno municipal correspondientes a {period}.",
         "asks": [
           "council_minutes",
           "council_agenda",
@@ -353,7 +353,7 @@
         "all_records": false
       },
       {
-        "text": "Solicito copias de los documentos y actas de {period}. Gracias por su ayuda.",
+        "text": "Solicito copias de las agendas y actas de las reuniones del gobierno municipal de {period}. Gracias por su ayuda.",
         "asks": [
           "council_minutes",
           "council_agenda",

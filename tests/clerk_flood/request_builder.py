@@ -454,7 +454,7 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             if key == "big":
                 topic = "personnel_records" if idx % 2 == 0 else "utility_billing"
             else:
-                topic = "water_records"
+                topic = "building_permits"
         if scenario == "spanish":
             mapping = spanish_map[key]
             pools = list(mapping)
@@ -475,13 +475,20 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             chosen_topic = topic
             instance = topic_book.choose_instance(topic, rng)
         topic = chosen_topic
+        owners = {a["address"]: a["owner"] for a in world["addresses"]}
+        for address, owner in owners.items():
+            # "My own record" needs a home: owners written as "M. Name" or "M. and J. Name".
+            if scenario == "own_record" and key == "small" and owner[1:2] == ".":
+                try:
+                    instance = topic_book.choose_unique_instance(topic, rng, used_keys, fixed_value=address)
+                    break
+                except ValueError:
+                    continue
         add_key(topic, instance)
         entries = wording[topic]
         entry = entries[(idx + 2) % len(entries)]
         slots = _instance_slots(instance)
         phrase = ref_phrase(instance["ref_pool"], instance["value"], instance["period_label"], instance.get("extra"))
-        if scenario == "own_record" and key == "small":
-            phrase = "the water department records"
         slots["ref_phrase"] = phrase
         extra: dict = {}
         sender_kind = ["resident", "reporter", "attorney", "business"][idx % 4]
@@ -500,6 +507,8 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             elif topic == "utility_billing" and instance["value"]:
                 acct = next((a for a in world["utility_accounts"] if a["number"] == instance["value"]), None)
                 sender = senders.new("resident", forced_name=acct["holder"] if acct else None)
+            elif topic == "building_permits":
+                sender = senders.new("resident", forced_name=owners[instance["value"]])
             else:
                 sender = senders.new("resident")
             extra["own_record"] = True

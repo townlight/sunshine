@@ -540,6 +540,13 @@ def test_near_misses_are_outside_groups_and_reworded(ci_sets) -> None:
             assert len(bodies) >= 2, group["group_id"]
 
 
+def test_keyword_table_reads_agendas_and_payment_registers() -> None:
+    from quality_gates_text import kinds_named_in_text
+    kinds = {"document_kinds": dict.fromkeys(["council_agenda", "council_minutes", "invoice", "payment_register"], 1)}
+    assert "council_agenda" in kinds_named_in_text("City Council agendas and minutes for May 2024", kinds)
+    assert kinds_named_in_text("all payment registers for 2024", kinds) == {"payment_register"}
+
+
 def _rows(data: dict, name: str) -> list[dict]:
     path = data["first"] / "truth" / f"{name}.jsonl"
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]

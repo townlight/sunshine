@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "peter.bemis@example.org",
+  "form": "Public Records Request",
+  "name": "Peter Bemis",
+  "phone": "413-555-0157",
+  "request": "Can you tell me how to report a broken streetlight on School Street? I don't need records, just the right contact.",
+  "submitted_at": "2027-08-03T04:17:00-04:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

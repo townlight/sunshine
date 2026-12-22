@@ -94,6 +94,9 @@ def finalize_specs(profile: dict, world: dict, topic_book, specs: list[dict],
         period = spec.get("period")
         asks = _resolve_asks(meta, topic, topic_map) if meta is not None else []
         all_records = bool(meta.get("all_records")) if meta is not None else False
+        if meta is not None and meta.get("asks") == "topic" and ref_pool == "project":
+            # "The project records for X" means every kind of record that names X.
+            asks, all_records = sorted(profile["document_kinds"]), True
         spec["_asks"] = asks
         spec["_all_records"] = all_records
         period_clue = _period_clue(body, spec)
@@ -106,8 +109,6 @@ def finalize_specs(profile: dict, world: dict, topic_book, specs: list[dict],
             spec["_all_records"] = False
             spec["_asks"] = sorted({k for q in spec.get("_answer_queries", [])
                                     for k in q.get("kinds", [])})
-            for query in spec.get("_answer_queries", []):
-                query.pop("all_records", None)
             continue
 
         thing_clue = None

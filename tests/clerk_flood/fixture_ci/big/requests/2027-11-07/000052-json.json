@@ -1,10 +1,10 @@
 {
   "department": "Building and Permitting",
-  "email": "olivia.sanchez@example.net",
+  "email": "hector.jennings@example.org",
   "form": "Public Records Request",
-  "name": "Olivia Sanchez",
-  "phone": "970-555-0184",
-  "request": "Please send me any permit numbers, inspection outcomes, and stop-work notices issued for my neighbor's place, 1230 Juniper Way during July through December 2023. I am the owner and I misplaced my copies.",
-  "submitted_at": "2027-11-07T01:30:00-06:00",
+  "name": "Hector Jennings",
+  "phone": "970-555-0126",
+  "request": "I represent a lender reviewing the place at 1420 Juniper Way. Please produce all building permit and inspection records for that property for the 2021-2023 period, including any open violations noted by an inspector.",
+  "submitted_at": "2027-11-07T10:05:00-07:00",
   "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
 }

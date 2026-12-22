@@ -1,0 +1,10 @@
+{
+  "department": "Elections",
+  "email": "oscar.alvarez@example.org",
+  "form": "Public Records Request",
+  "name": "Oscar Alvarez",
+  "phone": "970-555-0143",
+  "request": "Hi, I am a voter. Please send the election filings and campaign finance reports for the month of January 2023.",
+  "submitted_at": "2027-09-24T16:56:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

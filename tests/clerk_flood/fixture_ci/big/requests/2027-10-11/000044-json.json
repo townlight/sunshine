@@ -1,0 +1,10 @@
+{
+  "department": "Library",
+  "email": "kendra.foster@example.org",
+  "form": "Public Records Request",
+  "name": "Kendra Foster",
+  "phone": "970-555-0174",
+  "request": "As a reporter I need the library board minutes and program statistics for January through June 2027, plus any policy changes discussed.",
+  "submitted_at": "2027-10-11T11:29:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "bernard.whitcomb@example.net",
+  "form": "Public Records Request",
+  "name": "Bernard Whitcomb",
+  "phone": "413-555-0163",
+  "request": "Hi, I lost my dog license receipt. Please send the license record and renewal for July through December 1999.",
+  "submitted_at": "2027-09-13T10:12:00-04:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

@@ -33,9 +33,11 @@ def kinds_named_in_text(text: str, profile: dict, world: dict | None = None) -> 
         for proj in world.get("projects", []):
             if proj.get("name"):
                 names.add(collapse_lower(proj["name"]))
+        names |= {collapse_lower(a["address"]) for a in world.get("addresses", [])}
         for name in sorted(names, key=lambda s: -len(s)):
             low = low.replace(name, " ")
     low = re.sub(r"\bcontracts? and fees\b|\bbid protest\b", " ", low)
+    spent = re.sub(r"\bpayment registers?\b", " ", low)
     present = set(profile.get("document_kinds", {}))
     found: set[str] = set()
 
@@ -53,7 +55,7 @@ def kinds_named_in_text(text: str, profile: dict, world: dict | None = None) -> 
         add("bid_package")
     if _rx(low, r"\bcontracts?\b|\bsigned agreement\b|\bcontract (?:award|amendment|records?)\b"):
         add("contract")
-    if _rx(low, r"\binvoices?\b|\bpay applications?\b|\bpayment records?\b|\bpayments?\b|"
+    if _rx(spent, r"\binvoices?\b|\bpay applications?\b|\bpayment records?\b|\bpayments?\b|"
                 r"\bpaid\b|\bpayment history\b|\bbackup cost\b|\bcost sheet\b"):
         add("invoice")
     if _rx(low, r"\bpurchase orders?\b|\bpo\b"):
@@ -66,9 +68,9 @@ def kinds_named_in_text(text: str, profile: dict, world: dict | None = None) -> 
         add("selectboard_minutes")
     if _rx(low, r"\btown meeting\b") and _rx(low, r"\bminutes?\b|\bmotions?\b|\bvot(?:e|es|ed)\b"):
         add("town_meeting_minutes")
-    if _rx(low, r"\bcouncil\b") and _rx(low, r"\badgendas?\b"):
+    if _rx(low, r"\bcouncil\b") and _rx(low, r"\bagendas?\b"):
         add("council_agenda")
-    if _rx(low, r"\bselectboard\b") and _rx(low, r"\badgendas?\b"):
+    if _rx(low, r"\bselectboard\b") and _rx(low, r"\bagendas?\b"):
         add("selectboard_agenda")
     if _rx(low, r"\bcouncil\b") and _rx(low, r"\bpackets?\b"):
         add("council_packet")
@@ -76,6 +78,16 @@ def kinds_named_in_text(text: str, profile: dict, world: dict | None = None) -> 
         add("selectboard_agenda")
     if _rx(low, r"\btown meeting\b") and _rx(low, r"\bwarrants?\b") or _rx(low, r"\bfinance committee\b"):
         add("town_meeting_warrant")
+    for kind, words in (("ordinance", r"\bordinances?\b"), ("budget", r"\bbudget (?:documents?|books?)\b"),
+                        ("payment_register", r"\bpayment registers?\b"),
+                        ("board_minutes", r"\bplanning board\b.*\bminutes\b"),
+                        ("board_agenda", r"\bplanning board\b.*\bagendas?\b"),
+                        ("board_packet", r"\bplanning board\b.*\bpackets?\b"),
+                        ("election_results", r"\belection results\b"),
+                        ("historical_record", r"\bhistorical commission\b"),
+                        ("council_on_aging_record", r"\bcouncil on aging\b")):
+        if _rx(low, words):
+            add(kind)
     if _rx(low, r"\bresolutions?\b"):
         add("resolution")
     if _rx(low, r"\bcouncil (?:votes?|updates?|reports?)\b"):
@@ -386,7 +398,9 @@ def gate_asked_kinds(root, requests: list[dict], docs: list[dict], groups: list[
         is_multi_item = req.get("topic") == "broad_records" or len(queries) > 1
         if is_multi_item:
             for kind in missing:
-                if any(query_has_doc(q, kind) for q in queries):
+                asked = any(kind in (q.get("kinds") or []) for q in queries)
+                if (any(query_has_doc(q, kind) for q in queries) if asked
+                        else any_doc(kind, req.get("requested_period"), None, None, None, False, False)):
                     problems.append((req["id"], "lacks kind", kind))
                     break
             continue

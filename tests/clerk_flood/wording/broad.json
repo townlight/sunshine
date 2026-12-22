@@ -13,7 +13,7 @@
       "min": 6, "max": 10
     },
     {
-      "intro": "To the records officer:\nI request all records described below for {period}, including emails, attachments, drafts and final versions:\n\n",
+      "intro": "To the records officer:\nI request all records described below for {period}, including attachments, drafts and final versions:\n\n",
       "list": "lettered",
       "outro": "\nI prefer digital copies organized by category. Thank you for your help with this.",
       "min": 9, "max": 14
@@ -43,7 +43,7 @@
       "min": 5, "max": 9
     },
     {
-      "intro": "Dear Records Officer,\n\nI am writing to request a complete set of records for {period}. I am looking for the following categories and any related correspondence:\n\n",
+      "intro": "Dear Records Officer,\n\nI am writing to request a complete set of records for {period}. I am looking for the following categories:\n\n",
       "list": "subbullets",
       "outro": "\nPlease waive fees if the response will be posted publicly. If fees are not waived, send an estimate first.",
       "min": 7, "max": 12
@@ -84,8 +84,8 @@
       {"text": "all body camera index and retention records from {period}", "kinds": ["bodycam_index"]},
       {"text": "all arrest and accident reports from {period}", "kinds": ["police_arrest", "police_accident"]},
       {"text": "all budgets and payment registers from {period}", "kinds": ["budget", "payment_register"]},
-      {"text": "all records about {project} during {period}", "kinds": ["resolution", "contract", "staff_email"]},
-      {"text": "all correspondence about {address} during {period}", "kinds": ["staff_email", "building_inspection"]},
+      {"text": "all records about {project} during {period}", "all_records": true, "kinds": ["invoice", "purchase_order", "contract", "bid_package", "resolution", "council_minutes", "council_agenda", "council_packet", "staff_email", "board_minutes", "board_agenda", "board_packet", "budget", "payment_register"]},
+      {"text": "all correspondence about {address} during {period}", "kinds": ["staff_email"]},
       {"text": "all records of payments to {vendor} in {period}", "kinds": ["invoice", "purchase_order", "contract"]}
     ],
     "small": [

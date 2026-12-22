@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "leonard.nye@example.com",
+  "form": "Public Records Request",
+  "name": "Leonard Nye",
+  "phone": "413-555-0141",
+  "request": "I am requesting a copy of my own record: the public meeting minutes, agendas and packets of the town for calendar year 2013. Please send it to me by email.",
+  "submitted_at": "2027-12-21T11:01:00-05:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

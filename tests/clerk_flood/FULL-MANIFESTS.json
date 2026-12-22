@@ -1,7 +1,7 @@
 {
   "big": {
     "documents": 6000,
-    "manifest_sha256": "31fe1e3ebc174a54b017476cca572ea26538bc6739d0545412ca0ae0a4ab6e0c",
+    "manifest_sha256": "89235f19a23973bd38c6f02a106152f7b4c5e32133fdc40baa866fe5ffb21277",
     "requests": 2400,
     "versions": {
       "Pillow": "13.0.0",
@@ -13,7 +13,7 @@
   },
   "small": {
     "documents": 1200,
-    "manifest_sha256": "686f39749d90560de95337d54ea77562bde21765a2be6307aad2804627527e15",
+    "manifest_sha256": "ad7a1e87ecbd1113ed1a0e45b88b83552621b0fa07042dedbd0a1a585da114bf",
     "requests": 240,
     "versions": {
       "Pillow": "13.0.0",
