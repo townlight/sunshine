@@ -321,6 +321,8 @@ def _make_spec(profile: dict, scenario: str, sender: dict, body: str, *, email_s
         "burst_id": None, "changes_target": None, "special_time": False,
         "_thing": thing, "_period_label": period_label,
         "_answer_queries": list(answer_queries or []),
+        "_text_clues": None, "_asks": [], "_all_records": False,
+        "_ref_pool": extra.get("_ref_pool"),
     }
     spec.update(extra)
     return spec
@@ -450,10 +452,9 @@ def _build_broad(profile: dict, world: dict, topic_book: TopicBook, shared: dict
                         "period": [period[0].isoformat(), period[1].isoformat()]})
         answers.update(topic_book.find_docs(item["kinds"], refs, period))
     ordered = sorted(answers)
-    listed = ordered[:50]
     body = render_broad(style, item_texts, period_label)
     signature = json.dumps(queries, sort_keys=True)
     return {"body": body, "period": period, "period_label": period_label,
-            "answers": listed, "answer_count": len(ordered),
+            "answers": ordered, "answer_count": len(ordered),
             "queries": queries, "thing": "broad:" + signature,
             "refs": {}, "topic": "broad_records"}

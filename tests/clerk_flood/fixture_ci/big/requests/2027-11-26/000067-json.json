@@ -1,0 +1,10 @@
+{
+  "department": "Police Department",
+  "email": "foundry.works.llc@example.org",
+  "form": "Public Records Request",
+  "name": "Foundry Works LLC",
+  "phone": "970-555-0189",
+  "request": "This request is made in the course of my business. I seek the police records for incident INC-C1-2023-0001 for the month of May 2027, and I intend to use the records commercially.",
+  "submitted_at": "2027-11-26T18:14:00-07:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

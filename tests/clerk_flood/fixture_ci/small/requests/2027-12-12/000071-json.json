@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "abigail.quimby@example.net",
+  "form": "Public Records Request",
+  "name": "Abigail Quimby",
+  "phone": "413-555-0142",
+  "request": "I need the records about the thing at the corner near the old store. Can you send those?",
+  "submitted_at": "2027-12-12T22:02:00-05:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

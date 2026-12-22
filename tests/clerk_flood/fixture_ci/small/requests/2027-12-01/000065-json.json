@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "grace.richards@example.org",
+  "form": "Public Records Request",
+  "name": "Grace Richards",
+  "phone": "413-555-0189",
+  "request": "I need the complete business certificate record for calendar year 1999: filings, renewals, owner names and dba changes.",
+  "submitted_at": "2027-12-01T13:11:00-05:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

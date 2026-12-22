@@ -1,10 +1,10 @@
 {
-  "department": "Town Clerk",
-  "email": "clara.farnsworth@example.org",
+  "department": "Building, Wiring and Plumbing Inspectors",
+  "email": "mabel.foster@example.org",
   "form": "Public Records Request",
-  "name": "Clara Farnsworth",
-  "phone": "413-555-0155",
-  "request": "I want the file on the house near the school, the one with the blue door. Thanks.",
+  "name": "Mabel Foster",
+  "phone": "413-555-0160",
+  "request": "Because of my disability, I used an AI writing tool to prepare this request. I ask for the permit and inspection records for 41 Mill Street for January through June 2015. Please email the records.",
   "submitted_at": "2027-11-27T20:32:00-05:00",
   "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
 }

@@ -49,7 +49,7 @@ LONG_KINDS = {
 STANDARD_CLAUSES: set[str] = set()
 
 
-def run_checks(root: Path) -> tuple[bool, list[str]]:
+def run_checks(root: Path, text_override: dict[str, str] | None = None) -> tuple[bool, list[str]]:
     from world import load_profile
 
     root = Path(root)
@@ -69,8 +69,13 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
     def body(req: dict) -> str:
         rid = req["id"]
         if rid not in body_cache:
-            body_cache[rid] = _request_body(root, req)
+            if text_override and rid in text_override:
+                body_cache[rid] = text_override[rid]
+            else:
+                body_cache[rid] = _request_body(root, req)
         return body_cache[rid]
+
+    request_texts = {req["id"]: body(req) for req in requests}
 
     def doc_text(doc: dict) -> str:
         return _strip_watermark(_doc_text(root, doc, text_cache))
@@ -283,7 +288,7 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
         if not rest:
             size_issues.append("no groups of size 2-6")
     status_issues = []
-    valid_status = {"planted", "partial", "none_exist", "needs_clarification", "not_a_request"}
+    valid_status = {"planted", "partial", "none_exist", "not_held", "needs_clarification", "not_a_request"}
     variants = _answer_variants(docs_by_id)
     for req in requests:
         status = req.get("answers_status")
@@ -293,6 +298,9 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
         answers = req.get("answer_document_ids") or []
         if status in {"planted", "partial"} and not answers:
             status_issues.append((req["id"], f"{status} with empty list"))
+            break
+        if status == "not_held" and answers:
+            status_issues.append((req["id"], "not_held with answers"))
             break
         if status == "partial":
             count = req.get("answer_document_count")
@@ -319,25 +327,33 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
             if not member_reqs:
                 status_issues.append((group["group_id"], "no members"))
                 break
-            first = member_reqs[0]
-            if first.get("answers_status") != "planted" or not first.get("answer_document_ids"):
-                status_issues.append((group["group_id"], "repeat group has no planted answers"))
-                break
             sigs = {tuple(sorted(r.get("answer_document_ids", []))) for r in member_reqs}
-            if len(sigs) != 1:
-                status_issues.append((group["group_id"], "repeat members do not share answer list"))
-                break
-            for member in member_reqs:
-                if member.get("answers_status") != first.get("answers_status"):
-                    status_issues.append((group["group_id"], "repeat members do not share answers_status"))
+            relation = group.get("relation")
+            if relation == "same_request":
+                if len(sigs) != 1:
+                    status_issues.append((group["group_id"], "same_request members do not share answer list"))
                     break
-            if status_issues:
+            elif relation == "same_matter":
+                if len(sigs) < 2:
+                    status_issues.append((group["group_id"], "same_matter needs different answer lists"))
+                    break
+            else:
+                status_issues.append((group["group_id"], "missing relation"))
                 break
     if not status_issues:
         for req in requests:
-            if (req.get("scenario") in {"near_miss", "burst"}
-                    and (req.get("answers_status") != "planted" or not req.get("answer_document_ids"))):
-                status_issues.append((req["id"], f"{req['scenario']} has no own answers"))
+            if (req.get("scenario") == "near_miss"
+                    and (req.get("answers_status") not in {"planted", "partial"}
+                         or not req.get("answer_document_ids"))):
+                status_issues.append((req["id"], "near_miss has no own answers"))
+                break
+            if (req.get("scenario") == "burst"
+                    and ((req.get("answers_status") in {"planted", "partial"}
+                          and not req.get("answer_document_ids"))
+                         or req.get("answers_status") in {"needs_clarification", "not_a_request"}
+                         or (req.get("answers_status") in {"not_held", "none_exist"}
+                             and req.get("answer_document_ids")))):
+                status_issues.append((req["id"], "burst has no own answers"))
                 break
             if req.get("scenario") == "unclear" and req.get("answers_status") != "needs_clarification":
                 status_issues.append((req["id"], "unclear should need clarification"))
@@ -390,6 +406,21 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
     report("gate14_wording_variety", ok14, detail14)
     ok15, detail15 = gate_paths_and_order(root, docs, requests)
     report("gate15_paths_and_order", ok15, detail15)
+
+    from quality_gates_text import (
+        gate_asked_kinds,
+        gate_same_text,
+        gate_text_clues,
+        gate_verbatim_copies,
+    )
+    ok16, detail16 = gate_same_text(requests, request_texts)
+    report("gate16_same_text_same_truth", ok16, detail16)
+    ok17, detail17 = gate_text_clues(requests, world, profile, request_texts)
+    report("gate17_text_clues", ok17, detail17)
+    ok18, detail18 = gate_verbatim_copies(requests, request_texts)
+    report("gate18_verbatim_copies", ok18, detail18)
+    ok19, detail19 = gate_asked_kinds(root, requests, docs, groups, world, profile, request_texts)
+    report("gate19_asked_kinds", ok19, detail19)
 
     # Gate 9: old tests cover the rest; nothing to measure here.
     lines.append("gate9_old_tests: covered by pytest tests/clerk_flood/test_clerk_flood.py")

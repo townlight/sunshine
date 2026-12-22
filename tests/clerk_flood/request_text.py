@@ -152,6 +152,8 @@ def ref_phrase(ref_pool: str, value: str | None, period_label: str, extra: dict 
         return f"the personnel file and pay records for {value}"
     if ref_pool == "case" and value:
         return f"the code enforcement file for case {value}"
+    if ref_pool == "year_range":
+        return "the public meeting minutes, agendas and packets of the town"
     return "the public records of the town"
 
 

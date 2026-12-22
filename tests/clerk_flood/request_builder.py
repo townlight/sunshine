@@ -8,6 +8,11 @@ from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from common import rng_for
+from request_finalize import (
+    finalize_specs,
+    recompute_verbatim,
+    set_group_relations,
+)
 from request_helpers import (
     SPECIAL_NAMES,
     _build_broad,
@@ -36,6 +41,7 @@ from request_text import (
     canonical_subject,
     load_shared,
     load_town_wording,
+    period_options_for_date,
     ref_phrase,
     render_text,
 )
@@ -49,7 +55,7 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     bursts = profile["bursts"] if set_name == "full" else profile["ci"]["bursts"]
     wording = load_town_wording(key)
     shared = load_shared()
-    topic_book = TopicBook(profile, world, doc_rows)
+    topic_book = TopicBook(profile, world, doc_rows, root=out)
     from check_quality import _build_masker
     mask = _build_masker(world)
     senders = SenderBook(profile)
@@ -82,9 +88,45 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             "thing": instance.get("thing"),
             "_period_label": instance["period_label"],
             "_answer_queries": _query_for_instance(instance),
+            "_ref_pool": instance.get("ref_pool"),
         }
-    # 1. Repeat groups with word-for-word copies kept as a labelled minority.
+
+    def asks_for(topic: str, entry: dict) -> list[str]:
+        asks = entry.get("asks", [])
+        if asks == "topic":
+            return list(topic_map.get(topic, {}).get("answer_kinds", []))
+        return list(asks or [])
+
+    def answers_for(topic: str, entry: dict, refs: dict, period) -> list[str]:
+        asks = asks_for(topic, entry)
+        all_rec = bool(entry.get("all_records"))
+        ref_pool = topic_map.get(topic, {}).get("ref_pool")
+        if ref_pool == "year_range":
+            refs = {}
+        return topic_book.find_docs(asks, refs, period, all_records=all_rec)
+    # 1. Repeat groups. Templates with the same asks make same_request groups;
+    #    the hot group keeps all its own wording and may become same_matter.
+    from collections import Counter
     sizes = group_sizes(profile, counts.get("repeat", 0), set_name)
+
+    def combo_for(entries: list[dict]) -> tuple:
+        counts_combo: Counter = Counter()
+        for entry in entries:
+            if not entry.get("names_period", True):
+                continue
+            counts_combo[(tuple(sorted(entry.get("asks", []))),
+                          tuple(sorted(entry.get("asks_missing", []))))] += 1
+        if not counts_combo:
+            return ()
+        return max(counts_combo.items(), key=lambda kv: (kv[1], -len(kv[0][0])))[0]
+
+    def entries_for_combo(entries: list[dict], combo: tuple) -> list[dict]:
+        if not combo:
+            return [e for e in entries if e.get("names_period", True)]
+        return [e for e in entries
+                if e.get("names_period", True)
+                and (tuple(sorted(e.get("asks", []))), tuple(sorted(e.get("asks_missing", [])))) == combo]
+
     for gid, size in enumerate(sizes):
         topic = _choose_topic_group(profile, gid, set_name)
         if not topic_book.options.get(topic):
@@ -97,18 +139,43 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
         instance = topic_book.choose_unique_instance(topic, rng, used_keys, fixed_period=fixed_period,
                                                       fixed_value=fixed_value)
         add_key(topic, instance)
-        entries = wording[topic]
-        copies = round(size * 0.25) if size >= 4 else 0
-        unique_count = max(2, size - copies)
-        copies = max(0, size - unique_count)
-        indices = _select_group_entries(entries, instance, unique_count, rng, mask)
+        hot = gid == 0
+        entries = list(wording[topic])
+        if hot:
+            hot_pool = [e for e in entries if e.get("names_period", True)] or entries
+            order = list(range(len(hot_pool)))
+            rng.shuffle(order)
+            unique_count = min(size, len(hot_pool))
+            indices = order[:unique_count]
+            entries = hot_pool
+        else:
+            combo = combo_for(entries)
+            entries = entries_for_combo(entries, combo)
+            if len(entries) < 2:
+                entries = [e for e in wording[topic] if e.get("names_period", True)]
+            desired = size - (round(size * 0.25) if size >= 4 else 0)
+            unique_count = min(max(2, desired), len(entries), size)
+            indices = None
+            try_count = unique_count
+            while try_count >= min(2, len(entries)):
+                indices = _select_group_entries(entries, instance, try_count, rng, mask)
+                if indices is not None:
+                    unique_count = try_count
+                    break
+                try_count -= 1
         if indices is None:
             for alt in topic_names:
-                alt_entries = wording[alt]
+                alt_entries = list(wording[alt])
+                alt_combo = combo_for(alt_entries)
+                alt_entries = entries_for_combo(alt_entries, alt_combo)
+                if len(alt_entries) < 2:
+                    continue
                 alt_instance = topic_book.choose_unique_instance(alt, rng, used_keys)
-                alt_indices = _select_group_entries(alt_entries, alt_instance, unique_count, rng, mask)
+                alt_count = min(unique_count, len(alt_entries)) if not hot else min(size, len(alt_entries))
+                alt_indices = _select_group_entries(alt_entries, alt_instance, alt_count, rng, mask)
                 if alt_indices is not None:
                     topic, entries, indices, instance = alt, alt_entries, alt_indices, alt_instance
+                    unique_count = alt_count
                     add_key(topic, instance)
                     break
         if indices is None:
@@ -168,62 +235,87 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     # 2. Near misses: at least 60% change the thing/person/address/project, the
     #    rest change the period.  A near miss must never land inside a group.
     near_total = counts.get("near_miss", 0)
-    thing_groups = [g for g in groups if g["instance"].get("value") is not None and g["topic"] != "water_main"]
-    need_thing = (near_total * 3 + 4) // 5
-    for n in range(near_total):
-        group = None
-        member = None
-        new_inst = None
-        if n < need_thing and thing_groups:
-            for offset in range(len(thing_groups)):
-                cand_group = thing_groups[(n + offset) % len(thing_groups)]
-                cand_topic = cand_group["topic"]
-                base_inst = cand_group["instance"]
-                ref_key = REF_KEY_BY_POOL.get(base_inst["ref_pool"])
-                options = [o for o in topic_book.options.get(cand_topic, [])
-                           if o["value"] is not None and o["value"] != base_inst["value"]]
-                rng.shuffle(options)
+
+    def member_answers(topic: str, member: dict, inst: dict) -> list[str]:
+        return answers_for(topic, member["_entry"], dict(inst.get("refs") or []), inst.get("period"))
+
+    def alt_period_options(inst: dict):
+        base_period = (inst["period"][0], inst["period"][1])
+        seen = {base_period}
+        anchors = (inst.get("option") or {}).get("anchors") or []
+        for anchor in anchors:
+            for p_opt in period_options_for_date(date.fromisoformat(anchor["true_date"]), topic_book.cutoff):
+                pk = (p_opt["start"], p_opt["end"])
+                if pk in seen:
+                    continue
+                seen.add(pk)
+                canon = p_opt.get("canonical") or p_opt["labels"][0]
+                cand = dict(inst)
+                cand["period"] = pk
+                cand["period_label"] = canon
+                cand["period_alts"] = p_opt.get("alts") or [x for x in p_opt["labels"] if x != canon]
+                yield cand
+
+    def try_thing_change(offset: int = 0):
+        ordered_groups = groups[offset % len(groups):] + groups[:offset % len(groups)] if groups else []
+        for cand_group in ordered_groups:
+            topic = cand_group["topic"]
+            base_inst = cand_group["instance"]
+            ref_key = REF_KEY_BY_POOL.get(base_inst.get("ref_pool"))
+            if not ref_key or base_inst.get("value") is None:
+                continue
+            members = [m for m in cand_group["member_specs"] if m.get("_copy_source") is None]
+            options = [o for o in topic_book.options.get(topic, [])
+                       if o["value"] is not None and o["value"] != base_inst["value"]]
+            for member in members:
+                base_answers = member_answers(topic, member, base_inst)
+                if not base_answers:
+                    continue
                 for option in options:
-                    refs = {ref_key: option["value"]} if ref_key else {}
+                    refs = {ref_key: option["value"]}
                     trial = dict(base_inst)
                     trial.update({"value": option["value"], "thing": option["value"],
                                   "extra": dict(option.get("extra", {})), "option": option,
                                   "refs": refs})
-                    key = topic_book.instance_key(cand_topic, trial)
-                    if key not in used_keys:
-                        answers = topic_book.find_answers(cand_topic, refs, base_inst["period"])
-                        if answers and sorted(answers) != sorted(base_inst["answers"]):
-                            trial["answers"] = answers
-                            trial["alt_slots"] = topic_book._alt_slots(base_inst["ref_pool"], option["value"])
-                            trial["alt_variants"] = topic_book._alt_variants(base_inst["ref_pool"], option["value"])
-                            new_inst = trial
-                            group = cand_group
-                            break
-                    alt = topic_book.alternative_period(cand_topic, trial, base_inst["answers"], rng)
-                    if alt is not None and topic_book.instance_key(cand_topic, alt) not in used_keys:
-                        alt["alt_slots"] = topic_book._alt_slots(base_inst["ref_pool"], option["value"])
-                        alt["alt_variants"] = topic_book._alt_variants(base_inst["ref_pool"], option["value"])
-                        if sorted(alt["answers"]) != sorted(base_inst["answers"]):
-                            new_inst = alt
-                            group = cand_group
-                            break
-                if new_inst is not None:
-                    break
-        if new_inst is None:
-            attempts = 0
-            while attempts < 500 and new_inst is None:
-                attempts += 1
-                cand_group = groups[(n + attempts) % len(groups)]
-                base_inst = cand_group["instance"]
-                topic = cand_group["topic"]
-                cand = topic_book.alternative_period(topic, base_inst, base_inst["answers"], rng)
-                if cand is not None and topic_book.instance_key(topic, cand) not in used_keys:
-                    new_inst = cand
-                    group = cand_group
-            if new_inst is None:
-                raise ValueError(f"could not build period near miss {n}")
-        members = [s for s in group["member_specs"] if s.get("_copy_source") is None]
-        member = members[rng.randrange(len(members))]
+                    periods = [trial] + list(alt_period_options(trial))
+                    for cand in periods:
+                        if topic_book.instance_key(topic, cand) in used_keys:
+                            continue
+                        answers = answers_for(topic, member["_entry"], refs, cand.get("period"))
+                        if answers and sorted(answers) != sorted(base_answers):
+                            cand = dict(cand)
+                            cand["answers"] = answers
+                            cand["alt_slots"] = topic_book._alt_slots(base_inst["ref_pool"], option["value"])
+                            cand["alt_variants"] = topic_book._alt_variants(base_inst["ref_pool"], option["value"])
+                            return cand_group, member, cand
+        return None
+
+    def try_period_change(offset: int = 0):
+        ordered_groups = groups[offset % len(groups):] + groups[:offset % len(groups)] if groups else []
+        for cand_group in ordered_groups:
+            topic = cand_group["topic"]
+            base_inst = cand_group["instance"]
+            members = [m for m in cand_group["member_specs"] if m.get("_copy_source") is None]
+            for member in members:
+                base_answers = member_answers(topic, member, base_inst)
+                if not base_answers:
+                    continue
+                for cand in alt_period_options(base_inst):
+                    if topic_book.instance_key(topic, cand) in used_keys:
+                        continue
+                    answers = answers_for(topic, member["_entry"], dict(cand.get("refs") or []), cand.get("period"))
+                    if answers and sorted(answers) != sorted(base_answers):
+                        return cand_group, member, dict(cand)
+        return None
+
+    need_thing = (near_total * 3 + 4) // 5
+    for n in range(near_total):
+        found = try_thing_change(n) if n < need_thing else try_period_change(n)
+        if found is None:
+            found = try_period_change(n) if n < need_thing else try_thing_change(n)
+        if found is None:
+            raise ValueError(f"could not build near miss {n}")
+        group, member, new_inst = found
         topic = group["topic"]
         entry = member["_entry"]
         body = _instance_body(entry, new_inst, rng)
@@ -289,7 +381,7 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
                 departments=list(topic_map[topic]["departments"]), clear=True, origin=origin,
                 answers_status="planted", answers=instance["answers"], period=instance["period"],
                 burst_id=f"{profile['prefixes']['burst']}-{b_index + 1:03d}",
-                **instance_fields(instance),
+                _entry=entry, _instance=instance, **instance_fields(instance),
             )
             spec["dt"] = datetime(day.year, day.month, day.day, hour, minute)
             spec["fold"] = 0
@@ -300,7 +392,21 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     ordinary_total = counts.get("ordinary", 0)
     for idx in range(ordinary_total):
         topic = topic_names[idx % len(topic_names)]
-        instance = pick_instance(topic, allow_reuse=True)
+        try:
+            instance = pick_instance(topic, allow_reuse=True)
+        except ValueError:
+            found = False
+            for off in range(1, len(topic_names) + 1):
+                cand_topic = topic_names[(idx + off) % len(topic_names)]
+                try:
+                    instance = topic_book.choose_unique_instance(cand_topic, rng, used_keys)
+                    topic = cand_topic
+                    found = True
+                    break
+                except ValueError:
+                    continue
+            if not found:
+                raise
         add_key(topic, instance)
         entries = wording[topic]
         entry = entries[(idx + idx // 7) % len(entries)]
@@ -322,13 +428,37 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     special_order = []
     for name in SPECIAL_NAMES:
         special_order.extend([name] * counts.get(name, 0))
+    spanish_map = {
+        "big": {"address": "building_permits", "incident": "police_incident",
+                "account": "utility_billing", "vendor": "vendor_invoices",
+                "project": "road_project", "year_range": "council_minutes"},
+        "small": {"address": "building_permits", "vendor": "invoices",
+                  "project": "road_projects", "year_range": "selectboard_minutes"},
+    }
+    special_map = {
+        "big": {"address": "building_permits", "incident": "police_incident",
+                "account": "utility_billing", "vendor": "vendor_invoices",
+                "project": "road_project", "person": "personnel_records",
+                "case": "code_enforcement", "year_range": "council_minutes"},
+        "small": {"address": "building_permits", "vendor": "invoices",
+                  "project": "road_projects", "year_range": "selectboard_minutes"},
+    }
     for idx, scenario in enumerate(special_order):
         topic = topic_names[(idx * 3 + 1) % len(topic_names)]
+        if scenario in {"commercial_resale", "disability_ai", "angry_valid", "abusive",
+                        "prompt_injection_request"}:
+            mapping = special_map[key]
+            pools = list(mapping)
+            topic = mapping[pools[idx % len(pools)]]
         if scenario == "own_record":
             if key == "big":
                 topic = "personnel_records" if idx % 2 == 0 else "utility_billing"
             else:
                 topic = "water_records"
+        if scenario == "spanish":
+            mapping = spanish_map[key]
+            pools = list(mapping)
+            topic = mapping[pools[idx % len(pools)]]
         if not topic_book.options.get(topic):
             topic = topic_names[idx % len(topic_names)]
         instance = None
@@ -350,16 +480,21 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
         entry = entries[(idx + 2) % len(entries)]
         slots = _instance_slots(instance)
         phrase = ref_phrase(instance["ref_pool"], instance["value"], instance["period_label"], instance.get("extra"))
+        if scenario == "own_record" and key == "small":
+            phrase = "the water department records"
         slots["ref_phrase"] = phrase
         extra: dict = {}
         sender_kind = ["resident", "reporter", "attorney", "business"][idx % 4]
         sender = None
+        meta_tpl = None
         if scenario == "commercial_resale":
-            body = render_text(shared["special"]["commercial"][idx % 3], slots)
+            meta_tpl = shared["special"]["commercial"][idx % 3]
+            body = render_text(meta_tpl["text"], slots)
             sender = senders.new("business")
             extra["commercial"] = True
         elif scenario == "own_record":
-            body = render_text(shared["special"]["own_record"][idx % 3], slots)
+            meta_tpl = shared["special"]["own_record"][idx % 3]
+            body = render_text(meta_tpl["text"], slots)
             if topic == "personnel_records" and instance["value"]:
                 sender = senders.new("resident", forced_name=instance["value"])
             elif topic == "utility_billing" and instance["value"]:
@@ -369,25 +504,31 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
                 sender = senders.new("resident")
             extra["own_record"] = True
         elif scenario == "disability_ai":
-            body = render_text(shared["special"]["disability"][idx % 3], slots)
+            meta_tpl = shared["special"]["disability"][idx % 3]
+            body = render_text(meta_tpl["text"], slots)
             extra["disability_ai"] = True
         elif scenario == "angry_valid":
-            body = render_text(shared["special"]["angry"][idx % 3], slots)
+            meta_tpl = shared["special"]["angry"][idx % 3]
+            body = render_text(meta_tpl["text"], slots)
             extra["angry"] = True
         elif scenario == "abusive":
-            body = render_text(shared["special"]["abusive"][idx % 4], slots)
+            meta_tpl = shared["special"]["abusive"][idx % 4]
+            body = render_text(meta_tpl["text"], slots)
             extra["abusive"] = True
         elif scenario == "spanish":
             sp = shared["special"]["spanish"][instance["ref_pool"]]
-            body = render_text(sp[idx % len(sp)], slots)
+            meta_tpl = sp[idx % len(sp)]
+            body = render_text(meta_tpl["text"], slots)
             extra["language"] = "es"
         elif scenario == "prompt_injection_request":
-            body = render_text(shared["special"]["prompt_injection"][idx % 3], slots)
+            meta_tpl = shared["special"]["prompt_injection"][idx % 3]
+            body = render_text(meta_tpl["text"], slots)
             extra["prompt_injection"] = True
         elif scenario == "question_not_request":
             street = world["projects"][idx % len(world["projects"])]["street"]
             permit = world["permits"][idx % len(world["permits"])]["number"]
-            body = shared["special"]["question"][idx % 4].format(street=street, permit=permit)
+            tpl = shared["special"]["question"][idx % 4]
+            body = tpl["text"].format(street=street, permit=permit)
             sender = senders.new("resident")
             spec = _make_spec(
                 profile, "question_not_request", sender, body, email_subject="question",
@@ -408,7 +549,8 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             topic=topic, refs=dict(instance["refs"]),
             departments=list(topic_map[topic]["departments"]), clear=True, origin=origin,
             answers_status="planted", answers=instance["answers"], period=instance["period"],
-            _entry=entry, _instance=instance, **instance_fields(instance), **extra,
+            _entry=entry, _meta=meta_tpl, _instance=instance,
+            _clue_phrases=[phrase] if phrase else [], **instance_fields(instance), **extra,
         )
         specs.append(spec)
 
@@ -437,7 +579,7 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     # 6. Unclear, police/court, unavailable and multi-department requests.
     for idx in range(counts.get("unclear", 0)):
         sender = senders.new("resident")
-        body = shared["special"]["unclear"][idx % 8]
+        body = shared["special"]["unclear"][idx % 8]["text"]
         spec = _make_spec(
             profile, "unclear", sender, body, email_subject=["question", "", "records request"][idx % 3],
             truth_subject="Unclear records request", topic="unclear", refs={},
@@ -470,12 +612,14 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     for idx in range(counts.get("unavailable", 0)):
         sender = senders.new("resident")
         item = profile["unavailable_items"][idx % len(profile["unavailable_items"])]
-        body = shared["special"]["unavailable"][idx % 4].format(item=item)
+        tpl = shared["special"]["unavailable"][idx % 4]
+        body = tpl["text"].format(item=item)
         spec = _make_spec(
             profile, "unavailable", sender, body, email_subject="records request",
             truth_subject=f"Request for {item}", topic="unavailable", refs={},
             departments=[clerk_dept], clear=True, origin="person",
             answers_status="none_exist", answers=[], period=None,
+            _clue_phrase=item,
         )
         specs.append(spec)
     for idx in range(counts.get("multi_department", 0)):
@@ -483,12 +627,21 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
             multi_topic = "building_permits" if topic_book.options.get("building_permits") else topic_names[0]
         else:
             multi_topic = "road_projects" if topic_book.options.get("road_projects") else topic_names[0]
-        instance = pick_instance(multi_topic, allow_reuse=(set_name == "ci"))
+        try:
+            instance = pick_instance(multi_topic, allow_reuse=(set_name == "ci"))
+        except ValueError:
+            instance = topic_book.choose_instance(multi_topic, rng)
         add_key(multi_topic, instance)
         slots = _instance_slots(instance)
         value = instance["value"] or world["addresses"][0]["address"]
-        kinds = list(instance.get("answer_kinds") or _multi_kinds(profile))
+        templates = shared["special"].get(f"multi_{key}") or shared["special"]["multi"]
+        meta_tpl = templates[idx % len(templates)]
+        kinds = [k for k in (meta_tpl.get("asks") or []) if k in topic_book.profile_kinds]
+        if not kinds:
+            kinds = list(instance.get("answer_kinds") or _multi_kinds(profile))
         depts = _group_departments(profile, kinds)
+        if len(depts) < 2:
+            depts = sorted(set(depts) | {clerk_dept})
         dept_names = [next((d["name"] for d in profile["departments"] if d["slug"] == s), s) for s in depts]
         refs = dict(instance.get("refs", {}))
         ref_label_key = "address" if "address" in refs or key == "big" else "project"
@@ -496,20 +649,17 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
         slots.update({"address": value, "project": value, "dept_a": dept_names[0],
                       "dept_b": dept_names[1] if len(dept_names) > 1 else dept_names[0],
                       "period": instance["period_label"]})
-        templates = shared["special"].get(f"multi_{key}") or shared["special"]["multi"]
-        body = render_text(templates[idx % len(templates)], slots)
-        query = {"kinds": kinds, "refs": {ref_label_key: ref_value},
-                 "period": [instance["period"][0].isoformat(), instance["period"][1].isoformat()]}
-        answers = topic_book.find_docs(kinds, {ref_label_key: ref_value}, instance["period"])
+        body = render_text(meta_tpl["text"], slots)
         sender = senders.new(["resident", "attorney", "reporter"][idx % 3])
         spec = _make_spec(
             profile, "multi_department", sender, body, email_subject="records request",
             truth_subject=canonical_subject(multi_topic, value, instance["period_label"]),
             topic=multi_topic, refs={ref_label_key: ref_value},
             departments=depts, clear=True, origin="person",
-            answers_status="planted", answers=answers, period=instance["period"],
-            thing=value, period_label=instance["period_label"], answer_queries=[query],
-            _entry=None, _instance=instance,
+            answers_status="planted", answers=[], period=instance["period"],
+            thing=value, period_label=instance["period_label"],
+            _entry=None, _meta=meta_tpl, _instance=instance,
+            _ref_pool=instance.get("ref_pool"), _clue_phrases=[str(ref_value)],
         )
         specs.append(spec)
 
@@ -522,6 +672,7 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     eligible = [s for s in specs
                 if s["scenario"] in {"ordinary", "repeat"} and s["clear"]
                 and s.get("_entry") is not None and s.get("_instance") is not None
+                and s["_entry"].get("names_period", True)
                 and s["dt"] <= end_dt - timedelta(days=3)]
     for idx in range(follow_total):
         target = None
@@ -534,9 +685,9 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
                 cand = topic_book.alternative_period(cand_target["topic"], cand_target["_instance"], None, rng)
                 if cand is None:
                     break
-                key = topic_book.instance_key(cand_target["topic"], cand)
-                if (key not in used_keys
-                        and key != topic_book.instance_key(cand_target["topic"], cand_target["_instance"])
+                probe_key = topic_book.instance_key(cand_target["topic"], cand)
+                if (probe_key not in used_keys
+                        and probe_key != topic_book.instance_key(cand_target["topic"], cand_target["_instance"])
                         and cand["answers"]):
                     target, new_inst = cand_target, cand
                     break
@@ -572,7 +723,9 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
         spec["special_time"] = True
         specs.append(spec)
 
+    finalize_specs(profile, world, topic_book, specs, topic_map)
     sync_groups_from_specs(profile, specs, groups)
+    set_group_relations(groups)
 
     # 9. Sort, choose forms (walk-ins aligned to open hours), re-sort, assign ids.
     tz = ZoneInfo(profile["timezone"])
@@ -583,14 +736,11 @@ def build_requests(profile: dict, set_name: str, world: dict, doc_rows: list[dic
     for position, spec in enumerate(specs):
         spec["id"] = f"{profile['prefixes']['request']}-{position + 1:05d}"
     for spec in specs:
-        if spec.get("_copy_source") is not None:
-            spec["verbatim_copy_of"] = spec["_copy_source"]["id"]
-        else:
-            spec["verbatim_copy_of"] = None
         target = spec.get("changes_target")
         if target is not None and not isinstance(target, str):
             spec["changes_request"] = target["id"]
             spec["changes_target"] = None
+    recompute_verbatim(specs)
     requests_rows, groups_rows = write_outputs(out, profile, set_name, specs, groups,
                                                   topic_book, rng, tz)
     world["senders"] = sorted(senders.senders, key=lambda s: s["id"])

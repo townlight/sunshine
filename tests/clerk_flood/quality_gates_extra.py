@@ -17,6 +17,10 @@ from quality_extract import (
     _request_body,
     _strip_watermark,
 )
+from request_meta import (
+    MEETING_KINDS,
+    text_has_thing,
+)
 
 # Short allow list: standard legal clauses and printed form labels.  Masked
 # paragraphs that match one of these are not counted as clone paragraphs.
@@ -171,7 +175,13 @@ def gate_recomputed_groups(requests: list[dict], groups: list[dict]) -> tuple[bo
     group_by_id = {g["group_id"]: g for g in groups}
     clusters: dict[tuple, list[str]] = defaultdict(list)
     for req in requests:
-        if req.get("answers_status") not in {"planted", "partial"}:
+        if not req.get("clear"):
+            continue
+        if req.get("scenario") in {"unavailable", "unclear", "question_not_request"}:
+            continue
+        if req.get("answers_status") not in {"planted", "partial", "not_held", "none_exist"}:
+            continue
+        if req.get("near_miss_of"):
             continue
         clusters[_group_key(req)].append(req["id"])
     clusters = {key: sorted(ids) for key, ids in clusters.items() if len(ids) >= 2}
@@ -239,7 +249,7 @@ def _derive_queries(req: dict, profile: dict) -> list[dict]:
     return [{"kinds": list(spec.get("answer_kinds", [])), "refs": refs, "period": period}]
 
 
-def _doc_matches_query(doc: dict, query: dict) -> bool:
+def _doc_matches_query(doc: dict, query: dict, get_text=None, world: dict | None = None) -> bool:
     if doc.get("duplicate_of") or doc.get("version_of"):
         return False
     if doc.get("empty") or doc.get("malformed"):
@@ -252,9 +262,20 @@ def _doc_matches_query(doc: dict, query: dict) -> bool:
         if not (start <= doc["true_date"] <= end):
             return False
     refs = query.get("refs") or {}
+    if not refs:
+        return True
     world_refs = doc.get("world_refs", {})
+    if all(world_refs.get(key) == value for key, value in refs.items()):
+        return True
+    if get_text is None or world is None:
+        return False
+    meeting_ok = doc["kind"] in MEETING_KINDS and any(k in MEETING_KINDS for k in query.get("kinds", []))
+    if not query.get("all_records") and not meeting_ok:
+        return False
+    text = get_text(doc)
     for key, value in refs.items():
-        if world_refs.get(key) != value:
+        pool = {"name": "person"}.get(key, key)
+        if not text_has_thing(text, pool, value, world):
             return False
     return True
 
@@ -268,6 +289,12 @@ def _doc_has_text_layer(root: Path, doc: dict) -> bool:
 def gate_answer_truth(root: Path, docs: list[dict], requests: list[dict], profile: dict) -> tuple[bool, str]:
     docs_by_id = {d["id"]: d for d in docs}
     cache: dict[str, str] = {}
+    world = json.loads((root / "truth" / "world.json").read_text(encoding="utf-8"))
+    from quality_extract import _strip_watermark
+
+    def get_text(doc: dict) -> str:
+        return _strip_watermark(_doc_text(root, doc, cache))
+
     missing_thing = []
     wrong_date = []
     reverse = []
@@ -292,33 +319,27 @@ def gate_answer_truth(root: Path, docs: list[dict], requests: list[dict], profil
                 continue
             if not _doc_has_text_layer(root, doc):
                 continue
-            text = _plain(_strip_watermark(_doc_text(root, doc, cache))).lower()
             matched = False
             dated = False
             for query in queries:
-                if not _doc_matches_query(doc, query):
+                if not _doc_matches_query(doc, query, get_text, world):
                     continue
                 dated = True
-                refs = query.get("refs") or {}
-                if refs:
-                    if all(_collapse(str(v)).lower() in text for v in refs.values()):
-                        matched = True
-                        break
-                else:
-                    matched = True
-                    break
+                matched = True
+                break
             if not matched:
                 if dated:
                     missing_thing.append((req["id"], did))
                 else:
                     wrong_date.append((req["id"], did, doc["true_date"]))
         listed = set(answers)
+        truncated_q = truncated
         for query in queries:
             for doc in docs:
                 if doc["id"] in listed:
                     continue
-                if _doc_matches_query(doc, query):
-                    if truncated:
+                if _doc_matches_query(doc, query, get_text, world):
+                    if truncated_q:
                         continue
                     reverse.append((req["id"], doc["id"]))
                     if len(reverse) >= 5:

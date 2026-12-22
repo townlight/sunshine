@@ -13,6 +13,8 @@ from request_helpers import _align_to_open, _answers_variants, _office_open
 from request_plan import TopicBook
 from writers import write_image
 
+LAST_REQUEST_TEXTS: dict[str, str] = {}
+
 
 def prepare_forms(profile: dict, set_name: str, specs: list[dict], rng, tz: ZoneInfo) -> None:
     """Choose intake form and move walk-in/paper receipts into open hours before ids are assigned."""
@@ -26,7 +28,7 @@ def prepare_forms(profile: dict, set_name: str, specs: list[dict], rng, tz: Zone
         if id(spec) in backlog_ids:
             spec["_form"] = "backlog"
             continue
-        if spec["scenario"] in {"repeat", "near_miss", "burst"} or spec["special_time"]:
+        if spec["scenario"] in {"repeat", "near_miss", "burst", "unavailable", "unclear"} or spec["special_time"]:
             form = "eml" if rng.randrange(2) == 0 else "json"
         elif set_name == "ci" and ci_for_forms < 4:
             form = forms[ci_for_forms]
@@ -167,6 +169,9 @@ def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
             "thing": spec.get("_thing"),
             "answer_queries": spec.get("_answer_queries", []),
             "verbatim_copy_of": spec.get("verbatim_copy_of"),
+            "text_clues": spec.get("_text_clues") or {"thing": None, "period": None},
+            "asks": sorted(spec.get("_asks", [])),
+            "all_records": bool(spec.get("_all_records", False)),
         }
         for optional in ("commercial", "own_record", "disability_ai", "angry", "abusive",
                          "prompt_injection", "language", "changes_request"):
@@ -180,7 +185,10 @@ def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
         groups_rows.append({
             "group_id": group["group_id"], "topic": group["topic"],
             "subject": group["subject"], "detail": group["detail"], "member_ids": member_ids,
+            "relation": group.get("relation", "same_request"),
         })
     groups_rows.sort(key=lambda r: r["group_id"])
     requests_rows.sort(key=lambda r: r["id"])
+    LAST_REQUEST_TEXTS.clear()
+    LAST_REQUEST_TEXTS.update({spec["id"]: spec["body"] for spec in specs})
     return requests_rows, groups_rows

@@ -36,15 +36,16 @@ python tests/clerk_flood/generator.py --profile small --set ci --out <dir>
   of its `MANIFEST.sha256` in the given JSON file. The committed summary is
   `FULL-MANIFESTS.json`.
 
-The same command produces the same bytes on Windows and Linux. Text files use
-LF line endings, docx and xlsx zip entries are stored uncompressed with fixed
-timestamps and metadata, dates are fixed, and no model or network call is made.
-The docx writer builds a minimal OOXML package directly. Image files (PNG, JPEG,
-TIFF) and the image-only PDF use Pillow drawing and fixed settings; their bytes
-can depend on the Pillow version (and JPEG/TIFF library version). The versions
-used for the recorded manifests are pinned in `FULL-MANIFESTS.json` (Python,
-Pillow, openpyxl, python-docx and townlight_core). `tests/clerk_flood/.gitattributes`
-keeps Git from changing bytes in the committed CI sets.
+The same command produces the same bytes; this is checked on Windows only. Text
+files use LF line endings, docx and xlsx zip entries are stored uncompressed
+with fixed timestamps and metadata, dates are fixed, and no model or network
+call is made. The docx writer builds a minimal OOXML package directly. Image
+files (PNG, JPEG, TIFF) and the image-only PDF use Pillow drawing and fixed
+settings; their bytes can depend on the Pillow version (and JPEG/TIFF library
+version). The versions used for the recorded manifests are pinned in
+`FULL-MANIFESTS.json` (Python, Pillow, openpyxl, python-docx and townlight_core).
+`tests/clerk_flood/.gitattributes` keeps Git from changing bytes in the
+committed CI sets.
 
 ## Quality gates
 
@@ -87,6 +88,17 @@ The test file also runs the gates on the built CI sets. The gates check:
     permit, project or record type rather than only the period.
 15. No path part comes from a date slash, and request ids are in received-time
     order.
+16. Same text means same topic, thing, requested period, answers and group, or
+    all copies are unclear.
+17. Every clear request holds its `text_clues` word for word in its text, and
+    the thing clue points to exactly one thing in the town world.
+18. `verbatim_copy_of` equals the earliest request with the same normalized
+    text (subject line and greeting block left out, whitespace collapsed, lower
+    case) and never points forward.
+19. The record kinds named by words in the request text (small keyword table in
+    the gate, written apart from the wording files) must appear in the answer
+    list when the town holds a matching document in the period; `same_request`
+    groups have one answer list.
 
 The generator refuses to delete a non-empty `--out` folder unless it contains
 the `.clerk-flood-set` marker written by this tool.
@@ -139,14 +151,23 @@ due dates, fees, exemption decisions or release decisions).
 - `requests.jsonl`: id, intake file or backlog row, received time with offset,
   sender id, origin (`person`, `person_with_ai`, `script`), scenario, group id,
   near-miss link, legal path, departments, answer status (`planted`, `partial`,
-  `none_exist`, `needs_clarification`, `not_a_request`), planted answer document
-  ids and true count, answer document variants, requested period, structured
-  `thing`, canonical `period_label`, per-item `answer_queries`, verbatim copy
-  link, clear flag, and planted flags such as after 3 pm, weekend, holiday,
-  office closed and the repeated DST hour.
+  `not_held`, `none_exist`, `needs_clarification`, `not_a_request`), planted
+  answer document ids and true count, answer document variants, requested
+  period (`null` when the text names no period, so there is no period limit),
+  structured `thing`, canonical `period_label`, per-template `asks` kinds and
+  `all_records` flag, per-item `answer_queries`, `text_clues` (`{"thing": "...",
+  "period": "..."}` exact phrases copied from the request text) and
+  `verbatim_copy_of` (earliest request with the same normalized text), clear
+  flag, and planted flags such as after 3 pm, weekend, holiday, office closed
+  and the repeated DST hour. Answers come from the request template: documents
+  of the asked kinds about the thing in the period the text gives; a thing asked
+  for in `asks_missing` makes the status `partial`, or `not_held` when nothing
+  is left.
 - Request wording in `wording/agenda_bank.json` supplies 120 agenda items with
   their own facts, debate and vote for minutes, packets and agendas.
-- `groups.jsonl`: group id, topic, description and ordered member ids.
+- `groups.jsonl`: group id, topic, description, ordered member ids and
+  `relation` (`same_request` when all members have one answer list, else
+  `same_matter`).
 - `world.json`: every world entity has a start date, and most have an end date.
   Meetings have start and end times. Project stages and case timelines give
   documents a shared story.
@@ -159,7 +180,11 @@ Hand-written request wording lives in `wording/`:
 
 - `big_requests.json`, `small_requests.json`: at least 14 complete request
   texts for each topic, written as different people, with varied subjects.
-  Slots are limited to the reference value, address forms and date range.
+  Each template declares `asks` (record kinds it asks for), `asks_missing`
+  (things this town does not hold), `project_type` (which project type it fits;
+  water-main wording is used only for the water-main project), `names_period`
+  and `all_records`. Slots are limited to the reference value, address forms
+  and date range.
 - `broad.json`: broad AI-style requests with ten list styles and lengths.
 - `special.json`: hand-written short scenario wording (Spanish, unclear,
   questions, unavailable items, multi-department, tone variants).
@@ -182,7 +207,19 @@ names, streets, offices, staff, vendors, projects, topics, sensitive samples,
 rules, document kind counts, file formats, scenario counts, burst definitions
 and the CI overrides.
 
-## Limits
+## Known limits
+
+- Minutes repeat one sentence frame.
+- The masked paragraph share is just under the 5% limit in some kinds.
+- Private facts sit on labelled lines with repeated wording.
+- The unclear requests come from about 10 texts.
+- A few small-town minutes name street projects of the big town.
+- The root `tests/` folder is not run by CI, so run these tests by hand.
+- PNG, JPEG and TIFF request files cannot be read back here; the text gates
+  check them from the text the generator wrote through the in-memory
+  `request_output.LAST_REQUEST_TEXTS` debug hook, which is not saved in the
+  output. On a set folder alone, the gates skip request files whose text cannot
+  be read.
 
 - There is no tesseract on the build machine. Image files (`.png`, `.jpg`,
   `.tiff`) and image-only PDFs cannot be OCR-tested here, and `pytesseract` is

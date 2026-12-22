@@ -2,1449 +2,4340 @@
   "building_permits": [
     {
       "text": "I want the permit file and inspection history for {address} covering {period}. My cousin is buying the place and the inspector's sign-off is missing from the packet she got.",
-      "subject": "permit records"
+      "subject": "permit records",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you pull everything the building office has on {address_house} for {period}? Looking for plan review notes, the issued permit, and any failed inspections.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [
+        "drawings"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Records request: all permits, inspection reports and correction notices for {address_short}, {period}. Please email them if that is easier.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I live down the block from {address_house}. Several crews have been in and out during {period} and I would like copies of the permits and inspection records so I know the work is allowed.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the state records law I request the building permit application, approved plans list, and every inspection sheet for {address} from {period}.",
-      "subject": "Public records request"
+      "subject": "Public records request",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [
+        "drawings"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send me any permit numbers, inspection outcomes, and stop-work notices issued for {address_neighbor} during {period}. I am the owner and I misplaced my copies.",
-      "subject": "Re: Re: permits"
+      "subject": "Re: Re: permits",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Can you tell me and send copies of what permits were issued for {address} in {period}? I need the valuation and the final inspection result for a title search.",
-      "subject": "title search"
+      "subject": "title search",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I represent a lender reviewing {address_house}. Please produce all building permit and inspection records for that property for {period}, including any open violations noted by an inspector.",
-      "subject": "loan file"
+      "subject": "loan file",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting records for {address}: permit applications, revision sheets, inspection cards, and emails with the contractor, {period}. I am happy to pay the copy fee.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "building_permit",
+        "building_inspection",
+        "staff_email"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "whats the permit status and inspection record for {address_neighbor} for {period}? i need to know if the framing passed before i rent the basement out",
-      "subject": "quick one"
+      "subject": "quick one",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To the Building Department: I ask for the complete permit history for {address} for the period {period}. This includes inspections, re-inspections and any certificate of occupancy.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "A neighbor told me there were three inspections at {address_house} in {period}. I would like the reports and the permit application so I can see what was approved.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am researching construction activity on my street. Please provide building permits and inspection records for {address_short} for {period}.",
-      "subject": "research"
+      "subject": "research",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide copies of every building permit, plan review comment and inspection report for {address} dated during {period}. Electronic copies are fine and I will pay any lawful fee.",
-      "subject": "Public records"
+      "subject": "Public records",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [
+        "drawings"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the permit applications, inspection reports and any certificate of occupancy for {address_house} covering {period}. I am helping my mother sell the property.",
-      "subject": "closing file"
+      "subject": "closing file",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: every building permit and inspection record for {address_short} dated during {period}, including revision notes and open items.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "building_permit",
+        "building_inspection"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "council_minutes": [
     {
       "text": "Please send the City Council minutes and agenda packets for {period}. I am trying to follow the vote on the street budget and the recording cuts out.",
-      "subject": "minutes"
+      "subject": "minutes",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all regular council minutes and the packet materials that go with them from {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could I get copies of what the council approved in {period}? I need the minutes, the agenda, and the staff packet for each meeting.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I am requesting the signed minutes of every City Council meeting held in {period}, plus any attachments distributed to members.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "council_minutes"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I spoke at a meeting in {period} about the sidewalk and want a copy of the minutes and packet for that night and the others in the period.",
-      "subject": "Re: Re: minutes"
+      "subject": "Re: Re: minutes",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the council meeting record for {period}: minutes, agendas, and the packet pages on contracts and fees.",
-      "subject": "press request"
+      "subject": "press request",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the full set of City Council minutes and meeting packets covering {period}. I am looking for how each member voted on the utility rate item.",
-      "subject": "vote record"
+      "subject": "vote record",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am a law student writing about local government. I would like the council agendas, packets and approved minutes from {period}.",
-      "subject": "student research"
+      "subject": "student research",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: all City Council meeting minutes for {period}, including the roll call votes and any public comment summaries.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "council_minutes"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the council minutes from {period}? i want to see who voted for the park plan and what the packet said about the cost",
-      "subject": "minutes pls"
+      "subject": "minutes pls",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the council record for {period} for a court filing. Please include minutes, agendas and the packet reports presented at each meeting.",
-      "subject": "legal request"
+      "subject": "legal request",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Good morning. Please share the City Council minutes and packets from {period}. If the packet is large, the minutes alone will help for now.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the complete council minute book for {period}, together with the agenda and packet for each regular meeting.",
-      "subject": "minute book"
+      "subject": "minute book",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send any approved City Council minutes from {period} that mention the water main project or the rate increase. I will take the packets too if they are public.",
-      "subject": "water main"
+      "subject": "water main",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send me the City Council minutes and packets for {period}. I want to check the roll call vote on the budget transfer.",
-      "subject": "budget vote"
+      "subject": "budget vote",
+      "asks": [
+        "council_minutes",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request copies of council meeting minutes and agenda packets for {period}, with any attachments about the road program.",
-      "subject": "council file"
+      "subject": "council file",
+      "asks": [
+        "council_minutes",
+        "council_agenda",
+        "council_packet"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "police_incident": [
     {
       "text": "Please send the incident report, any arrest report, and the body camera index entries for incident {incident} from {period}.",
-      "subject": "incident report"
+      "subject": "incident report",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the police file for {incident} covering {period}: the report, arrest paperwork if any, and camera log rows.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the criminal justice records rules I request all records about incident {incident} for {period}, including the narrative and the video index.",
-      "subject": "CJRA request"
+      "subject": "CJRA request",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, my brother was involved in {incident}. Could you send me the incident report and any arrest report for that case from {period}? I also want the body camera index entry.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Press request: the full incident file for {incident} during {period}, including the narrative, officer name, arrest record, and body camera index.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As an attorney I request the police reports and body camera log for incident {incident} for {period}. This is for a pending civil matter.",
-      "subject": "notice of claim"
+      "subject": "notice of claim",
+      "asks": [
+        "police_incident",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide copies of the incident report and accident report connected to {incident} in {period}, plus any body camera index line.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "police_incident",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Can I get the report on {incident} from {period}? Looking for the narrative, the officer who wrote it, and whether a camera recorded anything.",
-      "subject": "police report"
+      "subject": "police report",
+      "asks": [
+        "police_incident",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am requesting all public records for incident {incident} during {period}: incident narrative, arrest entry, and the body camera video index.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for the police file behind {incident}. I need the incident report and any arrest record for {period}, and the index row for camera footage.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "The department's blotter lists incident {incident}. Please send the written report and the body camera index entry for {period}.",
-      "subject": "blotter follow-up"
+      "subject": "blotter follow-up",
+      "asks": [
+        "police_incident",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the incident report and arrest report for {incident} from {period}, along with the camera assignment log entry.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I witnessed something near the scene of {incident} and want the official report and body camera index for {period} for my insurance claim.",
-      "subject": "insurance"
+      "subject": "insurance",
+      "asks": [
+        "police_incident",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Sending a records request for incident {incident}: incident report, arrest report if one was filed, and body camera index, {period}.",
-      "subject": "incident"
+      "subject": "incident",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the incident report, arrest report (if any) and body camera index for {incident} for {period}. I am the reporting party.",
-      "subject": "reporting party"
+      "subject": "reporting party",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Records request for {incident}, {period}: the written report, arrest paperwork and camera index entries.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "police_incident",
+        "police_arrest",
+        "bodycam_index"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "utility_billing": [
     {
       "text": "Please send the billing statements, meter readings and any adjustment notes for utility account {account} covering {period}.",
-      "subject": "utility bill"
+      "subject": "utility bill",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the full usage and billing history for account {account} for {period}. The last statement I have does not match what the office told me on the phone.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide copies of every electric, water and sewer statement for {account} during {period}, including the meter reading cards?",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request the account record for {account} for {period}: bills, payments, adjustments and service notes.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I am buying the property tied to account {account}. Please send the billing and usage history for {period} so I can check for a balance.",
-      "subject": "closing"
+      "subject": "closing",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please pull the utility file for {account} for {period}. I want the statements and any note explaining a high bill or a rebate.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all billing records, meter reads and adjustment entries for account {account} from {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My landlord says the bill for {account} was paid in {period}. Please send the account statements and payment history so I can verify that.",
-      "subject": "tenant question"
+      "subject": "tenant question",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting the complete utility account history for {account} covering {period}, including base charges, usage tiers and any shutoff notices.",
-      "subject": "account history"
+      "subject": "account history",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the bills and meter readings for {account} from {period}? i think the reading was wrong and i want to see the notes",
-      "subject": "bill question"
+      "subject": "bill question",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a title company we need the utility account record for {account} for {period}: current balance, usage history and adjustments.",
-      "subject": "title request"
+      "subject": "title request",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide copies of the water and electric billing statements for account {account} dated during {period}, plus any service orders.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am auditing charges for {account}. Send the statements, meter readings and any credit or adjustment records for {period}.",
-      "subject": "audit"
+      "subject": "audit",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "This is a request for the utility billing file on account {account} for {period}, including payment receipts and note entries.",
-      "subject": "billing file"
+      "subject": "billing file",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide all statements, meter readings and adjustment notes for account {account} during {period}.",
-      "subject": "account request"
+      "subject": "account request",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the billing history and service notes for account {account} covering {period}.",
-      "subject": "bills"
+      "subject": "bills",
+      "asks": [
+        "utility_account_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "vendor_invoices": [
     {
       "text": "Please send every invoice, purchase order and contract amendment for {vendor} covering {period}. I am checking how the town spent money with them.",
-      "subject": "vendor spending"
+      "subject": "vendor spending",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the invoice and payment records for {vendor} for {period}, together with the related purchase orders and contracts.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide copies of what the city paid {vendor} during {period}? I need the invoices, POs and any change orders.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "invoice",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I request all purchasing records for {vendor} for {period}: invoices, purchase orders, contracts and payment dates.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I am looking at contracts with {vendor}. Please send invoices and purchase orders for {period} and any contract amendments.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I own a small shop near {vendor} and heard they do work for the city. Please send their invoices and purchase orders for {period}.",
-      "subject": "curious"
+      "subject": "curious",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the complete billing and procurement file for {vendor} for {period}, including invoice totals, PO numbers and approval notes.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce copies of invoices, purchase orders and contract changes involving {vendor} for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am researching how the city spends its budget. Send me the invoices and purchase orders for {vendor} from {period}.",
-      "subject": "budget research"
+      "subject": "budget research",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can i get the invoices and po records for {vendor} for {period}? i want to see what the asphalt work cost",
-      "subject": "cost check"
+      "subject": "cost check",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for purchasing records: every invoice and purchase order issued to {vendor} during {period}, plus any contract they hold.",
-      "subject": "purchasing"
+      "subject": "purchasing",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide the payment history and invoice copies for {vendor} for {period}. I will pay the copying cost.",
-      "subject": "payment history"
+      "subject": "payment history",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the invoice detail, purchase order and contract file for {vendor} covering {period} for a bid protest.",
-      "subject": "bid protest"
+      "subject": "bid protest",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send me all records showing payments to {vendor} in {period}, including invoices, POs, check dates and receiving slips.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": true
     },
     {
       "text": "Please send invoices, purchase orders and contract records for {vendor} for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting every invoice and PO issued to {vendor} during {period}, plus any amendment to their contract.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "liquor_licenses": [
     {
       "text": "Please send the liquor license applications, renewals and inspection notices for {period}.",
-      "subject": "liquor licenses"
+      "subject": "liquor licenses",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all liquor license records filed or renewed during {period}, including hearing notices and inspection notes.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the license file for every tavern and restaurant approved in {period}? I am a neighbor checking on a new patio bar.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request the liquor license applications, renewals, suspensions and hearing notices for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I live near the corner bar. Please send the liquor license file and any inspection or violation notices from {period}.",
-      "subject": "neighbor"
+      "subject": "neighbor",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the city's liquor license records for {period}: applications, renewals, public notices and inspector notes.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of all liquor license files for {period}, including the holder name, address, license type and status.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the liquor license applications and renewal records for {period}, plus any correspondence about a suspension.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am working on a story about downtown bars. Send the liquor licensing records for {period}.",
-      "subject": "story"
+      "subject": "story",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the liquor license list and applications from {period}? i want to see who got a new license on my street",
-      "subject": "license list"
+      "subject": "license list",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete liquor license file for {period}: applications, fee receipts, hearings and renewals.",
-      "subject": "hearing file"
+      "subject": "hearing file",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide all liquor license records for {period} that show an application, renewal, suspension or special event permit.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "This is a request for the liquor license filings received by the clerk during {period}.",
-      "subject": "clerk records"
+      "subject": "clerk records",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of liquor license applications, renewals and inspector notes dated in {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "liquor_license"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "code_enforcement": [
     {
       "text": "Please send the complete code enforcement file for case {case}, covering {period}, including notices, inspection notes and photos list.",
-      "subject": "code case"
+      "subject": "code case",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [
+        "photos"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all records in case {case} for {period}: complaint, inspections, notices and correspondence.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I am the owner at {address}. Please send me the code enforcement file {case} and any inspection notes for {period}.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I request the full code enforcement case file {case} for {period}, including officer notes and compliance dates.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I am following case {case}. Please send the complaint, inspection reports, notices and closing memos for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My neighbor told me the city opened case {case}. Please provide the file, notices and inspection record for {period}.",
-      "subject": "neighbor"
+      "subject": "neighbor",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of every document in code enforcement case {case} for {period}, including the original complaint and any fine assessment.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the case file {case} for {period}: inspection reports, correction notices, owner responses and final status.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need case {case} and the related inspection records for {period} for an appeal.",
-      "subject": "appeal file"
+      "subject": "appeal file",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the code enforcement records for {case} from {period}? i want to know what the city says is wrong with the property",
-      "subject": "code issue"
+      "subject": "code issue",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please share the complete file for case {case} during {period}, including the complaint, site photos log and compliance letters.",
-      "subject": "case file"
+      "subject": "case file",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [
+        "photos"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To Code Enforcement: I request all records for case {case} dated in {period}, including notices sent and any hearing notes.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am preparing for a hearing on {case}. Send the full enforcement file and inspection history for {period}.",
-      "subject": "hearing"
+      "subject": "hearing",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send me copies of the complaint, inspection notes and notices for code case {case} for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "code_enforcement_case"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "library_records": [
     {
       "text": "Please send the library event calendars, trustee meeting materials and circulation summaries for {period}.",
-      "subject": "library records"
+      "subject": "library records",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the Library Board minutes, event schedule and program records for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the library trustee packets and event records from {period}? I am a regular at story hour and want to see how the budget was set.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request library event calendars, trustee meeting minutes and circulation reports for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I volunteer at the library. Please send the trustee meeting materials and program records for {period}.",
-      "subject": "volunteer"
+      "subject": "volunteer",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the library board minutes and program statistics for {period}, plus any policy changes discussed.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of library event calendars, trustee packets and circulation summaries for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce all Library Board agendas, minutes and program reports for {period}.",
-      "subject": "board records"
+      "subject": "board records",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am studying use of the public library. Send the event records, trustee minutes and circulation data for {period}.",
-      "subject": "study"
+      "subject": "study",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the library event list and trustee minutes from {period}? i want to see why the hours changed",
-      "subject": "library hours"
+      "subject": "library hours",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete library trustee file for {period}: agendas, minutes, budget notes and program summaries.",
-      "subject": "trustee file"
+      "subject": "trustee file",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide the library's event calendars, board packets and circulation reports for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "This is a request for library program records and trustee minutes from {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the library trustee minutes and event schedules for {period}, including any room use or policy notes.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "library_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "bodycam_index": [
     {
       "text": "Please send the body camera video index entries and retention log for incident {incident} from {period}.",
-      "subject": "camera index"
+      "subject": "camera index",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the department's body worn camera index rows for {incident} covering {period}, plus the camera assignment record.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I want to know whether any officer recorded incident {incident}. Please send the camera log index and retention entry for {period}.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request the body camera index, camera assignment log and retention notes for {incident} during {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My son was at the scene of incident {incident}. Do the officers' cameras show up in the index for {period}? Please send the index rows and retention log.",
-      "subject": "camera request"
+      "subject": "camera request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Press request: the body camera index and retention record for incident {incident} from {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As an attorney I ask for the camera index entries, upload status and retention log for {incident} for {period}.",
-      "subject": "civil claim"
+      "subject": "civil claim",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of the video index rows for incident {incident} for {period}, including officer names, camera numbers and whether footage was retained.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide the body camera footage log for {incident} from {period}: index entries, camera assignments and deletion dates.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Did any body camera record incident {incident}? Send the index record and retention log for {period}.",
-      "subject": "video question"
+      "subject": "video question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am requesting all body camera index and camera assignment records tied to {incident} for {period}.",
-      "subject": "incident video"
+      "subject": "incident video",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send the body cam index for {incident} from {period}? i need to see if the officers had cameras turned on",
-      "subject": "bodycam"
+      "subject": "bodycam",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To the Police Records unit: please produce the body camera video index, upload log and retention schedule entries for {incident} covering {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send any row in the camera index that mentions {incident} for {period}, along with the retention log and camera assignment list.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the body camera log and retention record showing whether video exists for incident {incident} during {period}.",
-      "subject": "video log"
+      "subject": "video log",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My client was arrested after {incident}. Please provide the body camera index entries and retention notes for {period}.",
-      "subject": "discovery"
+      "subject": "discovery",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send the camera index rows and storage notes for incident {incident} for {period}. I want to see if any recording was flagged for hold.",
-      "subject": "hold check"
+      "subject": "hold check",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hello, please share the body worn camera index and assignment record for {incident} from {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: every body camera index line for incident {incident} dated in {period}, with the retention status column.",
-      "subject": "index lines"
+      "subject": "index lines",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am a neighbor of the person hurt in {incident}. Please send the camera index and retention log for {period}.",
-      "subject": "neighbor request"
+      "subject": "neighbor request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the criminal justice records law I seek the body camera index entries, camera assignments and retention log for {incident} during {period}.",
-      "subject": "CJRA"
+      "subject": "CJRA",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Can you confirm in writing whether body camera video was indexed for {incident} in {period}? Please attach the index rows and retention log.",
-      "subject": "confirmation"
+      "subject": "confirmation",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete body camera log for {incident} covering {period}, including the officer, the camera and the upload date.",
-      "subject": "camera log"
+      "subject": "camera log",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Records request: body camera index entries and retention records for incident {incident}, {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the video index and camera assignment records for {incident} for {period}. Electronic copies are fine.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I write about police technology. Send me the body camera index rows and retention policy log for {incident} from {period}.",
-      "subject": "reporter"
+      "subject": "reporter",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "What does the body camera index show for incident {incident} in {period}? Please send the index row, camera assignment and retention note.",
-      "subject": "index check"
+      "subject": "index check",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting the body camera footage index, upload status and retention log for {incident} covering {period}.",
-      "subject": "camera records"
+      "subject": "camera records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the department's index entry for {incident} during {period}, including whether the camera was activated and when the file was purged.",
-      "subject": "activation"
+      "subject": "activation",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I want the body camera index and assignment log for incident {incident} from {period} for a complaint against the department.",
-      "subject": "complaint"
+      "subject": "complaint",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send me every body camera index row that references {incident} for {period}, plus the retention log.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To Records: body camera index and retention entries for incident {incident}, {period}.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My cousin says the cameras were on during {incident}. Please provide the video index and retention records for {period}.",
-      "subject": "camera question"
+      "subject": "camera question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the body camera log entries and camera assignment details for {incident} covering {period}.",
-      "subject": "log request"
+      "subject": "log request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you send the body worn camera index for {incident} during {period}? I need the camera number and the upload status.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide all index records, retention logs and camera assignments for incident {incident} in {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I request the body camera video index rows for {incident} from {period}, including officer and retention fields.",
-      "subject": "press request"
+      "subject": "press request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am requesting the department's camera index and retention record for {incident} for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the body camera index line for {incident}, {period}, and tell me if the recording was kept or deleted.",
-      "subject": "kept or deleted"
+      "subject": "kept or deleted",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: body camera index, assignment sheet and retention log for incident {incident}, {period}.",
-      "subject": "index"
+      "subject": "index",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the camera index rows and retention status for incident {incident} in {period} for an attorney reviewing the case.",
-      "subject": "attorney request"
+      "subject": "attorney request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the body camera index and retention schedule entries for {incident} covering {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please share the body camera index for {incident} from {period}. I am checking whether footage exists before I file a claim.",
-      "subject": "claim prep"
+      "subject": "claim prep",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law, produce the body camera video index and retention notes for {incident} for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I would like the camera index entry for {incident} and the retention log for {period}.",
-      "subject": "camera index"
+      "subject": "camera index",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Can I get the body camera index rows and camera assignment list for {incident} during {period}?",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Records request: every body camera index line, upload record and retention note for {incident}, {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the body camera index and retention log for {incident} for {period}. My daughter was a witness and we were told to ask for the index.",
-      "subject": "witness family"
+      "subject": "witness family",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the body camera index entry, camera assignment and retention date for incident {incident} in {period}.",
-      "subject": "retention"
+      "subject": "retention",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send the department's body camera index and video retention records for {incident} covering {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hello, I am writing for the body camera index and retention log for incident {incident} from {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the body camera video index rows for {incident}, {period}, with the officer and camera number shown.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Does the body camera index list incident {incident} for {period}? Please send the index rows and retention log either way.",
-      "subject": "index question"
+      "subject": "index question",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I ask for the body camera index, camera assignment record and retention log for {incident} during {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a resident I want the body camera index entries for {incident} from {period} so I can see if any video was saved.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "bodycam_index",
+        "police_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "road_project": [
     {
       "text": "Please send the engineering reports, contracts, change orders and council updates for {project} covering {period}.",
-      "subject": "project file"
+      "subject": "project file",
+      "asks": [
+        "resolution",
+        "council_minutes",
+        "contract"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all records about {project} for {period}: plans, contracts, emails and council reports.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": true
     },
     {
-      "text": "Hi, I drive along {street} every day. Please send the engineering study and contract records for {period}, and any updates given to the council.",
-      "subject": "question"
+      "text": "Hi, I drive along {project} every day. Please send the engineering study and contract records for {period}, and any updates given to the council.",
+      "subject": "question",
+      "asks": [
+        "contract"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I request the complete project file for {project} for {period}, including change orders and correspondence.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "contract",
+        "staff_email"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I am covering {project}. Send the engineering reports, bid and contract documents, and council updates for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "resolution",
+        "council_minutes",
+        "contract",
+        "bid_package"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "My street is torn up for {project}. Please provide the contract, change orders and inspection reports for {period}.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of all documents for {project} dated in {period}: engineering reports, contracts, invoices and emails.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "contract",
+        "staff_email",
+        "invoice"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the council updates, engineering memos and contract amendments for {project} for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "resolution",
+        "council_minutes",
+        "contract"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the project file for {project} covering {period}, including cost estimates, change orders and correspondence with the contractor.",
-      "subject": "cost review"
+      "subject": "cost review",
+      "asks": [
+        "contract",
+        "staff_email",
+        "invoice"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the plans and contracts for {project} from {period}? i want to know why the schedule slipped",
-      "subject": "schedule"
+      "subject": "schedule",
+      "asks": [
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send all engineering reports, contracts and council updates for {project} for {period}. I am preparing comments for the next meeting.",
-      "subject": "meeting prep"
+      "subject": "meeting prep",
+      "asks": [
+        "resolution",
+        "council_minutes",
+        "contract"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To Public Works: I request the entire record for {project} for {period}, including design reports, bid tab and change orders.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "contract",
+        "bid_package"
+      ],
+      "asks_missing": [
+        "design reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I live near the work on {street}. Send the engineering reports, contract terms and council progress updates for {period}.",
-      "subject": "neighbor"
+      "text": "I live near the work on {project}. Send the engineering reports, contract terms and council progress updates for {period}.",
+      "subject": "neighbor",
+      "asks": [
+        "contract"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: engineering reports, contracts, change orders and emails about {project} from {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "contract",
+        "staff_email"
+      ],
+      "asks_missing": [
+        "engineering reports"
+      ],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "fire_reports": [
     {
       "text": "Please send the fire incident reports and response summaries for {period}.",
-      "subject": "fire reports"
+      "subject": "fire reports",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the fire incident reports, inspection notes and response summaries for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide copies of fire incident reports filed during {period}? I am checking on a chimney fire near my house.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request all fire incident reports and response summaries for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, my garage caught fire last month. Please send the fire report and inspection notes for {period}.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the fire department's incident reports and response records for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting the fire incident reports, cause notes and response summaries for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce all fire incident reports and inspection records dated during {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am an insurance adjuster. Send the fire reports and response summaries for {period} for the properties on my list.",
-      "subject": "insurance"
+      "subject": "insurance",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the fire reports from {period}? i want to see what the chief wrote about the alarm on my block",
-      "subject": "fire report"
+      "subject": "fire report",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide the complete fire incident file for {period}: reports, inspection notes and response summaries.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need copies of fire incident reports and inspection notes for {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send all fire department incident reports and response summaries for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for fire incident reports, cause determinations and inspection notes for {period}.",
-      "subject": "fire file"
+      "subject": "fire file",
+      "asks": [
+        "fire_incident"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "housing_records": [
     {
       "text": "Please send the housing program records, applications and inspection records for {period}.",
-      "subject": "housing records"
+      "subject": "housing records",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the housing assistance applications, inspection reports and grant summaries for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide copies of housing program files for {period}? I am checking on a rental repair grant on my block.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request the housing program records and grant reports for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I applied for a repair grant. Please send the program records and inspection notes for {period}.",
-      "subject": "applicant"
+      "subject": "applicant",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the housing program records, applications and grant reports for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting all housing program records for {period}, including applications, inspections and status notes.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce housing assistance files, inspection records and grant reports for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am studying local housing programs. Send the application and inspection records for {period}.",
-      "subject": "study"
+      "subject": "study",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the housing program records from {period}? i want to see how the repair grants were approved",
-      "subject": "grant question"
+      "subject": "grant question",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete housing file for {period}: applications, inspections, eligibility notes and grant reports.",
-      "subject": "housing file"
+      "subject": "housing file",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide housing program records and inspection reports for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of housing assistance applications and inspection records dated in {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "This is a request for housing program records and grant reports for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "housing_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "personnel_records": [
     {
       "text": "Please send the personnel file and pay records for {name} covering {period}, including job history and leave records.",
-      "subject": "personnel file"
+      "subject": "personnel file",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the pay rate history, job history and personnel records for {name} for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the personnel file and pay records for {name} from {period}? I am checking a public payroll question.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I request the personnel file, pay records and leave history for {name} for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I am looking at pay rates. Please send the pay records and job history for {name} for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am a resident asking about the pay of {name}. Send the pay rate records and job history for {period}.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting the pay records, job history and leave records for {name} for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the personnel file and pay records for {name} from {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the employment and pay history for {name} for {period}, including job title changes and leave balances.",
-      "subject": "pay check"
+      "subject": "pay check",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the pay and job history records for {name} from {period}? i want to see when the last raise happened",
-      "subject": "pay question"
+      "subject": "pay question",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the complete personnel file for {name} for {period}: pay rates, job history, evaluations and leave records.",
-      "subject": "file request"
+      "subject": "file request",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To HR: I request the personnel and payroll records for {name} covering {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the personnel file and pay records for {name} for {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for personnel file, job history and pay rate records for {name} for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "personnel_record"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "legal_memos": [
     {
       "text": "Please send the legal memoranda, litigation hold notices and settlement records for {period}.",
-      "subject": "legal memos"
+      "subject": "legal memos",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the legal memos, litigation holds and settlement records dated during {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide copies of legal memoranda and settlement records for {period}? I am researching how the city handles claims.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request legal memoranda, litigation hold notices and settlement records for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the legal memos and settlement records for {period}, with any privileged parts noted.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I am in a dispute with the city. Please send the legal memoranda and litigation hold notices for {period}.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting all legal memoranda, settlement records and hold notices for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the legal memo file and settlement records for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the legal memoranda, litigation holds and settlement records for {period} for a news story.",
-      "subject": "story"
+      "subject": "story",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the legal memos and settlement records from {period}? i want to see what cases the city settled",
-      "subject": "settlements"
+      "subject": "settlements",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide all legal memoranda, litigation hold notices and settlement records for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "To the City Attorney: I request legal memoranda and settlement records covering {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the legal memos, hold notices and settlement records for {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for legal memoranda, litigation holds and settlement records for {period}.",
-      "subject": "legal record"
+      "subject": "legal record",
+      "asks": [
+        "legal_memo"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "water_monitoring": [
     {
       "text": "Please send the water quality sampling results, lab reports and monitoring tables for {period}.",
-      "subject": "water quality"
+      "subject": "water quality",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all water monitoring results, lab reports and sampling tables for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the water quality test results and lab reports for {period}? I want to know what the tests showed for lead and copper.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request all water monitoring data, lab reports and sample tables for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I have young kids. Please send the water test results and lab reports for {period}.",
-      "subject": "parent"
+      "subject": "parent",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the water quality sampling results and monitoring tables for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of the water sampling results, lab reports and monitoring data for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the water monitoring tables and approved lab reports for {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am a hydrologist reviewing local water data. Send the sampling results and lab reports for {period}.",
-      "subject": "research"
+      "subject": "research",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the water test results from {period}? i want to see if the resample was done",
-      "subject": "water test"
+      "subject": "water test",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete water quality monitoring record for {period}: sample sites, results, lab reports and follow-up tests.",
-      "subject": "monitoring file"
+      "subject": "monitoring file",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide water sampling results and lab reports for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the water quality tables and lab reports dated during {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for all water monitoring results and lab reports for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "water_monitoring"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "bids_contracts": [
     {
       "text": "Please send the invitations to bid, bid tabulations, award documents and contracts for {project} covering {period}.",
-      "subject": "bid files"
+      "subject": "bid files",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all bid documents, tabulations, award records and contracts for {project} for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the bid package and contract for {project} from {period}? I want to see who bid and what was awarded.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the public records law I request the invitation to bid, bid tabulation, award document and contract for {project} for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a contractor I am interested in {project}. Please send the bid documents, tabulation and award contract for {period}.",
-      "subject": "contractor"
+      "subject": "contractor",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the bid documents and awards for {project} for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "bid_package"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of the bid package, bid tab and contract award for {project} for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce all bids, tabulations, award notices and contracts for {project} dated in {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am checking procurement for {project}. Send the bid documents, bid summary and contract for {period}.",
-      "subject": "procurement"
+      "subject": "procurement",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the bids and contract for {project} from {period}? i want to see the prices that came in",
-      "subject": "bid prices"
+      "subject": "bid prices",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete bid and contract file for {project} for {period}: invitation, addenda, tabulation, award and signed contract.",
-      "subject": "bid file"
+      "subject": "bid file",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide bid documents, bid tabulations and contracts for {project} for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of the bid package and award documents for {project} covering {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for bid documents, tabulations and contracts for {project} for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "bid_package",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "election_filings": [
     {
       "text": "Please send the election notices, candidate filings and campaign finance reports for {period}.",
-      "subject": "election filings"
+      "subject": "election filings",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all election filings, nomination papers and campaign finance reports for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Could you provide the candidate filings and campaign finance reports for {period}? I want to see who raised what.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request election notices, candidate nomination filings and campaign finance reports for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, I am a voter. Please send the election filings and campaign finance reports for {period}.",
-      "subject": "voter"
+      "subject": "voter",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the candidate filings and campaign reports for {period}.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of election notices, candidate filings and campaign finance reports for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce all election filings and campaign finance reports dated during {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am researching campaign money. Send the election filings and finance reports for {period}.",
-      "subject": "research"
+      "subject": "research",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the campaign finance reports from {period}? i want to see the contributions in the council race",
-      "subject": "campaign money"
+      "subject": "campaign money",
+      "asks": [
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete election filing record for {period}: notices, nominating petitions and finance reports.",
-      "subject": "election file"
+      "subject": "election file",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide election notices, candidate filings and campaign finance reports for {period}.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Send copies of candidate filings and campaign finance reports for {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for election filings and campaign finance reports for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "election_filing",
+        "campaign_finance_filing"
+      ],
+      "asks_missing": [],
+      "project_type": null,
+      "names_period": true,
+      "all_records": false
     }
   ],
   "water_main": [
     {
       "text": "Please send the construction drawings list, inspection logs, invoices and resident notices for the water main work on {street} covering {period}.",
-      "subject": "water main"
+      "subject": "water main",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request all records for the water main project on {street} for {period}: drawings, inspection logs, invoices and notices to residents.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": true
     },
     {
       "text": "Could you provide the inspection logs and invoices for {project} from {period}? I live on the street and want to know what the work cost.",
-      "subject": "question"
+      "subject": "question",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Under the records law I request construction drawings, inspection logs, invoices and resident notices for {project} for {period}.",
-      "subject": "FOIA"
+      "subject": "FOIA",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "As a reporter I need the water main records for the work on {street} for {period}: inspection logs, invoices and notices.",
-      "subject": "press"
+      "subject": "press",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Hi, our water was shut off during the work on {street}. Please send the resident notices, inspection logs and invoices for {period}.",
-      "subject": "resident"
+      "subject": "resident",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting copies of the drawings, inspection logs, invoices and notices for {project} for {period}.",
-      "subject": "request"
+      "subject": "request",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please produce the contract, inspection logs, invoices and resident notices for {project} during {period}.",
-      "subject": "records"
+      "subject": "records",
+      "asks": [
+        "invoice",
+        "contract"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I am a contractor reviewing {project}. Send the drawings list, inspection logs and invoices for {period}.",
-      "subject": "contractor"
+      "subject": "contractor",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "can you send me the water main invoices and inspection logs for the work on {street} from {period}? i want to see the change orders",
-      "subject": "water main cost"
+      "subject": "water main cost",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "change orders"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the complete file for the water main work on {street} covering {period}: drawings, inspection log, invoices and notices.",
-      "subject": "project file"
+      "subject": "project file",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": true
     },
     {
       "text": "Please provide all records for {project} for {period}, including inspection logs, invoices and resident notices.",
-      "subject": "public records"
+      "subject": "public records",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": true
     },
     {
       "text": "Send copies of the inspection logs and invoices for {project} from {period}.",
-      "subject": "hello"
+      "subject": "hello",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request for construction drawings, inspection logs, invoices and notices for {project} for {period}.",
-      "subject": "records request"
+      "subject": "records request",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Who is paying for the pipe crew on {street}? I want the invoices and the contract.",
-      "subject": "Alder Street bills"
+      "text": "Who is paying for the pipe crew on {street}? I want the invoices and the contract for {period}.",
+      "subject": "Alder Street bills",
+      "asks": [
+        "invoice",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "My driveway was torn up all summer. Please send the inspection reports and the resident notices about the water main job.",
-      "subject": "driveway damage"
+      "text": "My driveway was torn up all summer. Please send the inspection reports and the resident notices about the water main job on {street} for {period}.",
+      "subject": "driveway damage",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Every time they shut the water off nobody warns us. I need copies of the notices sent to homes on {street}.",
-      "subject": ""
+      "text": "Every time they shut the water off nobody warns us. I need copies of the notices sent to homes on {street} during {period}.",
+      "subject": "",
+      "asks": [],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please email the change orders and payment records for the water line replacement near my house.",
-      "subject": "water line change orders"
+      "text": "Please email the change orders and payment records for the water line replacement on {street} for {period}.",
+      "subject": "water line change orders",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [
+        "change orders"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "How much is the city paying the contractor for the {street} water main? Send the invoices and the bid tab.",
-      "subject": "cost question"
+      "text": "How much is the city paying the contractor for the {street} water main in {period}? Send the invoices and the bid tab.",
+      "subject": "cost question",
+      "asks": [
+        "invoice",
+        "bid_package"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I run the bakery on the corner. The crew flooded our sidewalk. Please provide the inspection log and any complaints about the work.",
-      "subject": "sidewalk flooding"
+      "text": "I run the bakery on the corner of {street}. The crew flooded our sidewalk. Please provide the inspection log and any complaints about the work for {period}.",
+      "subject": "sidewalk flooding",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs",
+        "complaints"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Request: all emails, notices and inspection notes about the water pipe project on {street} from {period}.",
-      "subject": "neighbor"
+      "subject": "neighbor",
+      "asks": [
+        "staff_email"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Could you tell me what the final cost was for replacing the old main? I would like the invoices and contract.",
-      "subject": "final cost"
+      "text": "Could you tell me what the final cost was for replacing the old main on {street}? I would like the invoices and contract for {period}.",
+      "subject": "final cost",
+      "asks": [
+        "invoice",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Under the public records law, please send the construction drawings for the {street} water main.",
-      "subject": "drawing request"
+      "text": "Under the public records law, please send the construction drawings for the {street} water main for {period}.",
+      "subject": "drawing request",
+      "asks": [],
+      "asks_missing": [
+        "drawings"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I want to see the daily inspection logs for the trench work on {street} for {period}.",
-      "subject": "trench logs"
+      "subject": "trench logs",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Our water pressure dropped during the project. Please send any complaints, test results and repair orders for the {street} work.",
-      "subject": ""
+      "text": "Our water pressure dropped during the {street} project. Please send any complaints, test results and repair orders for {period}.",
+      "subject": "",
+      "asks": [],
+      "asks_missing": [
+        "water quality test results",
+        "complaints",
+        "repair orders"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Send me the contract and all payments for the water main replacement. I am a taxpayer and want to check the numbers.",
-      "subject": "taxpayer records"
+      "text": "Send me the contract and all payments for the water main replacement on {street}. I am a taxpayer and want to check the numbers for {period}.",
+      "subject": "taxpayer records",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Hello, can I get the notices that were supposed to go to residents before the water was turned off?",
-      "subject": "shutoff notice"
+      "text": "Hello, can I get the notices that were supposed to go to residents on {street} before the water was turned off in {period}?",
+      "subject": "shutoff notice",
+      "asks": [],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I represent a homeowner on {street}. We need the inspection reports, the contractor's schedule and any change orders.",
-      "subject": "homeowner attorney"
+      "text": "I represent a homeowner on {street}. We need the inspection reports, the contractor's schedule and any change orders for {period}.",
+      "subject": "homeowner attorney",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs",
+        "change orders",
+        "schedule"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please provide the winning bid, the engineer's estimate and every invoice for the pipe replacement job.",
-      "subject": "bid records"
+      "text": "Please provide the winning bid, the engineer's estimate and every invoice for the {street} pipe replacement job in {period}.",
+      "subject": "bid records",
+      "asks": [
+        "invoice",
+        "bid_package"
+      ],
+      "asks_missing": [
+        "engineer estimate/reports"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Why did the project take so long? Send the schedule updates and the inspection notes for {period}.",
-      "subject": "schedule"
+      "text": "Why did the project on {street} take so long? Send the schedule updates and the inspection notes for {period}.",
+      "subject": "schedule",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs",
+        "schedule"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I need copies of the road restoration plan, the inspection sign-offs and the invoice for the {street} water main.",
-      "subject": "restoration"
+      "text": "I need copies of the road restoration plan, the inspection sign-offs and the invoice for the {street} water main during {period}.",
+      "subject": "restoration",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "drawings",
+        "plans",
+        "inspection logs",
+        "road restoration plan"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "All records about the water main work on {street}: drawings, permits, inspection logs and payments. {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [
+        "drawings",
+        "inspection logs",
+        "permits"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": true
     },
     {
-      "text": "Please send the resident notices and the contact list used for the water shutoffs during the {street} job.",
-      "subject": "notice list"
+      "text": "Please send the resident notices and the contact list used for the water shutoffs on {street} during {period}.",
+      "subject": "notice list",
+      "asks": [],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Could I get the contract, bond and insurance certificate for the company that replaced the water main?",
-      "subject": "insurance"
+      "text": "Could I get the contract, bond and insurance certificate for the company that replaced the water main on {street} in {period}?",
+      "subject": "insurance",
+      "asks": [
+        "contract"
+      ],
+      "asks_missing": [
+        "bond and insurance"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I want the inspection reports from the days the trench was open without barricades. This is a safety concern.",
-      "subject": "safety"
+      "text": "I want the inspection reports from the days the trench on {street} was open without barricades during {period}. This is a safety concern.",
+      "subject": "safety",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Requesting the bid tabulation, contract award and all invoices tied to the {street} water main project for {period}.",
-      "subject": "award"
+      "subject": "award",
+      "asks": [
+        "invoice",
+        "contract",
+        "bid_package"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please send the emails between public works and the contractor about the water main on {street}.",
-      "subject": "emails"
+      "text": "Please send the emails between public works and the contractor about the water main on {street} for {period}.",
+      "subject": "emails",
+      "asks": [
+        "staff_email"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "What happened to the tree in front of my house during the pipe work? I need the damage report and any repair invoices.",
-      "subject": "tree damage"
+      "text": "What happened to the tree in front of my house during the pipe work on {street} in {period}? I need the damage report and any repair invoices.",
+      "subject": "tree damage",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "damage report"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Send the water main plans, the as-built drawing and the final inspection for the job on {street}.",
-      "subject": "as-built"
+      "text": "Send the water main plans, the as-built drawing and the final inspection for the job on {street} for {period}.",
+      "subject": "as-built",
+      "asks": [],
+      "asks_missing": [
+        "drawings",
+        "plans",
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I am writing for the neighborhood association. Please send all resident notices and public meeting notes about the water main work.",
-      "subject": "neighborhood"
+      "text": "I am writing for the neighborhood association. Please send all resident notices and public meeting notes about the water main work on {street} for {period}.",
+      "subject": "neighborhood",
+      "asks": [
+        "council_minutes"
+      ],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Can you provide the pay applications and the inspector's daily notes for the {street} water main?",
-      "subject": "pay applications"
+      "text": "Can you provide the pay applications and the inspector's daily notes for the {street} water main in {period}?",
+      "subject": "pay applications",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please release the change order that added three weeks to the water main schedule, plus the backup cost sheet.",
-      "subject": "change order"
+      "text": "Please release the change order that added three weeks to the {street} water main schedule in {period}, plus the backup cost sheet.",
+      "subject": "change order",
+      "asks": [
+        "invoice",
+        "purchase_order"
+      ],
+      "asks_missing": [
+        "change orders",
+        "schedule",
+        "backup cost sheet"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I need the list of water shutoffs on {street}, the dates and the notices mailed to each address.",
-      "subject": ""
+      "text": "I need the list of water shutoffs on {street} in {period}, the dates and the notices mailed to each address.",
+      "subject": "",
+      "asks": [],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Send me the final acceptance letter and the punch list for the water main replacement near {street}.",
-      "subject": "punch list"
+      "text": "Send me the final acceptance letter and the punch list for the water main replacement near {street} in {period}.",
+      "subject": "punch list",
+      "asks": [],
+      "asks_missing": [
+        "punch list",
+        "final acceptance"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "How many bids came in for the pipe job? Please send the bid summary and the recommendation memo.",
-      "subject": "bids"
+      "text": "How many bids came in for the pipe job on {street} in {period}? Please send the bid summary and the recommendation memo.",
+      "subject": "bids",
+      "asks": [
+        "bid_package"
+      ],
+      "asks_missing": [
+        "recommendation memo"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please provide the traffic control plan and inspection notes for the water main project on {street} during {period}.",
-      "subject": "traffic"
+      "subject": "traffic",
+      "asks": [],
+      "asks_missing": [
+        "drawings",
+        "plans",
+        "inspection logs",
+        "traffic control plan"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I live at the corner. Send the photos, inspection log and contractor emails about the muddy runoff from the trench.",
-      "subject": "runoff"
+      "text": "I live at the corner of {street}. Send the photos, inspection log and contractor emails about the muddy runoff from the trench in {period}.",
+      "subject": "runoff",
+      "asks": [
+        "staff_email"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "photos"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "Please send the contract, the change orders and the invoices for the {street} water main replacement for {period}.",
-      "subject": ""
+      "subject": "",
+      "asks": [
+        "invoice",
+        "contract"
+      ],
+      "asks_missing": [
+        "change orders"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I want the records showing who approved the extra cost on the water main job and when.",
-      "subject": "approval"
+      "text": "I want the records showing who approved the extra cost on the {street} water main job in {period} and when.",
+      "subject": "approval",
+      "asks": [
+        "council_minutes",
+        "resolution"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Could you send the resident notice that said our water would be back on by 5 pm?",
-      "subject": "water notice"
+      "text": "Could you send the resident notice for {street} that said our water would be back on by 5 pm during {period}?",
+      "subject": "water notice",
+      "asks": [],
+      "asks_missing": [
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please send the inspector's reports for the water main trench and the street repaving afterward.",
-      "subject": "inspection"
+      "text": "Please send the inspector's reports for the water main trench on {street} and the street repaving afterward in {period}.",
+      "subject": "inspection",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I request the public works file for the {street} water main: drawings, notices, logs and payments for {period}.",
-      "subject": "file request"
+      "subject": "file request",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract",
+        "bid_package",
+        "resolution",
+        "council_minutes",
+        "council_agenda",
+        "council_packet",
+        "staff_email",
+        "board_minutes",
+        "board_agenda",
+        "board_packet",
+        "budget",
+        "payment_register"
+      ],
+      "asks_missing": [
+        "drawings",
+        "resident notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": true
     },
     {
-      "text": "Send all invoices from the pipe contractor and the subcontractors for the {street} job.",
-      "subject": "subcontractors"
+      "text": "Send all invoices from the pipe contractor and the subcontractors for the {street} job in {period}.",
+      "subject": "subcontractors",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Can I get the water quality test results from when the main was flushed after the repair?",
-      "subject": "water quality"
+      "text": "Can I get the water quality test results from when the main on {street} was flushed after the repair in {period}?",
+      "subject": "water quality",
+      "asks": [],
+      "asks_missing": [
+        "water quality test results"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please provide the contract and payment records for the water main replacement, and the engineer's monthly reports.",
-      "subject": "monthly reports"
+      "text": "Please provide the contract and payment records for the water main replacement on {street}, and the engineer's monthly reports for {period}.",
+      "subject": "monthly reports",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [
+        "engineer estimate/reports"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I would like the notice letters, the shutoff schedule and the complaint log for the {street} water main work during {period}.",
-      "subject": "shutoff schedule"
+      "subject": "shutoff schedule",
+      "asks": [],
+      "asks_missing": [
+        "resident notices",
+        "schedule",
+        "complaints"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please send the construction inspection reports and any stop-work notices for the pipe work on {street}.",
-      "subject": "stop work"
+      "text": "Please send the construction inspection reports and any stop-work notices for the pipe work on {street} in {period}.",
+      "subject": "stop work",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices",
+        "stop-work notices"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Who signed the contract for the water main? I need the signed agreement and the council resolution.",
-      "subject": "signed contract"
+      "text": "Who signed the contract for the {street} water main? I need the signed agreement and the council resolution for {period}.",
+      "subject": "signed contract",
+      "asks": [
+        "contract",
+        "resolution"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Send the records of the final walkthrough and the street restoration inspection for the water main job.",
-      "subject": "walkthrough"
+      "text": "Send the records of the final walkthrough and the street restoration inspection for the water main job on {street} in {period}.",
+      "subject": "walkthrough",
+      "asks": [],
+      "asks_missing": [
+        "final walkthrough"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
       "text": "I need the invoices, change orders, inspection logs and notices for the {street} water project from {period}.",
-      "subject": "full file"
+      "subject": "full file",
+      "asks": [
+        "invoice"
+      ],
+      "asks_missing": [
+        "inspection logs",
+        "resident notices",
+        "change orders"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please email me the contract and all payment records for the water main on {street}. I do not need anything else.",
-      "subject": "payments only"
+      "text": "Please email me the contract and all payment records for the water main on {street} in {period}. I do not need anything else.",
+      "subject": "payments only",
+      "asks": [
+        "invoice",
+        "purchase_order",
+        "contract"
+      ],
+      "asks_missing": [],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Who inspected the pipe joints before the trench was backfilled? Send the inspection reports for {street}.",
-      "subject": "joint inspection"
+      "text": "Who inspected the pipe joints before the trench on {street} was backfilled in {period}? Send the inspection reports.",
+      "subject": "joint inspection",
+      "asks": [],
+      "asks_missing": [
+        "inspection logs"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "I want the list of properties that lost water service and how long each outage lasted.",
-      "subject": "outage list"
+      "text": "I want the list of properties on {street} that lost water service in {period} and how long each outage lasted.",
+      "subject": "outage list",
+      "asks": [],
+      "asks_missing": [
+        "outage list"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     },
     {
-      "text": "Please send any claims filed against the city for damage during the water main construction on {street}.",
-      "subject": "claims"
+      "text": "Please send any claims filed against the city for damage during the water main construction on {street} in {period}.",
+      "subject": "claims",
+      "asks": [],
+      "asks_missing": [
+        "claims"
+      ],
+      "project_type": "water_main",
+      "names_period": true,
+      "all_records": false
     }
   ]
 }

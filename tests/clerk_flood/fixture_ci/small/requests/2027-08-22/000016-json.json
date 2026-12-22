@@ -1,0 +1,10 @@
+{
+  "department": "Accountant",
+  "email": "norman.merrill@example.net",
+  "form": "Public Records Request",
+  "name": "Norman Merrill",
+  "phone": "413-555-0139",
+  "request": "Why is it so hard to get basic records from this town? I request the invoice and purchasing records for Fenn's Hardware covering 2023 through 2025. Please do your job and respond in writing.",
+  "submitted_at": "2027-08-22T23:47:00-04:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

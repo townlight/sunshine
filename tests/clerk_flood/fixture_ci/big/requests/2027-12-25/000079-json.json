@@ -1,10 +1,10 @@
 {
-  "department": "Police Department",
-  "email": "ximena.sanchez@example.net",
+  "department": "Building and Permitting",
+  "email": "gloria.castillo@example.com",
   "form": "Public Records Request",
-  "name": "Ximena Sanchez",
-  "phone": "970-555-0169",
-  "request": "Hi, my brother was involved in INC-C1-2023-0002. Could you send me the incident report and any arrest report for that case from 2021 through 2023? I also want the body camera index entry.",
-  "submitted_at": "2027-12-25T13:13:00-07:00",
+  "name": "Gloria Castillo",
+  "phone": "970-555-0126",
+  "request": "Could you pull everything the building office has on the Juniper Holdings LLC premises fronting Juniper Way (AC-0042) for 2021 through 2023? Looking for plan review notes, the issued permit, and any failed inspections.",
+  "submitted_at": "2027-12-25T09:13:00-07:00",
   "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
 }

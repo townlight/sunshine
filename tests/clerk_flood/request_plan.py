@@ -8,6 +8,10 @@ import random
 from datetime import date, timedelta
 
 from common import rng_for, sender_email, slugify
+from request_meta import (
+    MEETING_KINDS,
+    text_has_thing,
+)
 from request_text import (
     period_option_for,
     period_options_for_date,
@@ -71,9 +75,12 @@ class SenderBook:
 class TopicBook:
     """Per-topic valid reference values, periods and answer documents."""
 
-    def __init__(self, profile: dict, world: dict, doc_rows: list[dict]):
+    def __init__(self, profile: dict, world: dict, doc_rows: list[dict], root=None):
         self.profile = profile
         self.world = world
+        self.root = root
+        self._text_cache: dict[str, str] = {}
+        self.profile_kinds = set(profile.get("document_kinds", {}))
         self.key = profile["key"]
         self.cutoff = date.fromisoformat(profile["request_window"][0]) - timedelta(days=1)
         self.topics = {t["topic"]: t for t in profile["topics"]}
@@ -97,6 +104,21 @@ class TopicBook:
         self.variants = self._build_variants()
 
     def _alt_variants(self, ref_pool: str, value: str | None) -> list[dict[str, str]]:
+        return self._filter_variants(ref_pool, value, self._raw_alt_variants(ref_pool, value))
+
+    def _filter_variants(self, ref_pool: str, value: str | None,
+                         variants: list[dict[str, str]]) -> list[dict[str, str]]:
+        from request_meta import resolve_thing_clue
+        if not value or ref_pool == "year_range":
+            return []
+        kept = []
+        for variant in variants:
+            phrase = variant.get("value") or next(iter(variant.values()), "")
+            if resolve_thing_clue(phrase, ref_pool, self.world) == [value]:
+                kept.append(variant)
+        return kept
+
+    def _raw_alt_variants(self, ref_pool: str, value: str | None) -> list[dict[str, str]]:
         if not value:
             return []
         world = self.world
@@ -107,16 +129,46 @@ class TopicBook:
                 owner = addr.get("owner", "the owner")
                 parcel = addr.get("parcel", "")
                 bases = [
-                    (f"the {owner} property on {street} (parcel {parcel})", f"the {owner} parcel on {street}", f"the property owned by {owner} on {street}", f"my neighbor's {owner} property on {street}"),
-                    (f"the {owner} parcel at {parcel} on {street}", f"the {owner} parcel at {parcel}", f"the {parcel} parcel owned by {owner}", f"my neighbor's property at {parcel} on {street}"),
-                    (f"the {street} property owned by {owner}", f"the {owner} holding on {street}", f"the building lot owned by {owner} on {street}", f"my neighbor's lot on {street} owned by {owner}"),
-                    (f"the lot on {street} in the name of {owner}", f"the {owner} lot on {street}", f"the {owner} property along {street}", f"my neighbor's place on {street} held by {owner}"),
-                    (f"parcel {parcel} owned by {owner} along {street}", f"parcel {parcel} on {street}", f"the holding at {parcel} belonging to {owner}", f"my neighbor's holding at {parcel} on {street}"),
-                    (f"the property of {owner} on {street}, lot {parcel}", f"the {owner} lot on {street} ({parcel})", f"the premises of {owner} along {street}", f"my neighbor's premises at {parcel} on {street}"),
-                    (f"the place owned by {owner} on {street}", f"the {owner} place on {street}", f"the {owner} premises fronting {street}", f"my neighbor's place fronting {street} owned by {owner}"),
-                    (f"the land of {owner} on {street}, parcel {parcel}", f"the {owner} land on {street}", f"the parcel of {owner} fronting {street}", f"my neighbor's land at {parcel} on {street}"),
-                    (f"the {owner} address on record at {street}", f"the {owner} record on {street}", f"the property record for {owner} at {street}", f"my neighbor's record at {parcel} on {street}"),
-                    (f"the {parcel} parcel on {street} held by {owner}", f"the {parcel} parcel on {street}", f"the property at parcel {parcel} in {owner}'s name", f"my neighbor's parcel {parcel} on {street}"),
+                    (f"the {owner} property on {street} (parcel {parcel})",
+                     f"the {parcel} parcel on {street}",
+                     f"the property at parcel {parcel} on {street}",
+                     f"my neighbor's place on {street}, parcel {parcel}"),
+                    (f"the {owner} parcel at {parcel} on {street}",
+                     f"parcel {parcel} on {street}",
+                     f"the parcel at {parcel} owned by {owner}",
+                     f"my neighbor's parcel {parcel} on {street}"),
+                    (f"the {street} property owned by {owner} (parcel {parcel})",
+                     f"the {owner} holding at {parcel}",
+                     f"the building lot at {parcel} on {street}",
+                     f"my neighbor's lot at {parcel} on {street}"),
+                    (f"the lot on {street} in the name of {owner}, parcel {parcel}",
+                     f"the {owner} lot at {parcel} on {street}",
+                     f"the {owner} property along {street} ({parcel})",
+                     f"my neighbor's place at {parcel} held by {owner}"),
+                    (f"parcel {parcel} owned by {owner} along {street}",
+                     f"the holding at {parcel} belonging to {owner}",
+                     f"the holding at {parcel} on {street}",
+                     f"my neighbor's holding at {parcel} on {street}"),
+                    (f"the property of {owner} on {street}, lot {parcel}",
+                     f"the {owner} lot at {parcel}",
+                     f"the premises at {parcel} of {owner}",
+                     f"my neighbor's premises at {parcel} on {street}"),
+                    (f"the place owned by {owner} at {parcel} on {street}",
+                     f"the {owner} place at {parcel}",
+                     f"the {owner} premises fronting {street} ({parcel})",
+                     f"my neighbor's place fronting {street} at {parcel}"),
+                    (f"the land of {owner} on {street}, parcel {parcel}",
+                     f"the {owner} land at {parcel}",
+                     f"the parcel of {owner} fronting {street} ({parcel})",
+                     f"my neighbor's land at {parcel} on {street}"),
+                    (f"the {owner} address on record at {street}, parcel {parcel}",
+                     f"the {owner} record at {parcel}",
+                     f"the property record for {owner} at {parcel}",
+                     f"my neighbor's record at {parcel} on {street}"),
+                    (f"the {parcel} parcel on {street} held by {owner}",
+                     f"the {parcel} parcel at {street}",
+                     f"the property at parcel {parcel} in {owner}'s name",
+                     f"my neighbor's parcel {parcel} at {street}"),
                 ]
                 return [{"address": a, "address_short": b, "address_house": c, "address_neighbor": d, "value": a}
                         for a, b, c, d in bases]
@@ -127,7 +179,7 @@ class TopicBook:
                 texts = [
                     f"the {typ} at {loc} on {day}",
                     f"the report about {typ} from {loc} dated {day}",
-                    f"a {typ} reported at {loc}",
+                    f"a {typ} reported at {loc} on {day}",
                     f"the {day} report from {loc} concerning {typ}",
                     f"the {loc} case involving {typ} logged {day}",
                     f"a call about {typ} at {loc} on {day}",
@@ -191,40 +243,49 @@ class TopicBook:
         variants = self._alt_variants(ref_pool, value)
         return variants[0] if variants else {}
 
-    def find_docs(self, kinds: list[str], refs: dict, period: tuple[date, date] | None) -> list[str]:
-        kinds = list(kinds)
-        cache_key = (tuple(kinds), tuple(sorted((str(k), str(v)) for k, v in refs.items())),
-                     (period[0].isoformat(), period[1].isoformat()) if period else None)
+    def _doc_text(self, doc: dict) -> str:
+        if not self.root:
+            return ""
+        from quality_extract import _doc_text
+        return _doc_text(self.root, doc, self._text_cache)
+
+    def find_docs(self, kinds: list[str], refs: dict,
+                  period: tuple[date, date] | None, all_records: bool = False) -> list[str]:
+        kinds = [k for k in dict.fromkeys(kinds) if k]
+        cache_key = (tuple(sorted(kinds)), tuple(sorted((str(k), str(v)) for k, v in refs.items())),
+                     (period[0].isoformat(), period[1].isoformat()) if period else None, all_records)
         if cache_key in self._find_cache:
             return self._find_cache[cache_key]
         kind_set = set(kinds)
         start, end = period if period else (None, None)
-        candidates = None
-        for rk, rv in sorted(refs.items()):
-            for kind in sorted(kind_set):
-                docs = self.by_kind_ref.get((kind, rk, str(rv)))
-                if docs:
-                    candidates = (candidates or []) + docs
-            if candidates:
-                break
-        if candidates is None:
-            candidates = []
-            for kind in sorted(kind_set):
-                candidates.extend(self.by_kind.get(kind, []))
+        ref_items = sorted(refs.items())
         result = []
-        seen = set()
-        for doc in candidates:
-            did = doc["id"]
-            if did in seen:
-                continue
-            seen.add(did)
-            if refs and not all(doc.get("world_refs", {}).get(k) == v for k, v in refs.items()):
-                continue
-            if start is not None:
-                d = doc["true_date"]
-                if d < start.isoformat() or d > end.isoformat():
+        for kind in sorted(kind_set):
+            for doc in self.by_kind.get(kind, []):
+                if start is not None:
+                    d = doc["true_date"]
+                    if d < start.isoformat() or d > end.isoformat():
+                        continue
+                if not ref_items:
+                    result.append(doc["id"])
                     continue
-            result.append(did)
+                ref_ok = True
+                for ref_key, ref_val in ref_items:
+                    doc_refs = doc.get("world_refs") or {}
+                    if doc_refs.get(ref_key) == ref_val:
+                        continue
+                    # text-only mention: use document reference AND collapsed text match.
+                    asks_meeting = any(k in MEETING_KINDS for k in kind_set)
+                    if doc.get("kind") in MEETING_KINDS and asks_meeting:
+                        text = self._doc_text(doc)
+                        if text_has_thing(text, ref_key, ref_val, self.world):
+                            continue
+                    if all_records and text_has_thing(self._doc_text(doc), ref_key, ref_val, self.world):
+                        continue
+                    ref_ok = False
+                    break
+                if ref_ok:
+                    result.append(doc["id"])
         result.sort()
         self._find_cache[cache_key] = result
         return result
@@ -284,6 +345,15 @@ class TopicBook:
                         valid_values.append(value)
                 if not valid_values:
                     valid_values = sorted(by_value)
+                if ref_key == "project" and self.key == "big":
+                    if name == "water_main":
+                        valid_values = [v for v in valid_values
+                                        if next((p for p in self.world.get("projects", [])
+                                                 if p["name"] == v and "Water Main" in p["name"]), None)]
+                    elif name in {"road_project", "bids_contracts"}:
+                        valid_values = [v for v in valid_values
+                                        if next((p for p in self.world.get("projects", [])
+                                                 if p["name"] == v and "Water Main" not in p["name"]), None)]
                 for value in valid_values:
                     extra = {}
                     if pool_name == "case":

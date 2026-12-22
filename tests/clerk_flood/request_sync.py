@@ -25,45 +25,61 @@ def _multi_kinds(profile: dict) -> list[str]:
     return ["building_permit", "wiring_permit", "plumbing_permit", "board_of_health_file", "septic_file"]
 
 
-def sync_groups_from_specs(profile: dict, specs: list[dict], groups: list[dict]) -> None:
-    """Make sure every request that shares (topic, thing, period) is grouped."""
-    cluster_specs: dict[tuple, list[dict]] = {}
-    for spec in specs:
-        if spec.get("answers_status") not in {"planted", "partial"}:
-            continue
-        period = spec.get("period")
-        pkey = (period[0].isoformat(), period[1].isoformat()) if period else None
-        k = (spec["topic"], spec.get("_thing"), pkey)
-        cluster_specs.setdefault(k, []).append(spec)
-    existing_groups = {}
-    for g in groups:
-        inst = g["instance"]
-        period = inst.get("period")
-        pkey = (period[0].isoformat(), period[1].isoformat()) if period else None
-        existing_groups[(g["topic"], inst.get("thing"), pkey)] = g
-    next_gid = len(groups) + 1
-    for k, cluster in sorted(cluster_specs.items(), key=lambda kv: str(kv[0])):
-        if len(cluster) < 2:
-            continue
-        g = existing_groups.get(k)
-        if g is None:
-            group_id = f"{profile['prefixes']['group']}-{next_gid:03d}"
-            next_gid += 1
-            first = cluster[0]
-            g = {"group_id": group_id, "topic": first["topic"], "instance": first.get("_instance") or {},
-                 "member_specs": [], "subject": first["subject"],
-                 "detail": f"{first['topic']} for {first.get('_period_label')}"}
-            groups.append(g)
-            existing_groups[k] = g
-        member_ids = {id(s) for s in g["member_specs"]}
-        base_answers = sorted(g["member_specs"][0].get("_answers", [])) if g["member_specs"] else sorted(cluster[0].get("_answers", []))
-        for spec in cluster:
-            if id(spec) not in member_ids:
-                g["member_specs"].append(spec)
-                member_ids.add(id(spec))
-            spec["group_id"] = g["group_id"]
-            # A shared key uses the same answer list.
-            if g["member_specs"] and spec is not g["member_specs"][0]:
-                spec["_answers"] = list(base_answers)
-                spec["_answer_count"] = len(base_answers)
+def _spec_key(spec: dict) -> tuple:
+    period = spec.get("period")
+    pkey = (period[0].isoformat(), period[1].isoformat()) if period else None
+    return (spec.get("topic"), spec.get("_thing"), pkey)
 
+
+def sync_groups_from_specs(profile: dict, specs: list[dict], groups: list[dict]) -> None:
+    """Group every clear request that shares (topic, thing, period).
+
+    Members keep their own template answers, so a group is same_request when
+    every answer list is equal and same_matter otherwise.
+    """
+    existing_by_key: dict[tuple, dict] = {}
+    max_num = 0
+    for group in groups:
+        gid = group.get("group_id", "")
+        try:
+            max_num = max(max_num, int(gid.rsplit("-", 1)[-1]))
+        except ValueError:
+            pass
+        members = group.get("member_specs") or []
+        if members:
+            existing_by_key[_spec_key(members[0])] = group
+
+    clusters: dict[tuple, list[dict]] = {}
+    for spec in specs:
+        if not spec.get("clear"):
+            continue
+        if spec.get("scenario") in {"unavailable", "unclear", "question_not_request"}:
+            continue
+        if spec.get("near_miss_of"):
+            continue
+        clusters.setdefault(_spec_key(spec), []).append(spec)
+
+    new_groups: list[dict] = []
+    for key, cluster in sorted(clusters.items(), key=lambda kv: str(kv[0])):
+        if len(cluster) < 2:
+            for spec in cluster:
+                spec["group_id"] = None
+            continue
+        existing = existing_by_key.get(key)
+        if existing is not None:
+            group = existing
+        else:
+            max_num += 1
+            first = cluster[0]
+            group = {
+                "group_id": f"{profile['prefixes']['group']}-{max_num:03d}",
+                "topic": first.get("topic"),
+                "instance": first.get("_instance") or {},
+                "subject": first.get("subject"),
+                "detail": f"{first.get('topic')} for {first.get('_period_label')}",
+            }
+        group["member_specs"] = list(cluster)
+        for spec in cluster:
+            spec["group_id"] = group["group_id"]
+        new_groups.append(group)
+    groups[:] = new_groups

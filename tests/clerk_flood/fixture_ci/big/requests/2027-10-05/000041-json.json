@@ -1,0 +1,10 @@
+{
+  "department": "City Clerk",
+  "email": "jonas.alvarez@example.com",
+  "form": "Public Records Request",
+  "name": "Jonas Alvarez",
+  "phone": "970-555-0185",
+  "request": "I am requesting the following records for the period January through June 2027:\n\n1. all fire incident reports for 220 Alder Street in January through June 2027\n2. all legal memoranda and settlement records from January through June 2027\n3. all water quality monitoring results and lab tables from January through June 2027\n4. all election and campaign finance filings from January through June 2027\n5. all housing program applications and inspections from January through June 2027\n6. all library event calendars and trustee materials from January through June 2027\n7. all personnel and pay records for Dexter Nakamura from January through June 2027\n8. all liquor license applications and renewals from January through June 2027\n9. all ordinances and resolutions adopted in January through June 2027\n10. all annexation, easement and subdivision files from January through June 2027\n11. all body camera index and retention records from January through June 2027\n12. all arrest and accident reports from January through June 2027\n13. all budgets and payment registers from January through June 2027\n14. all records about Juniper Way Street Reconstruction during January through June 2027\n15. all correspondence about 1420 Juniper Way during January through June 2027\n16. all records of payments to Summit Office Supply Inc. in January through June 2027\n\nPlease send all responsive records in electronic format. If any part is withheld, cite the specific exemption and release the rest.",
+  "submitted_at": "2027-10-05T13:23:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

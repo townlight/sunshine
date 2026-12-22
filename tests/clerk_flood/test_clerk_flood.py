@@ -70,12 +70,17 @@ def ci_sets(tmp_path_factory) -> dict:
         first = base / f"{profile_name}_first"
         second = base / f"{profile_name}_second"
         stats1 = generator.build(profile_name, "ci", first)
+        import request_output
+        texts1 = dict(request_output.LAST_REQUEST_TEXTS)
         stats2 = generator.build(profile_name, "ci", second)
+        texts2 = dict(request_output.LAST_REQUEST_TEXTS)
         result[profile_name] = {
             "first": first,
             "second": second,
             "stats1": stats1,
             "stats2": stats2,
+            "texts1": texts1,
+            "texts2": texts2,
             "committed": COMMITTED / profile_name,
         }
     return result
@@ -539,7 +544,9 @@ def test_quality_gates_on_ci_sets(ci_sets) -> None:
     import check_quality
 
     for profile_name, info in ci_sets.items():
-        ok, lines = check_quality.run_checks(info["first"])
+        data = _load_set(info["first"])
+        assert set(info["texts1"]) == {r["id"] for r in data["requests"]}
+        ok, lines = check_quality.run_checks(info["first"], text_override=info["texts1"])
         assert ok, f"{profile_name} quality gates failed:\n" + "\n".join(lines)
 
 
@@ -591,5 +598,72 @@ def test_gate_breaks_when_truth_is_damaged(ci_sets) -> None:
     ok, _ = gate_duplicate_flags(broken_docs)
     assert not ok, "G13 must fail when duplicate flags differ"
 
+    # G16: give one request of a repeated text a different thing.
+    from quality_gates_text import (
+        gate_asked_kinds,
+        gate_same_text,
+        gate_text_clues,
+        gate_verbatim_copies,
+    )
+    from request_meta import normalize_request_text
+    from world import build_world
+
+    texts = dict(info["texts1"])
+    world = build_world(profile)
+    by_norm: dict[str, list[dict]] = {}
+    for req in data["requests"]:
+        raw = texts.get(req["id"], "")
+        if raw.strip():
+            by_norm.setdefault(normalize_request_text(raw), []).append(req)
+    repeated = next((v for v in by_norm.values() if len(v) >= 2), None)
+    assert repeated is not None, "CI set needs repeated request text"
+    requests_g16 = copy.deepcopy(data["requests"])
+    victim16 = next(r for r in requests_g16 if r["id"] == repeated[0]["id"])
+    victim16["thing"] = "a different thing"
+    ok, _ = gate_same_text(requests_g16, texts)
+    assert not ok, "G16 must fail when one copy has different truth"
+
+    # G17: break a thing clue so it is not in the text.
+    requests_g17 = copy.deepcopy(data["requests"])
+    victim17 = next(r for r in requests_g17 if r.get("clear")
+                    and isinstance(r.get("text_clues"), dict)
+                    and r["text_clues"].get("thing"))
+    victim17["text_clues"] = {"thing": "not in this request text",
+                              "period": victim17["text_clues"].get("period")}
+    ok, _ = gate_text_clues(requests_g17, world, profile, texts)
+    assert not ok, "G17 must fail when a clue is not word for word in the text"
+
+    # G18: point a verbatim link forward.
+    requests_g18 = copy.deepcopy(data["requests"])
+    reqs_sorted = sorted(requests_g18, key=lambda r: r["id"])
+    reqs_sorted[0]["verbatim_copy_of"] = reqs_sorted[-1]["id"]
+    ok, _ = gate_verbatim_copies(requests_g18, texts)
+    assert not ok, "G18 must fail on a forward verbatim link"
+
+    # G19: remove the answers of a request whose text names a held kind.
+    requests_g19 = copy.deepcopy(data["requests"])
+    victim19 = None
+    for req in requests_g19:
+        if not req.get("clear") or req.get("answer_document_ids") == []:
+            continue
+        trial = copy.deepcopy(requests_g19)
+        target = next(r for r in trial if r["id"] == req["id"])
+        target["answer_document_ids"] = []
+        target["answers_status"] = "not_held"
+        ok, _ = gate_asked_kinds(src_root, trial, docs, data["groups"], world, profile, texts)
+        if not ok:
+            victim19 = target
+            break
+    assert victim19 is not None, "G19 must fail when asked documents are missing"
+    groups_g19 = copy.deepcopy(data["groups"])
+    same_req = next((g for g in groups_g19 if g.get("relation") == "same_request"
+                     and len(g["member_ids"]) >= 2), None)
+    assert same_req is not None
+    requests_g19b = copy.deepcopy(data["requests"])
+    member = next(r for r in requests_g19b if r["id"] == same_req["member_ids"][0])
+    member["answer_document_ids"] = []
+    ok, _ = gate_asked_kinds(src_root, requests_g19b, docs, groups_g19, world, profile, texts)
+    assert not ok, "G19 must fail when a same_request group has two answer lists"
+
     # G4/G5 (masked paragraphs) and the remaining gates run through run_checks.
-    assert check_quality.run_checks(src_root)[0]
+    assert check_quality.run_checks(src_root, text_override=info["texts1"])[0]
