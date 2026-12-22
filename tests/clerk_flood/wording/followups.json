@@ -1,0 +1,17 @@
+{
+  "opens": [
+    "Following up on the request I sent on {earlier_date}: ",
+    "This is a follow-up to my note of {earlier_date}. ",
+    "I wrote to you on {earlier_date} and want to change one part of that request. ",
+    "About my records request of {earlier_date} - ",
+    "Re: my request from {earlier_date}. "
+  ],
+  "closes": [
+    " Please send the records by email only.",
+    " I would like PDF copies sent by email.",
+    " Everything else in the earlier request stays the same.",
+    " I prefer an electronic copy in PDF format.",
+    " Please send the records electronically.",
+    " Electronic delivery is preferred."
+  ]
+}

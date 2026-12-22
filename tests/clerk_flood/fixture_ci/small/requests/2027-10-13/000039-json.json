@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "zachary.judd@example.org",
+  "form": "Public Records Request",
+  "name": "Zachary Judd",
+  "phone": "413-555-0129",
+  "request": "Hello, I am researching how the town handles projects and spending during the month of May 2000. Please send:\n\n- all Animal Control call logs and kennel inspections from the month of May 2000\n- all Annual Town Reports from the month of May 2000\n- all election results and notices from the month of May 2000\n- all historical commission records from the month of May 2000\n- all Council on Aging records and reports from the month of May 2000\n- all Selectboard agendas and minutes from the month of May 2000\n- all Annual Town Meeting warrants and minutes from the month of May 2000\nElectronic format is preferred. Please let me know the estimated cost before copying anything.",
+  "submitted_at": "2027-10-13T15:39:00-04:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

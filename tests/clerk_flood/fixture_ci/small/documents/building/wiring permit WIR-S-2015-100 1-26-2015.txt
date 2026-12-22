@@ -1,0 +1,41 @@
+WIRING PERMIT WIR-S-2015-100
+============================
+
+Building, Wiring and Plumbing Inspectors
+----------------------------------------
+
+Town of Quarry Brook, Massachusetts  |  26 Jan 2015  |  WIR-S-2015-100
+
+PERMIT INFORMATION
+
+Field | Value
+-------------
+Permit number | WIR-S-2015-100
+Work location | 41 Mill Street
+Parcel | PC-0117
+Applicant | Hollow Creek Ranch LLC
+Scope of work | Panel upgrade
+Declared valuation | $245,500.00
+Area | 1320 square feet
+Status | closed
+Fee paid | $620.00
+Issued / opened | 2015-01-26
+
+This permit authorizes the work described above at 41 Mill Street. Inspections must be requested
+at the following stages: footing, framing, and final. Contact Frank Mercer at 413-555-0121.
+
+Recorded on 26 Jan 2015: The applicant submitted revised plans on 26 Jan 2015 showing the stair
+location moved to the side wall.
+
+Additional file note for WIR-S-2015-100: Plan review returned one comment about the guardrail
+height; the designer replied with a revised sheet the same week.
+
+Office copy. Reference: WIR-S-2015-100
+Respectfully submitted,
+
+Frank Mercer
+Building Inspector
+Town of Quarry Brook
+building@quarrybrook.example
+
+TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD

@@ -17,26 +17,30 @@ from layouts_a import (
 )
 from layouts_b import build_enforcement, build_inspection, build_land, build_permit
 from layouts_c import (
-    build_annual_report,
-    build_assessor_card,
     build_budget_register,
     build_contract_bid,
     build_election_filing,
-    build_election_results,
     build_invoice,
-    build_license,
     build_purchase_order,
-    build_utility,
 )
 from layouts_d import (
     build_email,
+    build_personnel,
+    build_police,
+    build_safety_table,
+)
+from layouts_e import (
+    build_annual_report,
+    build_assessor_card,
+    build_election_results,
+    build_license,
+    build_utility,
+)
+from layouts_f import (
     build_fire,
     build_housing,
     build_legal,
     build_library,
-    build_personnel,
-    build_police,
-    build_safety_table,
 )
 
 AGENDA_KINDS = {"council_agenda", "board_agenda", "selectboard_agenda"}
@@ -63,6 +67,7 @@ ALIASES = {
     "contract": ("contract", "number"),
     "bid_package": ("bid", "number"),
     "purchase_order": ("po", "number"),
+    "invoice": ("invoice", "number"),
     "election_filing": ("election", "number"),
     "campaign_finance_filing": ("election", "number"),
     "liquor_license": ("liquor", "number"),
@@ -81,8 +86,13 @@ ALIASES = {
     "historical_record": ("historical", "number"),
     "council_on_aging_record": ("aging", "number"),
     "animal_control": ("animal", "number"),
-    "road_project_file": ("road", "road_id"),
-    "invoice": ("invoice", "number"),
+    "road_project_file": ("road_id", "number"),
+    "personnel_record": ("name", "name"),
+    "legal_memo": ("memo", "memo"),
+    "town_counsel_memo": ("memo", "memo"),
+    "police_incident": ("incident", "number"),
+    "police_arrest": ("arrest", "number"),
+    "police_accident": ("accident", "number"),
 }
 
 REF_KEYS = (
@@ -92,7 +102,7 @@ REF_KEYS = (
     "bid", "election", "liquor", "housing", "fire", "library_event", "card", "dog",
     "business", "holder", "name", "arrest", "accident", "candidate", "year",
     "employee_number", "subject", "invoice", "health", "septic", "conservation",
-    "zoning", "cemetery", "historical", "aging", "animal",
+    "zoning", "cemetery", "historical", "aging", "animal", "water",
 )
 
 
@@ -107,13 +117,11 @@ def build_content(
     index: int,
     rng: random.Random,
 ) -> dict:
-    ent = entity_for(kind, world, index, rng)
+    ent = entity_for(kind, world, index, rng, doc_date)
     if kind in ALIASES:
         alias, src = ALIASES[kind]
         if alias not in ent and src in ent:
             ent[alias] = ent[src]
-    if kind in {"building_permit", "building_inspection"}:
-        ent.setdefault("inspection", ent.get("inspection_numbers", [None])[0])
     dept = department_for(profile, kind)
     ctx = {
         "profile": profile,
@@ -127,6 +135,7 @@ def build_content(
         "ent": ent,
         "rng": rng,
         "refs": {},
+        "index": index,
         "town": profile["name"],
         "short": profile["short_name"],
         "state": profile["state"],

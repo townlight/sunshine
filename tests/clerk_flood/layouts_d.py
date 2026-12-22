@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) The CivicSuite Authors
-"""Layouts for personnel, email, public safety, housing, library and legal records."""
+"""Layouts for personnel records, staff email, police and safety tables."""
 
 from __future__ import annotations
+
+from datetime import timedelta
 
 from docbuild import (
     META,
@@ -11,46 +13,73 @@ from docbuild import (
     TABLE,
     B,
     H,
-    N,
     P,
-    T,
     choose,
     money,
     signature_block,
 )
+from layout_common import head, pad_blocks
+from prose import (
+    POLICE_DISPOSITIONS,
+    POLICE_NARRATIVE_BITS,
+    load_wording,
+    pick,
+    pick_many,
+)
+from stories import recent, valid_entities
 
-
-def _head(ctx: dict, title: str, ref: str | None = None) -> list[tuple]:
-    meta = ctx["town"] + ", " + ctx["state"]
-    if ctx["date_text"]:
-        meta += "  |  " + ctx["date_text"]
-    if ref:
-        meta += "  |  " + ref
-    return [T(title), SUB(ctx["dept"]["name"]), META(meta)]
+PERSONNEL_NOTES = [
+    "The employee completed the annual ethics training and the certificate was placed in the file.",
+    "A step increase was approved after the supervisor's written evaluation and the finance office updated the pay rate.",
+    "The employee requested a leave of absence for a family matter and the request was approved for six weeks.",
+    "A written reprimand was issued after a late report; the employee signed the acknowledgment.",
+    "The employee transferred from the parks crew to the water division and the position description was updated.",
+    "The annual performance review notes that the employee met expectations and should focus on report timeliness.",
+    "A medical leave request was submitted with a note from the employee's provider and kept in the confidential section.",
+    "The employee received a commendation for work during the storm response and a copy was placed in the file.",
+    "The supervisor documented a scheduling conflict and the employee agreed to a revised shift assignment.",
+    "The employee completed the required safety refresher and the sign-in sheet is attached to the record.",
+    "A pay correction was processed after the timesheet showed the employee worked the holiday shift.",
+    "The employee updated the emergency contact form and the old copy was removed from the active file.",
+    "A grievance was filed concerning the assignment of overtime and the matter was referred to human resources.",
+    "The employee attended the certification course and the exam result was added to the training record.",
+    "The supervisor noted that the employee's probation period ended with a satisfactory rating.",
+    "The employee asked to adjust the work schedule and the request was granted for the summer months.",
+]
+PERSONNEL_ACTIONS = [
+    "routine file review", "payroll verification", "leave request", "training record update",
+    "supervisor note", "position change", "annual evaluation", "benefit election",
+    "timesheet correction", "certification filing", "grievance intake", "safety training",
+]
 
 
 def build_personnel(ctx: dict) -> tuple[str, list[tuple]]:
     ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
     title = f"Personnel File: {ent['name']}"
+    date_text = ctx["date_text"] or ctx["doc_date"].isoformat()
     ctx["refs"].update({"employee_id": ent["employee_id"], "name": ent["name"]})
-    blocks = _head(ctx, title, ent["employee_number"])
+    blocks = head(ctx, title, ent["employee_number"])
     fields = [("Employee", ent["name"]), ("Employee number", ent["employee_number"]),
               ("Position", ent["role"]), ("Department", ent["department"]),
               ("Work email", ent["email"]), ("Work phone", ent["phone"]),
               ("Hire year", str(ent["hire_year"]))]
+    notes = pick_many(rng, PERSONNEL_NOTES, 3)
+    action = choose(rng, PERSONNEL_ACTIONS)
     if v == 1:
         blocks.append(TABLE(["Field", "Entry"], [[k, val] for k, val in fields]))
-        blocks.append(P(f"Pay rate: {money(rng, 18 * 100, 42 * 100)} per hour. Leave balances and benefit elections are recorded separately in the payroll system."))
-        blocks.append(P("This file is confidential. Access is limited to human resources and authorized supervisors."))
+        blocks.append(P(f"Pay rate: {money(rng, 18 * 100, 42 * 100)} per hour as of {date_text}. Leave balances and benefit elections are recorded separately in the payroll system."))
+        blocks.append(P(f"This file is confidential. Access is limited to human resources and authorized supervisors. Record note for {date_text}: {notes[0]}"))
+        blocks.append(P(f"Personnel entry ({action}) on {date_text}: {notes[1]} {notes[2]}"))
     elif v == 2:
-        blocks.append(P(", ".join(f"{k}: {val}" for k, val in fields) + "."))
+        blocks.append(P(", ".join(f"{k}: {val}" for k, val in fields) + f". Date of entry: {date_text}."))
         blocks.append(H("Service Record"))
-        blocks.append(P(f"{ent['name']} was hired in {ent['hire_year']} as {ent['role']}. The employee works in {ent['department']} and reports to the department supervisor."))
-        blocks.append(P("Personnel actions such as step increases, leave approvals, and evaluations are kept in chronological order in this file."))
+        blocks.append(P(f"{ent['name']} was hired in {ent['hire_year']} as {ent['role']}. The employee works in {ent['department']} and reports to the department supervisor. {notes[0]}"))
+        blocks.append(P(f"Personnel actions such as step increases, leave approvals and evaluations are kept in chronological order in this file. Entry dated {date_text}: {notes[1]} {notes[2]}"))
     elif v == 3:
         for k, val in fields:
             blocks.append(B(f"{k}: {val}"))
-        blocks.append(P(f"Emergency contact and payroll details are on the confidential cover sheet. Position: {ent['role']}."))
+        blocks.append(P(f"Emergency contact and payroll details are on the confidential cover sheet. Position: {ent['role']}. Record date: {date_text}. {notes[0]}"))
+        blocks.append(P(f"Action on {date_text} ({action}): {notes[1]} {notes[2]}"))
     elif v == 4:
         blocks.append(SUB("Pay and Position History"))
         blocks.append(TABLE(["Effective", "Position", "Rate"], [
@@ -58,380 +87,221 @@ def build_personnel(ctx: dict) -> tuple[str, list[tuple]]:
             ["2026-07-01", ent["role"], "$" + str(rng.randrange(19, 38)) + ".00/hr"],
             ["2027-07-01", ent["role"], "$" + str(rng.randrange(20, 40)) + ".00/hr"],
         ]))
-        blocks.append(P(f"Record for {ent['name']}, {ent['employee_number']}, {ctx['town']}."))
+        blocks.append(P(f"Record for {ent['name']}, {ent['employee_number']}, {ctx['town']}, dated {date_text}. {notes[0]} {notes[1]}"))
+        blocks.append(P(f"Payroll note ({action}) on {date_text}: {notes[2]}"))
     elif v == 5:
         blocks.append(SUB("Confidential Note"))
-        blocks.append(P(f"File contains application materials, reference checks, and supervisor notes for {ent['name']}."))
-        blocks.append(P("Release of any information from this file requires review by human resources and the town's legal counsel."))
-        blocks.append(META(f"{ent['role']} | {ent['department']}"))
+        blocks.append(P(f"File contains application materials, reference checks and supervisor notes for {ent['name']}. Record date: {date_text}."))
+        blocks.append(P(f"Release of any information from the file of {ent['name']} ({ent['employee_number']}) on {date_text} requires review by human resources and the town's legal counsel. {notes[0]} {notes[1]}"))
+        blocks.append(META(f"{ent['role']} | {ent['department']} | {action} | {date_text}"))
+        blocks.append(P(f"Supervisor entry for {date_text}: {notes[2]}"))
     else:
-        blocks.append(P(f"Summary of personnel record for {ent['employee_number']}: {ent['name']}, {ent['role']} in {ent['department']}, hired {ent['hire_year']}."))
-        blocks.append(P(f"Contact: {ent['email']}, {ent['phone']}. The full file includes payroll, benefits, and evaluation documents."))
+        blocks.append(P(f"Summary of personnel record for {ent['employee_number']} dated {date_text}: {ent['name']}, {ent['role']} in {ent['department']}, hired {ent['hire_year']}."))
+        blocks.append(P(f"Contact: {ent['email']}, {ent['phone']}. The full file includes payroll, benefits and evaluation documents. {notes[0]}"))
+        blocks.append(P(f"Latest entry ({action}) on {date_text}: {notes[1]} {notes[2]}"))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks
 
 
+_EMAIL_SITUATIONS: list[dict] | None = None
+
+
+def _email_values(ent: dict, ctx: dict) -> dict:
+    vals = dict(ent)
+    vals.update({
+        "town": ctx["town"], "short": ctx["short"], "dept": ctx["dept"]["name"],
+        "address": ent.get("address", "the property"),
+        "street": ent.get("street", "the street"),
+        "project": ent.get("project", "the project"),
+        "permit": ent.get("permit", "the permit"),
+        "inspection": ent.get("inspection", "the inspection"),
+        "vendor": ent.get("vendor", "the vendor"),
+        "vendor_contact": ent.get("vendor_contact", "the vendor contact"),
+        "amount": ent.get("amount", "$1,000.00"),
+        "case": ent.get("case", "the open case"),
+        "incident": ent.get("incident", "the incident"),
+        "account": ent.get("account", "the account"),
+        "event": ent.get("event", "the library event"),
+        "to_first": ent.get("to_first", "there"),
+        "from_first": ent.get("from_first", "the office"),
+        "staff_from": ent.get("staff_from", "Staff"),
+        "staff_to": ent.get("staff_to", "Staff"),
+    })
+    return vals
+
+
 def build_email(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
+    global _EMAIL_SITUATIONS
+    if _EMAIL_SITUATIONS is None:
+        _EMAIL_SITUATIONS = load_wording("emails.json")
+    ent = ctx["ent"]
+    idx = int(ctx.get("index", 0))
+    situation_idx = ((int(ctx.get("variant", 1)) - 1) if idx == 0 else idx) % len(_EMAIL_SITUATIONS)
+    situation = _EMAIL_SITUATIONS[situation_idx]
+    vals = _email_values(ent, ctx)
+    subject = situation["subject"].format(**vals)
     sender = ent["from_staff"]
     recipient = ent["to_staff"]
-    town = ctx["profile"]["name"]
-    subject = choose(rng, [
-        f"RE: {ent['project']} permit {ent['permit']}",
-        f"Update on {ent['address']} inspection",
-        f"Question about {ent['vendor']} invoice",
-        f"{ent['project']} status",
-        f"Permit {ent['permit']} at {ent['address']}",
-        f"Meeting follow-up: {ent['project']}",
-    ])
-    title = subject
-    ctx["refs"].update({"project": ent["project"], "permit": ent["permit"], "address": ent["address"],
-                        "vendor": ent["vendor"], "inspection": ent["inspection"]})
+    date_text = ctx["date_text"] or ctx["doc_date"].isoformat()
+    earlier = ctx["doc_date"] - timedelta(days=3 + (idx % 5))
+    earlier_text = earlier.strftime("%B %d, %Y")
+    title = subject or "(no subject)"
+    ctx["refs"].update({"project": ent.get("project", ""), "permit": ent.get("permit", ""),
+                        "address": ent.get("address", ""), "vendor": ent.get("vendor", "")})
     ctx["eml_headers"] = {
-        "From": f"{sender['name']} <{sender['email']}>",
-        "To": f"{recipient['name']} <{recipient['email']}>",
-        "Date": ctx.get("email_date", ctx["date_text"] or "Mon, 01 Jan 2027 09:00:00 -0700"),
+        "From": f"{recipient['name']} <{recipient['email']}>",
+        "To": f"{sender['name']} <{sender['email']}>",
+        "Date": ctx.get("email_date", date_text),
         "Subject": subject,
     }
-    body: list[tuple] = []
-    if v == 1:
-        body.append(P(f"{recipient['name']},"))
-        body.append(P(f"Quick note on {ent['project']} at {ent['address']}. Permit {ent['permit']} was issued and the inspection {ent['inspection']} is scheduled. The contractor contact at {ent['vendor']} asked whether the right-of-way can be used for staging."))
-        body.append(P(f"Please let me know if we can approve staging on {ent['street']} before Thursday. Thanks,"))
-        body.append(P(sender["name"]))
-    elif v == 2:
-        body.append(P(f"Hi {recipient['name']},"))
-        body.append(P(f"Following up on the email about {ent['project']}. I attached the latest note from {ent['vendor']} and the inspection card for permit {ent['permit']}. The property is {ent['address']}."))
-        body.append(P("Do we need a second review before the next meeting? I can put it on the agenda if you want."))
-        body.append(P(f"--\n{sender['name']}\n{sender['role']}\n{town}"))
-    elif v == 3:
-        body.append(P(f"Subject: {ent['project']} / permit {ent['permit']}"))
-        body.append(P(f"Staff met at {ent['address']} to review the work under permit {ent['permit']}. The inspection result was recorded as {ent['inspection']}. Please confirm that {ent['vendor']} has signed the revised scope."))
-        body.append(P(f"Sent from {ctx['dept']['name']}, {town}."))
-    elif v == 4:
-        body.append(P(f"{recipient['name']} —"))
-        body.append(N(f"Project: {ent['project']}"))
-        body.append(N(f"Address: {ent['address']}"))
-        body.append(N(f"Permit: {ent['permit']}"))
-        body.append(N(f"Vendor: {ent['vendor']}"))
-        body.append(P("The inspection went well. No follow-up items were noted. Let me know if the invoice from the vendor should be approved this week."))
-        body.append(P(f"Regards, {sender['name']}"))
-    elif v == 5:
-        body.append(P("Hello,"))
-        body.append(P(f"I am writing about a resident inquiry about {ent['street']}. The resident asked about {ent['project']} and whether the work affects {ent['address']}. Permit {ent['permit']} covers the address."))
-        body.append(P(f"Can you send me the inspection note and the contact for {ent['vendor']}? I will reply to the resident once I have both."))
-        body.append(P(f"Best,\n{sender['name']}\n{sender['role']}"))
-    else:
-        body.append(P(f"{recipient['name']},"))
-        body.append(P(f"We discussed {ent['project']} at the last meeting. I checked the file: permit {ent['permit']} at {ent['address']} is current and inspection {ent['inspection']} is on file. The vendor, {ent['vendor']}, has not submitted the final invoice."))
-        body.append(P("Unless you hear otherwise, I will mark this item complete for the next agenda."))
-        body.append(P(f"Sincerely,\n{sender['name']}\n{town}"))
-    if v in (2, 5):
-        ctx["attachment"] = (
-            f"inspection-{ent['inspection']}.txt",
-            (f"Inspection note {ent['inspection']}\nPermit {ent['permit']}\nAddress {ent['address']}\n"
-             f"Vendor {ent['vendor']}\nTOWNLIGHT SYNTHETIC TEST DATA \u2014 NOT A REAL MUNICIPAL RECORD\n").encode(),
-        )
-    return title, body
+    reply_paras = [p.format(**vals) for p in situation["reply"]]
+    first_paras = [p.format(**vals) for p in situation["first"]]
+    blocks: list[tuple] = []
+    for para in reply_paras:
+        blocks.append(P(para))
+    blocks.append(P(f"On {earlier_text}, {sender['name']} wrote:"))
+    for para in first_paras:
+        blocks.append(P("> " + para))
+    blocks.append(SIG([recipient["name"], recipient["role"], ctx["town"]]))
+    return title, blocks
 
 
 def build_police(ctx: dict) -> tuple[str, list[tuple]]:
     ent, rng, v, kind = ctx["ent"], ctx["rng"], ctx["variant"], ctx["kind"]
+    date_text = ctx["date_text"] or ent.get("date", "")
     if kind == "police_incident":
         title = f"Incident Report {ent['number']}"
         ref = ent["number"]
-        place, event = ent["location"], ent["type"]
+        place = ent["location"]
+        event = ent["type"]
         officer = ent["officer"]
         status = ent["status"]
         ctx["refs"].update({"incident": ent["number"], "address": ent["location"]})
+        incident_id = ent["number"]
     elif kind == "police_arrest":
         title = f"Arrest Report {ent['number']}"
         ref = ent["number"]
-        place, event = ent["location"], ent["charge"]
+        place = ent["location"]
+        event = ent["charge"]
         officer = ent["officer"]
         status = "closed"
         ctx["refs"].update({"arrest": ent["number"], "incident": ent["incident"], "address": ent["location"]})
+        incident_id = ent["incident"]
     else:
         title = f"Accident Report {ent['number']}"
         ref = ent["number"]
-        place, event = ent["location"], ent["severity"]
+        place = ent["location"]
+        event = ent["severity"]
         officer = ent["officer"]
         status = "closed"
         ctx["refs"].update({"accident": ent["number"], "incident": ent["incident"], "address": ent["location"]})
-    blocks = _head(ctx, title, ref)
+        incident_id = ent["incident"]
+    blocks = head(ctx, title, ref)
+    bits = [b.format(officer=officer, location=place, incident_type_lower=event.lower(),
+                     street="the main road") for b in pick_many(rng, POLICE_NARRATIVE_BITS, 5)]
+    disp = pick(rng, POLICE_DISPOSITIONS)
     if v == 1:
         blocks.append(H("Report Summary"))
         blocks.append(TABLE(["Field", "Entry"], [
-            ["Report", ref],
-            ["Date", ctx["date_text"] or ent["date"]],
-            ["Location", place],
-            ["Type / charge", event],
-            ["Officer", officer],
-            ["Status", status],
+            ["Report", ref], ["Date", date_text], ["Location", place],
+            ["Type / charge", event], ["Officer", officer], ["Status", status],
         ]))
-        blocks.append(P(f"Narrative: On the date shown, {officer} responded to {place} for a report of {event.lower()}. The reporting party was interviewed and a written statement was taken. The matter was documented and referred as appropriate."))
+        blocks.append(P(f"Narrative: On {date_text}, {officer} responded to {place} for a report of {event.lower()} linked to incident {incident_id}. {bits[0]}"))
+        blocks.append(P(f"During the response on {date_text}: {bits[1]} {bits[2]}"))
+        blocks.append(P(f"Follow-up for report {ref}: {bits[3]} {disp} This report was reviewed on {date_text}."))
+        blocks.append(P(f"Additional note: {bits[4]} The reporting officer, {officer}, completed the report under reference {ref}."))
     elif v == 2:
-        blocks.append(P(f"To: Records Division. Re: {ref}. On {ctx['date_text'] or ent['date']} at {choose(rng, ['14:20', '09:05', '22:40', '17:15'])}, officers responded to {place} regarding {event.lower()}."))
-        blocks.append(P("The scene was secured and witnesses were identified. Evidence was photographed and logged. The report was completed the same day and forwarded for review."))
-        blocks.append(P(f"Reporting officer: {officer}. Status: {status}."))
+        blocks.append(P(f"To: Records Division. Re: {ref}. On {date_text}, officers responded to {place} regarding {event.lower()} (incident {incident_id})."))
+        blocks.append(P(f"Arrival narrative: {bits[0]} {bits[1]}"))
+        blocks.append(P(f"The scene narrative for {ref} records the following: {bits[2]} {bits[3]}"))
+        blocks.append(P(f"Disposition and review: {bits[4]} {disp} Reporting officer: {officer}. Status: {status}."))
+        blocks.append(P(f"Records note for incident {incident_id}: the report was logged on {date_text} and the supervisor approved the entry for release subject to redaction."))
     elif v == 3:
-        for item in [
-            f"Case number: {ref}",
-            f"Location: {place}",
-            f"Nature: {event}",
-            f"Officer: {officer}",
-            "Disposition: See narrative",
-        ]:
+        for item in [f"Case number: {ref}", f"Location: {place}", f"Nature: {event}",
+                     f"Officer: {officer}", f"Incident reference: {incident_id}", f"Date: {date_text}",
+                     "Disposition: See narrative"]:
             blocks.append(B(item))
-        blocks.append(P(f"Summary: Officers responded to {place}. The incident was documented and the parties were advised of the report process."))
+        blocks.append(P(f"Summary: Officers responded to {place} on {date_text}. {bits[0]} The incident was documented and the parties were advised of the report process."))
+        blocks.append(P(f"Detailed account: {bits[1]} {bits[2]} {bits[3]}"))
+        blocks.append(P(f"Closing entry for {ref}: {bits[4]} {disp}"))
     elif v == 4:
         blocks.append(SUB("Narrative"))
-        blocks.append(P(f"At approximately {choose(rng, ['2:15 a.m.', '8:40 a.m.', '1:05 p.m.', '6:30 p.m.', '11:50 p.m.'])}, dispatch sent {officer} to {place} for a report of {event.lower()}."))
-        blocks.append(P("Upon arrival the officer met with the reporting party. Information was exchanged and the scene was checked. No further action was taken at that time unless noted in the disposition."))
-        blocks.append(P(f"Disposition: {status}. Report reference {ref}."))
+        blocks.append(P(f"At approximately {choose(rng, ['2:15 a.m.', '8:40 a.m.', '1:05 p.m.', '6:30 p.m.', '11:50 p.m.'])}, dispatch sent {officer} to {place} for a report of {event.lower()} (incident {incident_id}) on {date_text}."))
+        blocks.append(P(f"Upon arrival the officer met with the reporting party. {bits[0]} {bits[1]}"))
+        blocks.append(P(f"The officer continued the investigation for {ref}: {bits[2]} {bits[3]}"))
+        blocks.append(P(f"Disposition for {ref}: {status}. {bits[4]} {disp} Report reference {ref}, dated {date_text}."))
         blocks.append(SIG([f"{officer}, Reporting Officer", ctx["town"]]))
     elif v == 5:
         blocks.append(TABLE(["Date", "Time", "Action"], [
-            [ctx["date_text"] or ent["date"], "14:20", "Call received"],
-            [ctx["date_text"] or ent["date"], "14:35", "Officer on scene"],
-            [ctx["date_text"] or ent["date"], "15:10", "Statements taken"],
-            [ctx["date_text"] or ent["date"], "15:45", "Report filed"],
+            [date_text, "14:20", "Call received"], [date_text, "14:35", "Officer on scene"],
+            [date_text, "15:10", "Statements taken"], [date_text, "15:45", "Report filed"],
         ]))
-        blocks.append(P(f"Location {place}; matter {event.lower()}; officer {officer}; reference {ref}."))
+        blocks.append(P(f"Location {place}; matter {event.lower()}; officer {officer}; reference {ref}; incident {incident_id}; date {date_text}."))
+        blocks.append(P(f"Timeline detail: {bits[0]} {bits[1]} {bits[2]}"))
+        blocks.append(P(f"Evidence and follow-up for {ref}: {bits[3]} {bits[4]} {disp}"))
     else:
-        blocks.append(P(f"Records summary for report {ref}: {event} at {place} on {ctx['date_text'] or ent['date']}. Assigned to {officer}. Status: {status}."))
-        blocks.append(P("This summary is provided for indexing and review. The full report and any attachments are kept in the department records system."))
+        blocks.append(P(f"Records summary for report {ref}: {event} at {place} on {date_text}. Assigned to {officer}. Status: {status}. Incident reference {incident_id}."))
+        blocks.append(P(f"Narrative summary: {bits[0]} {bits[1]} {bits[2]}"))
+        blocks.append(P(f"Additional summary: {bits[3]} {bits[4]} {disp}"))
+        blocks.append(P(f"This summary is provided for indexing and review. The full report for {ref} and any attachments are kept in the department records system under incident {incident_id}."))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
+    if kind == "police_incident":
+        pad_blocks(ctx, blocks, 3200)
     return title, blocks
 
 
 def build_safety_table(ctx: dict) -> tuple[str, list[tuple]]:
     ent, rng, v, kind = ctx["ent"], ctx["rng"], ctx["variant"], ctx["kind"]
     is_log = kind == "police_log"
+    date_text = ctx["date_text"] or ctx["doc_date"].isoformat()
     if is_log:
         title = f"Police Log {ctx['doc_date'].year}"
         ref = "Log"
-        ctx["refs"].update({"incident": ent["incident"], "address": ent["location"]})
+        ctx["refs"].update({"incident": ent["incident"], "address": ent["incident_location"]})
     else:
         title = f"Body Camera Index {ctx['doc_date'].year}"
         ref = "Index"
-        ctx["refs"].update({"incident": ent["incident"], "address": ent["location"]})
-    blocks = _head(ctx, title, ref)
-    types = ctx["world"]["incidents"]
+        ctx["refs"].update({"incident": ent["incident"], "address": ent["incident_location"]})
+    blocks = head(ctx, title, ref)
+    incidents = valid_entities(ctx["world"], "incidents", ctx["doc_date"], ("date", "start"))
+    # Prefer entries near the document date, then fall back to the full valid list.
+    near = recent(incidents, ctx["doc_date"], "date", 75, 12)
+    pool = near if len(near) >= 6 else incidents[-14:]
+    if not pool:
+        pool = incidents
     if v == 1:
-        rows = [[item["number"], item["date"], item["location"], item["type"],
-                 item["officer"], choose(rng, ["Indexed", "Pending upload", "Retained", "Reviewed"])]
-                for item in types[:12]]
-        headers = ["Entry", "Date", "Location", "Nature", "Officer", "Status"]
-        if not is_log:
-            headers = ["Entry", "Date", "Location", "Nature", "Officer", "Video status"]
+        rows = [[item["number"], item["date"], item["location"], item["type"], item["officer"],
+                 choose(rng, ["Indexed", "Pending upload", "Retained", "Reviewed"])] for item in pool[:12]]
+        headers = ["Entry", "Date", "Location", "Nature", "Officer", "Video status" if not is_log else "Status"]
         blocks.append(TABLE(headers, rows))
-        blocks.append(P("This table lists entries for the period. No video files are included in this record." if not is_log else "This log lists calls for service. Entries may be updated as follow-up occurs."))
+        blocks.append(P(("This table lists entries for the period. No video files are included in this record." if not is_log else "This log lists calls for service. Entries may be updated as follow-up occurs.") + f" Date: {date_text}."))
+        blocks.append(P(f"Log page prepared on {date_text} by {ctx['dept']['officer']} for {ctx['short']}. Contact the records officer for a full report."))
     elif v == 2:
-        for item in types[:8]:
-            blocks.append(B(f"{item['date']} — {item['number']} — {item['location']} — {item['type']} — {item['officer']}"))
-        blocks.append(P("Entries are listed by date received. Contact the records officer for a full report."))
+        for item in pool[:9]:
+            blocks.append(B(f"{item['date']} - {item['number']} - {item['location']} - {item['type']} - {item['officer']}"))
+        blocks.append(P(f"Entries are listed by date received for the period ending {date_text}. Contact the records officer for a full report."))
+        blocks.append(P(f"This extract was prepared on {date_text} and covers {len(pool[:9])} entries linked to the department log."))
     elif v == 3:
-        blocks.append(P(f"Daily summary for {ctx['date_text'] or 'the period'}. Officers responded to {len(types[:8])} calls including the following:"))
+        blocks.append(P(f"Daily summary for {date_text}. Officers responded to {len(pool[:8])} calls including the following:"))
         blocks.append(TABLE(["Time", "Call", "Location", "Disposition"], [
-            [choose(rng, ["08:15", "11:40", "15:05", "19:30", "23:10"]), item["type"], item["location"], choose(rng, ["Cleared", "Report taken", "Assist given", "No action"])]
-            for item in types[:7]
+            [choose(rng, ["08:15", "11:40", "15:05", "19:30", "23:10"]), item["type"], item["location"],
+             choose(rng, ["Cleared", "Report taken", "Assist given", "No action"])] for item in pool[:7]
         ]))
+        blocks.append(P(f"Summary prepared for {date_text}. The official log is kept at the station and entries may be updated after follow-up."))
     elif v == 4:
-        rows = [[item["number"], item["date"], item["officer"], item["type"]] for item in types[:10]]
+        rows = [[item["number"], item["date"], item["officer"], item["type"]] for item in pool[:10]]
         blocks.append(TABLE(["Ref", "Date", "Officer", "Category"], rows))
-        blocks.append(P("Retention follows the department schedule. Requests for a specific report should include the reference number."))
+        blocks.append(P(f"Retention follows the department schedule. Requests for a specific report should include the reference number. Index date: {date_text}."))
+        blocks.append(P(f"Page compiled on {date_text} for {ctx['short']}; video index entries are kept separately from the written reports."))
     elif v == 5:
         blocks.append(SUB("Monthly Totals"))
-        blocks.append(TABLE(["Category", "Count"], [
-            [cat, str(10 + i * 3)] for i, cat in enumerate(sorted({item["type"] for item in types[:8]}))
-        ]))
-        blocks.append(P(f"Summary for {title}. Individual entries are available in the full log."))
+        cats = sorted({item["type"] for item in pool[:9]})
+        blocks.append(TABLE(["Category", "Count"], [[cat, str(10 + i * 3)] for i, cat in enumerate(cats)]))
+        blocks.append(P(f"Summary for {title} dated {date_text}. Individual entries are available in the full log."))
     else:
-        blocks.append(P(f"{title}: entries are sorted by date. The records officer maintains the official log and the associated reports."))
-        for item in types[4:10]:
+        blocks.append(P(f"{title} dated {date_text}: entries are sorted by date. The records officer maintains the official log and the associated reports."))
+        for item in pool[2:8]:
             blocks.append(P(f"{item['date']} | {item['number']} | {item['location']} | {item['type']} | {item['officer']}"))
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    return title, blocks
-
-
-def build_fire(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
-    title = f"Fire Incident Report {ent['number']}"
-    ctx["refs"].update({"fire": ent["number"], "address": ent["location"]})
-    blocks = _head(ctx, title, ent["number"])
-    if v == 1:
-        blocks.append(TABLE(["Field", "Entry"], [
-            ["Incident", ent["number"]], ["Date", ctx["date_text"] or ent["date"]],
-            ["Location", ent["location"]], ["Type", ent["type"]], ["Chief", ent["chief"]],
-        ]))
-        blocks.append(P(f"Crews responded to {ent['location']} for {ent['type'].lower()}. The scene was checked and the area was made safe. No injuries were reported unless noted in the attachment."))
-    elif v == 2:
-        blocks.append(P(f"On {ctx['date_text'] or ent['date']}, the {ctx['town']} Fire Department responded to {ent['location']} for {ent['type'].lower()}. {choose(rng, ['Smoke was visible on arrival.', 'No smoke was showing on arrival.', 'The alarm was activated by cooking.', 'The fire was confined to a single area.'])}"))
-        blocks.append(P("The incident was mitigated and the property owner received fire safety information. Report filed by the Chief's office."))
-    elif v == 3:
-        blocks.append(B(f"Alarm time: {choose(rng, ['06:12', '10:45', '15:28', '20:03'])}"))
-        blocks.append(B(f"Location: {ent['location']}"))
-        blocks.append(B(f"Type: {ent['type']}"))
-        blocks.append(B(f"Chief: {ent['chief']}"))
-        blocks.append(P("Cause: " + choose(rng, ["under investigation", "accidental", "electrical", "undetermined", "cooking"])))
-    elif v == 4:
-        blocks.append(SUB("Response Summary"))
-        blocks.append(P(f"Units responded to {ent['location']} for a reported {ent['type'].lower()}. The first unit arrived within minutes. Crews checked for extension and ventilated the area as needed."))
-        blocks.append(P("The incident was closed after the scene was released to the owner or occupant."))
-        blocks.append(META(f"Report {ent['number']} | {ctx['town']} Fire Department"))
-    elif v == 5:
-        blocks.append(TABLE(["Time", "Unit", "Action"], [
-            [choose(rng, ["06:12", "10:45", "15:28"]), "Engine 1", "Dispatched"],
-            [choose(rng, ["06:16", "10:50", "15:33"]), "Engine 1", "On scene"],
-            [choose(rng, ["06:40", "11:15", "16:05"]), "Engine 1", "Returned to service"],
-        ]))
-        blocks.append(P(f"Location: {ent['location']}. Incident: {ent['type']}. Reference {ent['number']}."))
-    else:
-        blocks.append(P(f"Summary: {ent['type']} at {ent['location']} on {ctx['date_text'] or ent['date']}. Responding chief: {ent['chief']}. Report {ent['number']} is filed with the department."))
-        blocks.append(P("For a copy of any attachment or inspection note, contact " + ctx["dept"]["email"] + "."))
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    return title, blocks
-
-
-def build_housing(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
-    title = f"Housing Program File {ent['number']}"
-    ctx["refs"].update({"housing": ent["number"], "address": ent["address"]})
-    blocks = _head(ctx, title, ent["number"])
-    if v == 1:
-        blocks.append(TABLE(["Field", "Entry"], [
-            ["File", ent["number"]], ["Applicant", ent["applicant"]],
-            ["Property", ent["address"]], ["Program", ent["program"]],
-            ["Status", ent["status"]], ["Year", str(ent["year"])],
-        ]))
-        blocks.append(P("This file is confidential. It contains application details, income documentation, and inspection records for the household."))
-    elif v == 2:
-        blocks.append(P(f"Application for the {ent['program']} program for the property at {ent['address']}. Applicant: {ent['applicant']}. File {ent['number']}."))
-        blocks.append(P("The application was reviewed for eligibility. Supporting documents were verified and the file was updated with the current status."))
-        blocks.append(P("Household information is protected and is released only as allowed by program rules and law."))
-    elif v == 3:
-        for item in [f"File: {ent['number']}", f"Applicant: {ent['applicant']}", f"Address: {ent['address']}",
-                     f"Program: {ent['program']}", f"Status: {ent['status']}"]:
-            blocks.append(B(item))
-        blocks.append(P("Inspection notes and income verification are kept in the confidential section of the file."))
-    elif v == 4:
-        blocks.append(SUB("Program Review"))
-        blocks.append(P(f"Staff reviewed the {ent['program']} application for {ent['address']}. The applicant provided the required documentation. A site visit was completed and photos were added to the file."))
-        blocks.append(P(f"Current status: {ent['status']}. Year: {ent['year']}."))
-    elif v == 5:
-        blocks.append(TABLE(["Date", "Action", "By"], [
-            [ctx["date_text"] or str(ent["year"]), "Application received", "Housing staff"],
-            [ctx["date_text"] or str(ent["year"]), "Eligibility review", "Housing staff"],
-            [ctx["date_text"] or str(ent["year"]), ent["status"].title(), "Housing staff"],
-        ]))
-        blocks.append(P(f"Applicant {ent['applicant']}; property {ent['address']}; file {ent['number']}."))
-    else:
-        blocks.append(P(f"Housing file summary: {ent['number']} concerns {ent['address']} under the {ent['program']} program. Applicant {ent['applicant']}. Status: {ent['status']}."))
-        blocks.append(P("Contact the housing office for questions about this file."))
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    return title, blocks
-
-
-def build_library(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v, kind = ctx["ent"], ctx["rng"], ctx["variant"], ctx["kind"]
-    if kind == "historical_record":
-        title = f"Historical Commission Record {ent['number']}"
-        ref = ent["number"]
-        ctx["refs"].update({"number": ent["number"]})
-    elif kind == "cemetery_record":
-        title = f"Cemetery Record {ent['number']}"
-        ref = ent["number"]
-        ctx["refs"].update({"number": ent["number"]})
-    elif kind == "council_on_aging_record":
-        title = f"Council on Aging Record {ent['number']}"
-        ref = ent["number"]
-        ctx["refs"].update({"number": ent["number"]})
-    else:
-        title = f"Library Record: {ent['event']}"
-        ref = ent["card"]
-        ctx["refs"].update({"library_event": ent["event"], "card": ent["card"], "address": ent["address"]})
-    blocks = _head(ctx, title, ref)
-    if kind == "historical_record":
-        rows = [("Record", ent["number"]), ("Title", ent["title"]), ("Year", str(ent["year"])), ("Status", "On file")]
-    elif kind == "cemetery_record":
-        rows = [("Record", ent["number"]), ("Plot", ent["plot"]), ("Holder", ent["holder"]),
-                ("Year", str(ent["year"])), ("Status", ent["status"])]
-    elif kind == "council_on_aging_record":
-        rows = [("Record", ent["number"]), ("Participant", ent["participant"]),
-                ("Service", ent["service"]), ("Year", str(ent["year"]))]
-    else:
-        rows = [("Event", ent["event"]), ("Patron card", ent["card"]), ("Patron", ent["patron"]),
-                ("Year", str(ent["year"])), ("Location", ent["address"])]
-    if v == 1:
-        blocks.append(TABLE(["Field", "Value"], [[k, val] for k, val in rows]))
-        blocks.append(P("This record is part of the department file. Patron and participant details are confidential where required by library policy or law."))
-    elif v == 2:
-        blocks.append(P(", ".join(f"{k}: {val}" for k, val in rows) + "."))
-        blocks.append(P("The record was reviewed and filed. Contact the office for information about the program or collection."))
-    elif v == 3:
-        for k, val in rows:
-            blocks.append(B(f"{k}: {val}"))
-        blocks.append(P("Supporting materials are kept in the department file."))
-    elif v == 4:
-        blocks.append(SUB("Program Note"))
-        blocks.append(P(f"At the {rows[0][1]} event, staff recorded attendance and program notes. A patron asked about {choose(rng, ['book availability', 'meeting room use', 'historic maps', 'cemetery plot records', 'transportation', 'large print books'])} and was given assistance."))
-        blocks.append(P("Program records are used for planning and reporting."))
-    elif v == 5:
-        blocks.append(TABLE(["Date", "Item", "Note"], [
-            [ctx["date_text"] or "recorded", rows[0][1], choose(rng, ["Reviewed", "Filed", "Updated"])],
-            [ctx["date_text"] or "recorded", "Follow-up", "Complete"],
-        ]))
-        blocks.append(P("Reference: " + ref + "."))
-    else:
-        blocks.append(P(f"Summary: {rows[0][1]}. " + "; ".join(f"{k} {val}" for k, val in rows[1:]) + "."))
-        blocks.append(P("This summary is provided for index purposes."))
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    return title, blocks
-
-
-def build_legal(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
-    title = f"Legal Memorandum {ent['memo']}"
-    ctx["refs"].update({"memo": ent["memo"], "case": ent["case"], "address": ent["address"]})
-    blocks = _head(ctx, title, ent["memo"])
-    recipient = "City Council" if ctx["profile"]["key"] == "big" else "Selectboard"
-    if v == 1:
-        blocks.append(SUB("Privileged and Confidential"))
-        blocks.append(P(f"To: {recipient}\nFrom: {ctx['dept']['officer']}, {ctx['dept']['name']}\nRe: {ent['subject']}"))
-        authority = "city" if ctx["profile"]["key"] == "big" else "town"
-        blocks.append(P(f"Issue presented: whether the {authority} may take the requested action concerning {ent['address']} and case {ent['case']}. Brief answer: the action is permitted if the stated conditions are met."))
-        blocks.append(P("This memorandum is attorney work product and is protected by attorney-client privilege. Do not distribute outside the governing body."))
-    elif v == 2:
-        blocks.append(P(f"Memorandum on {ent['subject']}. This office was asked to review {ent['case']} involving {ent['address']}."))
-        authority = "city" if ctx["profile"]["key"] == "big" else "town"
-        blocks.append(P(f"The relevant statute and local bylaw were reviewed. The {authority} should document its findings in a written decision and provide notice to the affected party. Any appeal should be handled according to the applicable deadline."))
-        blocks.append(P("Privileged and confidential attorney-client communication."))
-    elif v == 3:
-        blocks.append(TABLE(["Item", "Detail"], [
-            ["Memo", ent["memo"]], ["Subject", ent["subject"]],
-            ["Related case", ent["case"]], ["Property", ent["address"]],
-            ["Year", str(ent["year"])],
-        ]))
-        blocks.append(P("This memorandum provides legal advice to the governing body. It is not a public record to the extent that privilege applies."))
-    elif v == 4:
-        for item in [
-            f"To: {recipient}",
-            f"Re: {ent['subject']}",
-            "Status: Attorney-client privileged",
-            f"Related matter: {ent['case']}",
-            f"Property: {ent['address']}",
-        ]:
-            blocks.append(B(item))
-        blocks.append(P("Staff should consult this office before releasing related documents or discussing the matter in open session."))
-    elif v == 5:
-        blocks.append(SUB("Analysis"))
-        blocks.append(N(f"The file for {ent['case']} was reviewed."))
-        blocks.append(N(f"The property at {ent['address']} is the subject of the inquiry."))
-        blocks.append(N("The proposed action carries limited legal risk if the procedural steps are followed."))
-        blocks.append(N("This advice is confidential and subject to privilege."))
-    else:
-        blocks.append(P(f"Legal file summary: {ent['memo']} addresses {ent['subject']}. Related case {ent['case']}; property {ent['address']}. Advice is confidential and protected."))
-        blocks.append(P(f"Prepared by {ctx['dept']['officer']}, {ctx['dept']['name']}."))
+        blocks.append(P(f"Extract prepared on {date_text} for {ctx['short']}. No video files are attached to this index."))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks

@@ -1,0 +1,1250 @@
+{
+  "building_permits": [
+    {
+      "text": "I want the permit file and inspection history for {address} covering {period}. My cousin is buying the place and the inspector's sign-off is missing from the packet she got.",
+      "subject": "permit records"
+    },
+    {
+      "text": "Could you pull everything the building office has on {address_house} for {period}? Looking for plan review notes, the issued permit, and any failed inspections.",
+      "subject": ""
+    },
+    {
+      "text": "Records request: all permits, inspection reports and correction notices for {address_short}, {period}. Please email them if that is easier.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I live down the block from {address_house}. Several crews have been in and out during {period} and I would like copies of the permits and inspection records so I know the work is allowed.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the state records law I request the building permit application, approved plans list, and every inspection sheet for {address} from {period}.",
+      "subject": "Public records request"
+    },
+    {
+      "text": "Please send me any permit numbers, inspection outcomes, and stop-work notices issued for {address_neighbor} during {period}. I am the owner and I misplaced my copies.",
+      "subject": "Re: Re: permits"
+    },
+    {
+      "text": "Can you tell me and send copies of what permits were issued for {address} in {period}? I need the valuation and the final inspection result for a title search.",
+      "subject": "title search"
+    },
+    {
+      "text": "I represent a lender reviewing {address_house}. Please produce all building permit and inspection records for that property for {period}, including any open violations noted by an inspector.",
+      "subject": "loan file"
+    },
+    {
+      "text": "Requesting records for {address}: permit applications, revision sheets, inspection cards, and emails with the contractor, {period}. I am happy to pay the copy fee.",
+      "subject": "request"
+    },
+    {
+      "text": "whats the permit status and inspection record for {address_neighbor} for {period}? i need to know if the framing passed before i rent the basement out",
+      "subject": "quick one"
+    },
+    {
+      "text": "To the Building Department: I ask for the complete permit history for {address} for the period {period}. This includes inspections, re-inspections and any certificate of occupancy.",
+      "subject": "records"
+    },
+    {
+      "text": "A neighbor told me there were three inspections at {address_house} in {period}. I would like the reports and the permit application so I can see what was approved.",
+      "subject": "hello"
+    },
+    {
+      "text": "I am researching construction activity on my street. Please provide building permits and inspection records for {address_short} for {period}.",
+      "subject": "research"
+    },
+    {
+      "text": "Please provide copies of every building permit, plan review comment and inspection report for {address} dated during {period}. Electronic copies are fine and I will pay any lawful fee.",
+      "subject": "Public records"
+    },
+    {
+      "text": "Please send the permit applications, inspection reports and any certificate of occupancy for {address_house} covering {period}. I am helping my mother sell the property.",
+      "subject": "closing file"
+    },
+    {
+      "text": "Request: every building permit and inspection record for {address_short} dated during {period}, including revision notes and open items.",
+      "subject": "records request"
+    }
+  ],
+  "council_minutes": [
+    {
+      "text": "Please send the City Council minutes and agenda packets for {period}. I am trying to follow the vote on the street budget and the recording cuts out.",
+      "subject": "minutes"
+    },
+    {
+      "text": "I request all regular council minutes and the packet materials that go with them from {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could I get copies of what the council approved in {period}? I need the minutes, the agenda, and the staff packet for each meeting.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I am requesting the signed minutes of every City Council meeting held in {period}, plus any attachments distributed to members.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I spoke at a meeting in {period} about the sidewalk and want a copy of the minutes and packet for that night and the others in the period.",
+      "subject": "Re: Re: minutes"
+    },
+    {
+      "text": "As a reporter I need the council meeting record for {period}: minutes, agendas, and the packet pages on contracts and fees.",
+      "subject": "press request"
+    },
+    {
+      "text": "Please produce the full set of City Council minutes and meeting packets covering {period}. I am looking for how each member voted on the utility rate item.",
+      "subject": "vote record"
+    },
+    {
+      "text": "I am a law student writing about local government. I would like the council agendas, packets and approved minutes from {period}.",
+      "subject": "student research"
+    },
+    {
+      "text": "Request: all City Council meeting minutes for {period}, including the roll call votes and any public comment summaries.",
+      "subject": "request"
+    },
+    {
+      "text": "can you send me the council minutes from {period}? i want to see who voted for the park plan and what the packet said about the cost",
+      "subject": "minutes pls"
+    },
+    {
+      "text": "I need the council record for {period} for a court filing. Please include minutes, agendas and the packet reports presented at each meeting.",
+      "subject": "legal request"
+    },
+    {
+      "text": "Good morning. Please share the City Council minutes and packets from {period}. If the packet is large, the minutes alone will help for now.",
+      "subject": "hello"
+    },
+    {
+      "text": "I request the complete council minute book for {period}, together with the agenda and packet for each regular meeting.",
+      "subject": "minute book"
+    },
+    {
+      "text": "Please send any approved City Council minutes from {period} that mention the water main project or the rate increase. I will take the packets too if they are public.",
+      "subject": "water main"
+    },
+    {
+      "text": "Please send me the City Council minutes and packets for {period}. I want to check the roll call vote on the budget transfer.",
+      "subject": "budget vote"
+    },
+    {
+      "text": "I request copies of council meeting minutes and agenda packets for {period}, with any attachments about the road program.",
+      "subject": "council file"
+    }
+  ],
+  "police_incident": [
+    {
+      "text": "Please send the incident report, any arrest report, and the body camera index entries for incident {incident} from {period}.",
+      "subject": "incident report"
+    },
+    {
+      "text": "I need the police file for {incident} covering {period}: the report, arrest paperwork if any, and camera log rows.",
+      "subject": ""
+    },
+    {
+      "text": "Under the criminal justice records rules I request all records about incident {incident} for {period}, including the narrative and the video index.",
+      "subject": "CJRA request"
+    },
+    {
+      "text": "Hi, my brother was involved in {incident}. Could you send me the incident report and any arrest report for that case from {period}? I also want the body camera index entry.",
+      "subject": "question"
+    },
+    {
+      "text": "Press request: the full incident file for {incident} during {period}, including the narrative, officer name, arrest record, and body camera index.",
+      "subject": "press"
+    },
+    {
+      "text": "As an attorney I request the police reports and body camera log for incident {incident} for {period}. This is for a pending civil matter.",
+      "subject": "notice of claim"
+    },
+    {
+      "text": "Please provide copies of the incident report and accident report connected to {incident} in {period}, plus any body camera index line.",
+      "subject": "records request"
+    },
+    {
+      "text": "Can I get the report on {incident} from {period}? Looking for the narrative, the officer who wrote it, and whether a camera recorded anything.",
+      "subject": "police report"
+    },
+    {
+      "text": "I am requesting all public records for incident {incident} during {period}: incident narrative, arrest entry, and the body camera video index.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Request for the police file behind {incident}. I need the incident report and any arrest record for {period}, and the index row for camera footage.",
+      "subject": "request"
+    },
+    {
+      "text": "The department's blotter lists incident {incident}. Please send the written report and the body camera index entry for {period}.",
+      "subject": "blotter follow-up"
+    },
+    {
+      "text": "Please produce the incident report and arrest report for {incident} from {period}, along with the camera assignment log entry.",
+      "subject": "public records"
+    },
+    {
+      "text": "I witnessed something near the scene of {incident} and want the official report and body camera index for {period} for my insurance claim.",
+      "subject": "insurance"
+    },
+    {
+      "text": "Sending a records request for incident {incident}: incident report, arrest report if one was filed, and body camera index, {period}.",
+      "subject": "incident"
+    },
+    {
+      "text": "Please send the incident report, arrest report (if any) and body camera index for {incident} for {period}. I am the reporting party.",
+      "subject": "reporting party"
+    },
+    {
+      "text": "Records request for {incident}, {period}: the written report, arrest paperwork and camera index entries.",
+      "subject": "request"
+    }
+  ],
+  "utility_billing": [
+    {
+      "text": "Please send the billing statements, meter readings and any adjustment notes for utility account {account} covering {period}.",
+      "subject": "utility bill"
+    },
+    {
+      "text": "I need the full usage and billing history for account {account} for {period}. The last statement I have does not match what the office told me on the phone.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide copies of every electric, water and sewer statement for {account} during {period}, including the meter reading cards?",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request the account record for {account} for {period}: bills, payments, adjustments and service notes.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I am buying the property tied to account {account}. Please send the billing and usage history for {period} so I can check for a balance.",
+      "subject": "closing"
+    },
+    {
+      "text": "Please pull the utility file for {account} for {period}. I want the statements and any note explaining a high bill or a rebate.",
+      "subject": "request"
+    },
+    {
+      "text": "I request all billing records, meter reads and adjustment entries for account {account} from {period}.",
+      "subject": "records request"
+    },
+    {
+      "text": "My landlord says the bill for {account} was paid in {period}. Please send the account statements and payment history so I can verify that.",
+      "subject": "tenant question"
+    },
+    {
+      "text": "Requesting the complete utility account history for {account} covering {period}, including base charges, usage tiers and any shutoff notices.",
+      "subject": "account history"
+    },
+    {
+      "text": "can you send me the bills and meter readings for {account} from {period}? i think the reading was wrong and i want to see the notes",
+      "subject": "bill question"
+    },
+    {
+      "text": "As a title company we need the utility account record for {account} for {period}: current balance, usage history and adjustments.",
+      "subject": "title request"
+    },
+    {
+      "text": "Please provide copies of the water and electric billing statements for account {account} dated during {period}, plus any service orders.",
+      "subject": "public records"
+    },
+    {
+      "text": "I am auditing charges for {account}. Send the statements, meter readings and any credit or adjustment records for {period}.",
+      "subject": "audit"
+    },
+    {
+      "text": "This is a request for the utility billing file on account {account} for {period}, including payment receipts and note entries.",
+      "subject": "billing file"
+    },
+    {
+      "text": "Please provide all statements, meter readings and adjustment notes for account {account} during {period}.",
+      "subject": "account request"
+    },
+    {
+      "text": "I request the billing history and service notes for account {account} covering {period}.",
+      "subject": "bills"
+    }
+  ],
+  "vendor_invoices": [
+    {
+      "text": "Please send every invoice, purchase order and contract amendment for {vendor} covering {period}. I am checking how the town spent money with them.",
+      "subject": "vendor spending"
+    },
+    {
+      "text": "I request the invoice and payment records for {vendor} for {period}, together with the related purchase orders and contracts.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide copies of what the city paid {vendor} during {period}? I need the invoices, POs and any change orders.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I request all purchasing records for {vendor} for {period}: invoices, purchase orders, contracts and payment dates.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I am looking at contracts with {vendor}. Please send invoices and purchase orders for {period} and any contract amendments.",
+      "subject": "press"
+    },
+    {
+      "text": "Hi, I own a small shop near {vendor} and heard they do work for the city. Please send their invoices and purchase orders for {period}.",
+      "subject": "curious"
+    },
+    {
+      "text": "I request the complete billing and procurement file for {vendor} for {period}, including invoice totals, PO numbers and approval notes.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce copies of invoices, purchase orders and contract changes involving {vendor} for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am researching how the city spends its budget. Send me the invoices and purchase orders for {vendor} from {period}.",
+      "subject": "budget research"
+    },
+    {
+      "text": "can i get the invoices and po records for {vendor} for {period}? i want to see what the asphalt work cost",
+      "subject": "cost check"
+    },
+    {
+      "text": "Request for purchasing records: every invoice and purchase order issued to {vendor} during {period}, plus any contract they hold.",
+      "subject": "purchasing"
+    },
+    {
+      "text": "Please provide the payment history and invoice copies for {vendor} for {period}. I will pay the copying cost.",
+      "subject": "payment history"
+    },
+    {
+      "text": "I need the invoice detail, purchase order and contract file for {vendor} covering {period} for a bid protest.",
+      "subject": "bid protest"
+    },
+    {
+      "text": "Send me all records showing payments to {vendor} in {period}, including invoices, POs, check dates and receiving slips.",
+      "subject": "public records"
+    },
+    {
+      "text": "Please send invoices, purchase orders and contract records for {vendor} for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "Requesting every invoice and PO issued to {vendor} during {period}, plus any amendment to their contract.",
+      "subject": "FOIA"
+    }
+  ],
+  "liquor_licenses": [
+    {
+      "text": "Please send the liquor license applications, renewals and inspection notices for {period}.",
+      "subject": "liquor licenses"
+    },
+    {
+      "text": "I request all liquor license records filed or renewed during {period}, including hearing notices and inspection notes.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the license file for every tavern and restaurant approved in {period}? I am a neighbor checking on a new patio bar.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request the liquor license applications, renewals, suspensions and hearing notices for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I live near the corner bar. Please send the liquor license file and any inspection or violation notices from {period}.",
+      "subject": "neighbor"
+    },
+    {
+      "text": "As a reporter I need the city's liquor license records for {period}: applications, renewals, public notices and inspector notes.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting copies of all liquor license files for {period}, including the holder name, address, license type and status.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the liquor license applications and renewal records for {period}, plus any correspondence about a suspension.",
+      "subject": "records request"
+    },
+    {
+      "text": "I am working on a story about downtown bars. Send the liquor licensing records for {period}.",
+      "subject": "story"
+    },
+    {
+      "text": "can you send me the liquor license list and applications from {period}? i want to see who got a new license on my street",
+      "subject": "license list"
+    },
+    {
+      "text": "I need the complete liquor license file for {period}: applications, fee receipts, hearings and renewals.",
+      "subject": "hearing file"
+    },
+    {
+      "text": "Please provide all liquor license records for {period} that show an application, renewal, suspension or special event permit.",
+      "subject": "public records"
+    },
+    {
+      "text": "This is a request for the liquor license filings received by the clerk during {period}.",
+      "subject": "clerk records"
+    },
+    {
+      "text": "Send copies of liquor license applications, renewals and inspector notes dated in {period}.",
+      "subject": "hello"
+    }
+  ],
+  "code_enforcement": [
+    {
+      "text": "Please send the complete code enforcement file for case {case}, covering {period}, including notices, inspection notes and photos list.",
+      "subject": "code case"
+    },
+    {
+      "text": "I request all records in case {case} for {period}: complaint, inspections, notices and correspondence.",
+      "subject": ""
+    },
+    {
+      "text": "Hi, I am the owner at {address}. Please send me the code enforcement file {case} and any inspection notes for {period}.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I request the full code enforcement case file {case} for {period}, including officer notes and compliance dates.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I am following case {case}. Please send the complaint, inspection reports, notices and closing memos for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "My neighbor told me the city opened case {case}. Please provide the file, notices and inspection record for {period}.",
+      "subject": "neighbor"
+    },
+    {
+      "text": "Requesting copies of every document in code enforcement case {case} for {period}, including the original complaint and any fine assessment.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the case file {case} for {period}: inspection reports, correction notices, owner responses and final status.",
+      "subject": "records"
+    },
+    {
+      "text": "I need case {case} and the related inspection records for {period} for an appeal.",
+      "subject": "appeal file"
+    },
+    {
+      "text": "can you send me the code enforcement records for {case} from {period}? i want to know what the city says is wrong with the property",
+      "subject": "code issue"
+    },
+    {
+      "text": "Please share the complete file for case {case} during {period}, including the complaint, site photos log and compliance letters.",
+      "subject": "case file"
+    },
+    {
+      "text": "To Code Enforcement: I request all records for case {case} dated in {period}, including notices sent and any hearing notes.",
+      "subject": "records request"
+    },
+    {
+      "text": "I am preparing for a hearing on {case}. Send the full enforcement file and inspection history for {period}.",
+      "subject": "hearing"
+    },
+    {
+      "text": "Send me copies of the complaint, inspection notes and notices for code case {case} for {period}.",
+      "subject": "public records"
+    }
+  ],
+  "library_records": [
+    {
+      "text": "Please send the library event calendars, trustee meeting materials and circulation summaries for {period}.",
+      "subject": "library records"
+    },
+    {
+      "text": "I request the Library Board minutes, event schedule and program records for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the library trustee packets and event records from {period}? I am a regular at story hour and want to see how the budget was set.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request library event calendars, trustee meeting minutes and circulation reports for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I volunteer at the library. Please send the trustee meeting materials and program records for {period}.",
+      "subject": "volunteer"
+    },
+    {
+      "text": "As a reporter I need the library board minutes and program statistics for {period}, plus any policy changes discussed.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting copies of library event calendars, trustee packets and circulation summaries for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce all Library Board agendas, minutes and program reports for {period}.",
+      "subject": "board records"
+    },
+    {
+      "text": "I am studying use of the public library. Send the event records, trustee minutes and circulation data for {period}.",
+      "subject": "study"
+    },
+    {
+      "text": "can you send me the library event list and trustee minutes from {period}? i want to see why the hours changed",
+      "subject": "library hours"
+    },
+    {
+      "text": "I need the complete library trustee file for {period}: agendas, minutes, budget notes and program summaries.",
+      "subject": "trustee file"
+    },
+    {
+      "text": "Please provide the library's event calendars, board packets and circulation reports for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "This is a request for library program records and trustee minutes from {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Send copies of the library trustee minutes and event schedules for {period}, including any room use or policy notes.",
+      "subject": "records request"
+    }
+  ],
+  "bodycam_index": [
+    {
+      "text": "Please send the body camera video index entries and retention log for incident {incident} from {period}.",
+      "subject": "camera index"
+    },
+    {
+      "text": "I request the department's body worn camera index rows for {incident} covering {period}, plus the camera assignment record.",
+      "subject": ""
+    },
+    {
+      "text": "Hi, I want to know whether any officer recorded incident {incident}. Please send the camera log index and retention entry for {period}.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request the body camera index, camera assignment log and retention notes for {incident} during {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "My son was at the scene of incident {incident}. Do the officers' cameras show up in the index for {period}? Please send the index rows and retention log.",
+      "subject": "camera request"
+    },
+    {
+      "text": "Press request: the body camera index and retention record for incident {incident} from {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "As an attorney I ask for the camera index entries, upload status and retention log for {incident} for {period}.",
+      "subject": "civil claim"
+    },
+    {
+      "text": "Requesting copies of the video index rows for incident {incident} for {period}, including officer names, camera numbers and whether footage was retained.",
+      "subject": "request"
+    },
+    {
+      "text": "Please provide the body camera footage log for {incident} from {period}: index entries, camera assignments and deletion dates.",
+      "subject": "records"
+    },
+    {
+      "text": "Did any body camera record incident {incident}? Send the index record and retention log for {period}.",
+      "subject": "video question"
+    },
+    {
+      "text": "I am requesting all body camera index and camera assignment records tied to {incident} for {period}.",
+      "subject": "incident video"
+    },
+    {
+      "text": "can you send the body cam index for {incident} from {period}? i need to see if the officers had cameras turned on",
+      "subject": "bodycam"
+    },
+    {
+      "text": "To the Police Records unit: please produce the body camera video index, upload log and retention schedule entries for {incident} covering {period}.",
+      "subject": "records request"
+    },
+    {
+      "text": "Please send any row in the camera index that mentions {incident} for {period}, along with the retention log and camera assignment list.",
+      "subject": "public records"
+    },
+    {
+      "text": "I request the body camera log and retention record showing whether video exists for incident {incident} during {period}.",
+      "subject": "video log"
+    },
+    {
+      "text": "My client was arrested after {incident}. Please provide the body camera index entries and retention notes for {period}.",
+      "subject": "discovery"
+    },
+    {
+      "text": "Send the camera index rows and storage notes for incident {incident} for {period}. I want to see if any recording was flagged for hold.",
+      "subject": "hold check"
+    },
+    {
+      "text": "Hello, please share the body worn camera index and assignment record for {incident} from {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request: every body camera index line for incident {incident} dated in {period}, with the retention status column.",
+      "subject": "index lines"
+    },
+    {
+      "text": "I am a neighbor of the person hurt in {incident}. Please send the camera index and retention log for {period}.",
+      "subject": "neighbor request"
+    },
+    {
+      "text": "Under the criminal justice records law I seek the body camera index entries, camera assignments and retention log for {incident} during {period}.",
+      "subject": "CJRA"
+    },
+    {
+      "text": "Can you confirm in writing whether body camera video was indexed for {incident} in {period}? Please attach the index rows and retention log.",
+      "subject": "confirmation"
+    },
+    {
+      "text": "I need the complete body camera log for {incident} covering {period}, including the officer, the camera and the upload date.",
+      "subject": "camera log"
+    },
+    {
+      "text": "Records request: body camera index entries and retention records for incident {incident}, {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Please produce the video index and camera assignment records for {incident} for {period}. Electronic copies are fine.",
+      "subject": "request"
+    },
+    {
+      "text": "I write about police technology. Send me the body camera index rows and retention policy log for {incident} from {period}.",
+      "subject": "reporter"
+    },
+    {
+      "text": "What does the body camera index show for incident {incident} in {period}? Please send the index row, camera assignment and retention note.",
+      "subject": "index check"
+    },
+    {
+      "text": "Requesting the body camera footage index, upload status and retention log for {incident} covering {period}.",
+      "subject": "camera records"
+    },
+    {
+      "text": "Please send the department's index entry for {incident} during {period}, including whether the camera was activated and when the file was purged.",
+      "subject": "activation"
+    },
+    {
+      "text": "I want the body camera index and assignment log for incident {incident} from {period} for a complaint against the department.",
+      "subject": "complaint"
+    },
+    {
+      "text": "Send me every body camera index row that references {incident} for {period}, plus the retention log.",
+      "subject": "public records"
+    },
+    {
+      "text": "To Records: body camera index and retention entries for incident {incident}, {period}.",
+      "subject": "question"
+    },
+    {
+      "text": "My cousin says the cameras were on during {incident}. Please provide the video index and retention records for {period}.",
+      "subject": "camera question"
+    },
+    {
+      "text": "I request the body camera log entries and camera assignment details for {incident} covering {period}.",
+      "subject": "log request"
+    },
+    {
+      "text": "Could you send the body worn camera index for {incident} during {period}? I need the camera number and the upload status.",
+      "subject": "question"
+    },
+    {
+      "text": "Please provide all index records, retention logs and camera assignments for incident {incident} in {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "As a reporter I request the body camera video index rows for {incident} from {period}, including officer and retention fields.",
+      "subject": "press request"
+    },
+    {
+      "text": "I am requesting the department's camera index and retention record for {incident} for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please send the body camera index line for {incident}, {period}, and tell me if the recording was kept or deleted.",
+      "subject": "kept or deleted"
+    },
+    {
+      "text": "Request: body camera index, assignment sheet and retention log for incident {incident}, {period}.",
+      "subject": "index"
+    },
+    {
+      "text": "I need the camera index rows and retention status for incident {incident} in {period} for an attorney reviewing the case.",
+      "subject": "attorney request"
+    },
+    {
+      "text": "Send copies of the body camera index and retention schedule entries for {incident} covering {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Please share the body camera index for {incident} from {period}. I am checking whether footage exists before I file a claim.",
+      "subject": "claim prep"
+    },
+    {
+      "text": "Under the public records law, produce the body camera video index and retention notes for {incident} for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "I would like the camera index entry for {incident} and the retention log for {period}.",
+      "subject": "camera index"
+    },
+    {
+      "text": "Can I get the body camera index rows and camera assignment list for {incident} during {period}?",
+      "subject": "question"
+    },
+    {
+      "text": "Records request: every body camera index line, upload record and retention note for {incident}, {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please send the body camera index and retention log for {incident} for {period}. My daughter was a witness and we were told to ask for the index.",
+      "subject": "witness family"
+    },
+    {
+      "text": "I request the body camera index entry, camera assignment and retention date for incident {incident} in {period}.",
+      "subject": "retention"
+    },
+    {
+      "text": "Send the department's body camera index and video retention records for {incident} covering {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Hello, I am writing for the body camera index and retention log for incident {incident} from {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Please produce the body camera video index rows for {incident}, {period}, with the officer and camera number shown.",
+      "subject": "request"
+    },
+    {
+      "text": "Does the body camera index list incident {incident} for {period}? Please send the index rows and retention log either way.",
+      "subject": "index question"
+    },
+    {
+      "text": "I ask for the body camera index, camera assignment record and retention log for {incident} during {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "As a resident I want the body camera index entries for {incident} from {period} so I can see if any video was saved.",
+      "subject": "resident"
+    }
+  ],
+  "road_project": [
+    {
+      "text": "Please send the engineering reports, contracts, change orders and council updates for {project} covering {period}.",
+      "subject": "project file"
+    },
+    {
+      "text": "I request all records about {project} for {period}: plans, contracts, emails and council reports.",
+      "subject": ""
+    },
+    {
+      "text": "Hi, I drive {project} every day. Please send the engineering study and contract records for {period}, and any updates given to the council.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I request the complete project file for {project} for {period}, including change orders and correspondence.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I am covering {project}. Send the engineering reports, bid and contract documents, and council updates for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "My street is torn up for {project}. Please provide the contract, change orders and inspection reports for {period}.",
+      "subject": "resident"
+    },
+    {
+      "text": "Requesting copies of all documents for {project} dated in {period}: engineering reports, contracts, invoices and emails.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the council updates, engineering memos and contract amendments for {project} for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I need the project file for {project} covering {period}, including cost estimates, change orders and correspondence with the contractor.",
+      "subject": "cost review"
+    },
+    {
+      "text": "can you send me the plans and contracts for {project} from {period}? i want to know why the schedule slipped",
+      "subject": "schedule"
+    },
+    {
+      "text": "Please send all engineering reports, contracts and council updates for {project} for {period}. I am preparing comments for the next meeting.",
+      "subject": "meeting prep"
+    },
+    {
+      "text": "To Public Works: I request the entire record for {project} for {period}, including design reports, bid tab and change orders.",
+      "subject": "records request"
+    },
+    {
+      "text": "I live near {project}. Send the engineering reports, contract terms and council progress updates for {period}.",
+      "subject": "neighbor"
+    },
+    {
+      "text": "Request: engineering reports, contracts, change orders and emails about {project} from {period}.",
+      "subject": "public records"
+    }
+  ],
+  "fire_reports": [
+    {
+      "text": "Please send the fire incident reports and response summaries for {period}.",
+      "subject": "fire reports"
+    },
+    {
+      "text": "I request the fire incident reports, inspection notes and response summaries for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide copies of fire incident reports filed during {period}? I am checking on a chimney fire near my house.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request all fire incident reports and response summaries for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, my garage caught fire last month. Please send the fire report and inspection notes for {period}.",
+      "subject": "resident"
+    },
+    {
+      "text": "As a reporter I need the fire department's incident reports and response records for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting the fire incident reports, cause notes and response summaries for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce all fire incident reports and inspection records dated during {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am an insurance adjuster. Send the fire reports and response summaries for {period} for the properties on my list.",
+      "subject": "insurance"
+    },
+    {
+      "text": "can you send me the fire reports from {period}? i want to see what the chief wrote about the alarm on my block",
+      "subject": "fire report"
+    },
+    {
+      "text": "Please provide the complete fire incident file for {period}: reports, inspection notes and response summaries.",
+      "subject": "public records"
+    },
+    {
+      "text": "I need copies of fire incident reports and inspection notes for {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Send all fire department incident reports and response summaries for {period}.",
+      "subject": "records request"
+    },
+    {
+      "text": "Request for fire incident reports, cause determinations and inspection notes for {period}.",
+      "subject": "fire file"
+    }
+  ],
+  "housing_records": [
+    {
+      "text": "Please send the housing program records, applications and inspection records for {period}.",
+      "subject": "housing records"
+    },
+    {
+      "text": "I request the housing assistance applications, inspection reports and grant summaries for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide copies of housing program files for {period}? I am checking on a rental repair grant on my block.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request the housing program records and grant reports for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I applied for a repair grant. Please send the program records and inspection notes for {period}.",
+      "subject": "applicant"
+    },
+    {
+      "text": "As a reporter I need the housing program records, applications and grant reports for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting all housing program records for {period}, including applications, inspections and status notes.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce housing assistance files, inspection records and grant reports for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am studying local housing programs. Send the application and inspection records for {period}.",
+      "subject": "study"
+    },
+    {
+      "text": "can you send me the housing program records from {period}? i want to see how the repair grants were approved",
+      "subject": "grant question"
+    },
+    {
+      "text": "I need the complete housing file for {period}: applications, inspections, eligibility notes and grant reports.",
+      "subject": "housing file"
+    },
+    {
+      "text": "Please provide housing program records and inspection reports for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of housing assistance applications and inspection records dated in {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "This is a request for housing program records and grant reports for {period}.",
+      "subject": "records request"
+    }
+  ],
+  "personnel_records": [
+    {
+      "text": "Please send the personnel file and pay records for {name} covering {period}, including job history and leave records.",
+      "subject": "personnel file"
+    },
+    {
+      "text": "I request the pay rate history, job history and personnel records for {name} for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the personnel file and pay records for {name} from {period}? I am checking a public payroll question.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I request the personnel file, pay records and leave history for {name} for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I am looking at pay rates. Please send the pay records and job history for {name} for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "I am a resident asking about the pay of {name}. Send the pay rate records and job history for {period}.",
+      "subject": "resident"
+    },
+    {
+      "text": "Requesting the pay records, job history and leave records for {name} for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the personnel file and pay records for {name} from {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I need the employment and pay history for {name} for {period}, including job title changes and leave balances.",
+      "subject": "pay check"
+    },
+    {
+      "text": "can you send me the pay and job history records for {name} from {period}? i want to see when the last raise happened",
+      "subject": "pay question"
+    },
+    {
+      "text": "Please send the complete personnel file for {name} for {period}: pay rates, job history, evaluations and leave records.",
+      "subject": "file request"
+    },
+    {
+      "text": "To HR: I request the personnel and payroll records for {name} covering {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of the personnel file and pay records for {name} for {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for personnel file, job history and pay rate records for {name} for {period}.",
+      "subject": "records request"
+    }
+  ],
+  "legal_memos": [
+    {
+      "text": "Please send the legal memoranda, litigation hold notices and settlement records for {period}.",
+      "subject": "legal memos"
+    },
+    {
+      "text": "I request the legal memos, litigation holds and settlement records dated during {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide copies of legal memoranda and settlement records for {period}? I am researching how the city handles claims.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request legal memoranda, litigation hold notices and settlement records for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I need the legal memos and settlement records for {period}, with any privileged parts noted.",
+      "subject": "press"
+    },
+    {
+      "text": "Hi, I am in a dispute with the city. Please send the legal memoranda and litigation hold notices for {period}.",
+      "subject": "resident"
+    },
+    {
+      "text": "Requesting all legal memoranda, settlement records and hold notices for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the legal memo file and settlement records for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I need the legal memoranda, litigation holds and settlement records for {period} for a news story.",
+      "subject": "story"
+    },
+    {
+      "text": "can you send me the legal memos and settlement records from {period}? i want to see what cases the city settled",
+      "subject": "settlements"
+    },
+    {
+      "text": "Please provide all legal memoranda, litigation hold notices and settlement records for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "To the City Attorney: I request legal memoranda and settlement records covering {period}.",
+      "subject": "records request"
+    },
+    {
+      "text": "Send copies of the legal memos, hold notices and settlement records for {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for legal memoranda, litigation holds and settlement records for {period}.",
+      "subject": "legal record"
+    }
+  ],
+  "water_monitoring": [
+    {
+      "text": "Please send the water quality sampling results, lab reports and monitoring tables for {period}.",
+      "subject": "water quality"
+    },
+    {
+      "text": "I request all water monitoring results, lab reports and sampling tables for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the water quality test results and lab reports for {period}? I want to know what the tests showed for lead and copper.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request all water monitoring data, lab reports and sample tables for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I have young kids. Please send the water test results and lab reports for {period}.",
+      "subject": "parent"
+    },
+    {
+      "text": "As a reporter I need the water quality sampling results and monitoring tables for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting copies of the water sampling results, lab reports and monitoring data for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the water monitoring tables and approved lab reports for {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am a hydrologist reviewing local water data. Send the sampling results and lab reports for {period}.",
+      "subject": "research"
+    },
+    {
+      "text": "can you send me the water test results from {period}? i want to see if the resample was done",
+      "subject": "water test"
+    },
+    {
+      "text": "I need the complete water quality monitoring record for {period}: sample sites, results, lab reports and follow-up tests.",
+      "subject": "monitoring file"
+    },
+    {
+      "text": "Please provide water sampling results and lab reports for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of the water quality tables and lab reports dated during {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for all water monitoring results and lab reports for {period}.",
+      "subject": "records request"
+    }
+  ],
+  "bids_contracts": [
+    {
+      "text": "Please send the invitations to bid, bid tabulations, award documents and contracts for {project} covering {period}.",
+      "subject": "bid files"
+    },
+    {
+      "text": "I request all bid documents, tabulations, award records and contracts for {project} for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the bid package and contract for {project} from {period}? I want to see who bid and what was awarded.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the public records law I request the invitation to bid, bid tabulation, award document and contract for {project} for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a contractor I am interested in {project}. Please send the bid documents, tabulation and award contract for {period}.",
+      "subject": "contractor"
+    },
+    {
+      "text": "As a reporter I need the bid documents and awards for {project} for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting copies of the bid package, bid tab and contract award for {project} for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce all bids, tabulations, award notices and contracts for {project} dated in {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am checking procurement for {project}. Send the bid documents, bid summary and contract for {period}.",
+      "subject": "procurement"
+    },
+    {
+      "text": "can you send me the bids and contract for {project} from {period}? i want to see the prices that came in",
+      "subject": "bid prices"
+    },
+    {
+      "text": "I need the complete bid and contract file for {project} for {period}: invitation, addenda, tabulation, award and signed contract.",
+      "subject": "bid file"
+    },
+    {
+      "text": "Please provide bid documents, bid tabulations and contracts for {project} for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of the bid package and award documents for {project} covering {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for bid documents, tabulations and contracts for {project} for {period}.",
+      "subject": "records request"
+    }
+  ],
+  "election_filings": [
+    {
+      "text": "Please send the election notices, candidate filings and campaign finance reports for {period}.",
+      "subject": "election filings"
+    },
+    {
+      "text": "I request all election filings, nomination papers and campaign finance reports for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the candidate filings and campaign finance reports for {period}? I want to see who raised what.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request election notices, candidate nomination filings and campaign finance reports for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "Hi, I am a voter. Please send the election filings and campaign finance reports for {period}.",
+      "subject": "voter"
+    },
+    {
+      "text": "As a reporter I need the candidate filings and campaign reports for {period}.",
+      "subject": "press"
+    },
+    {
+      "text": "Requesting copies of election notices, candidate filings and campaign finance reports for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce all election filings and campaign finance reports dated during {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am researching campaign money. Send the election filings and finance reports for {period}.",
+      "subject": "research"
+    },
+    {
+      "text": "can you send me the campaign finance reports from {period}? i want to see the contributions in the council race",
+      "subject": "campaign money"
+    },
+    {
+      "text": "I need the complete election filing record for {period}: notices, nominating petitions and finance reports.",
+      "subject": "election file"
+    },
+    {
+      "text": "Please provide election notices, candidate filings and campaign finance reports for {period}.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of candidate filings and campaign finance reports for {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for election filings and campaign finance reports for {period}.",
+      "subject": "records request"
+    }
+  ],
+  "water_main": [
+    {
+      "text": "Please send the construction drawings list, inspection logs, invoices and resident notices for the water main work on {project} covering {period}.",
+      "subject": "water main"
+    },
+    {
+      "text": "I request all records for the water main project {project} for {period}: drawings, inspection logs, invoices and notices to residents.",
+      "subject": ""
+    },
+    {
+      "text": "Could you provide the inspection logs and invoices for {project} from {period}? I live on the street and want to know what the work cost.",
+      "subject": "question"
+    },
+    {
+      "text": "Under the records law I request construction drawings, inspection logs, invoices and resident notices for {project} for {period}.",
+      "subject": "FOIA"
+    },
+    {
+      "text": "As a reporter I need the water main records for {project} for {period}: inspection logs, invoices and notices.",
+      "subject": "press"
+    },
+    {
+      "text": "Hi, our water was shut off during the work on {project}. Please send the resident notices, inspection logs and invoices for {period}.",
+      "subject": "resident"
+    },
+    {
+      "text": "Requesting copies of the drawings, inspection logs, invoices and notices for {project} for {period}.",
+      "subject": "request"
+    },
+    {
+      "text": "Please produce the contract, inspection logs, invoices and resident notices for {project} dated during {period}.",
+      "subject": "records"
+    },
+    {
+      "text": "I am a contractor reviewing {project}. Send the drawings list, inspection logs and invoices for {period}.",
+      "subject": "contractor"
+    },
+    {
+      "text": "can you send me the water main invoices and inspection logs for {project} from {period}? i want to see the change orders",
+      "subject": "water main cost"
+    },
+    {
+      "text": "I need the complete file for the water main work on {project} covering {period}: drawings, inspection log, invoices and notices.",
+      "subject": "project file"
+    },
+    {
+      "text": "Please provide all records for {project} for {period}, including inspection logs, invoices and resident notices.",
+      "subject": "public records"
+    },
+    {
+      "text": "Send copies of the inspection logs and invoices for {project} from {period}.",
+      "subject": "hello"
+    },
+    {
+      "text": "Request for construction drawings, inspection logs, invoices and notices for {project} for {period}.",
+      "subject": "records request"
+    }
+  ]
+}

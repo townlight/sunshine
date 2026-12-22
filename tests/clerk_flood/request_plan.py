@@ -1,24 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) The CivicSuite Authors
-"""Planning helpers for request senders, topics, timings and bursts."""
+"""Planning helpers: topic options, periods, answers, groups, senders and bursts."""
 
 from __future__ import annotations
 
 import random
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 from common import rng_for, sender_email, slugify
-from request_text import BROAD_TEMPLATES, BURST_TEXTS
+from request_text import (
+    choose_label,
+    period_options_for_date,
+)
 
 REF_KEY_BY_POOL = {
     "address": "address",
-    "year_range": None,
     "incident": "incident",
     "account": "account",
     "vendor": "vendor",
     "project": "project",
     "person": "name",
     "case": "case",
+    "year_range": None,
 }
 
 
@@ -65,194 +68,222 @@ class SenderBook:
         return sender
 
 
-def _fill(value: str, world: dict, rng: random.Random) -> str:
-    addresses = world["addresses"]
-    vendors = world["vendors"]
-    projects = world["projects"]
-    accounts = world["utility_accounts"]
-    replacements = {
-        "{address}": addresses[rng.randrange(len(addresses))]["address"],
-        "{vendor}": vendors[rng.randrange(len(vendors))]["name"],
-        "{account}": accounts[rng.randrange(len(accounts))]["number"],
-        "{street}": projects[rng.randrange(len(projects))]["street"],
-        "{project}": projects[rng.randrange(len(projects))]["name"],
-    }
-    for key, val in replacements.items():
-        value = value.replace(key, val)
-    return value
+class TopicBook:
+    """Per-topic valid reference values, periods and answer documents."""
 
-
-def _topic_instance(spec: dict, value: str) -> dict:
-    subject = spec["subject"].format(value=value)
-    detail = spec["detail"].format(value=value)
-    return {"topic": spec.get("topic", "burst_topic"), "subject": subject, "detail": detail,
-            "departments": list(spec["departments"]), "answer_kinds": list(spec.get("answer_kinds", [])),
-            "ref_pool": spec["ref_pool"], "ref_value": value,
-            "refs": {REF_KEY_BY_POOL[spec["ref_pool"]]: value} if REF_KEY_BY_POOL[spec["ref_pool"]] else {}}
-
-
-def _legal_path(profile: dict, departments: list[str]) -> str:
-    if profile["key"] == "big":
-        if "police" in departments or "court" in departments:
-            return "crs_24-72-301"
-        return "crs_24-72-203"
-    return "ma_gl_c66_s10"
-
-
-def _pick_answers(answer_kinds: list[str], refs: dict, doc_rows: list[dict], offset: int) -> list[str]:
-    candidates = [
-        d for d in doc_rows
-        if d["kind"] in answer_kinds and not d["image_only"] and not d["malformed"] and not d["empty"]
-    ]
-    if not candidates:
-        return []
-    if refs:
-        matched = [
-            d for d in candidates
-            if any(d["world_refs"].get(k) == v for k, v in refs.items())
+    def __init__(self, profile: dict, world: dict, doc_rows: list[dict]):
+        self.profile = profile
+        self.world = world
+        self.key = profile["key"]
+        self.cutoff = date.fromisoformat(profile["request_window"][0]) - timedelta(days=1)
+        self.topics = {t["topic"]: t for t in profile["topics"]}
+        self.base_docs = [
+            d for d in doc_rows
+            if not d.get("duplicate_of") and not d.get("version_of")
+            and not d.get("empty") and not d.get("malformed")
         ]
-        if matched:
-            candidates = matched
-        else:
-            return []
-    start = offset % len(candidates)
-    return [d["id"] for d in candidates[start : start + 2]]
+        self.docs_by_id = {d["id"]: d for d in doc_rows}
+        self.options: dict[str, list[dict]] = {}
+        self._build_options()
+        self.variants = self._build_variants()
+
+    def _build_variants(self) -> dict[str, list[str]]:
+        children: dict[str, list[str]] = {}
+        for doc in self.docs_by_id.values():
+            for key in ("duplicate_of", "version_of"):
+                src = doc.get(key)
+                if src:
+                    children.setdefault(src, []).append(doc["id"])
+        result = {}
+        for did in self.docs_by_id:
+            seen: set[str] = set()
+            stack = list(children.get(did, []))
+            while stack:
+                child = stack.pop()
+                if child in seen:
+                    continue
+                seen.add(child)
+                stack.extend(children.get(child, []))
+            if seen:
+                result[did] = sorted(seen)
+        return result
+
+    def _build_options(self) -> None:
+        for name, spec in self.topics.items():
+            kinds = set(spec.get("answer_kinds", []))
+            pool_name = spec["ref_pool"]
+            ref_key = REF_KEY_BY_POOL.get(pool_name)
+            docs = [d for d in self.base_docs if d["kind"] in kinds and d["true_date"] <= self.cutoff.isoformat()]
+            options: list[dict] = []
+            if ref_key is None:
+                if docs:
+                    options.append({"value": None, "anchors": docs, "extra": {}})
+            else:
+                by_value: dict[str, list[dict]] = {}
+                for doc in docs:
+                    value = doc.get("world_refs", {}).get(ref_key)
+                    if value:
+                        by_value.setdefault(value, []).append(doc)
+                valid_values = []
+                for value in self.world["pools"].get(pool_name, []):
+                    if value in by_value:
+                        valid_values.append(value)
+                if not valid_values:
+                    valid_values = sorted(by_value)
+                for value in valid_values:
+                    extra = {}
+                    if pool_name == "case":
+                        case = next((c for c in self.world.get("cases", []) if c["number"] == value), None)
+                        if case:
+                            extra["address"] = case["address"]
+                    options.append({"value": value, "anchors": by_value.get(value, []), "extra": extra})
+            self.options[name] = options
+
+    def find_answers(self, topic: str, refs: dict, period: tuple[date, date] | None) -> list[str]:
+        spec = self.topics[topic]
+        kinds = set(spec.get("answer_kinds", []))
+        start, end = period if period else (None, None)
+        result = []
+        for doc in self.base_docs:
+            if doc["kind"] not in kinds:
+                continue
+            if refs and not all(doc.get("world_refs", {}).get(k) == v for k, v in refs.items()):
+                continue
+            if start is not None:
+                d = doc["true_date"]
+                if d < start.isoformat() or d > end.isoformat():
+                    continue
+            result.append(doc["id"])
+        return sorted(result)
+
+    def _period_for_anchor(self, anchor_date: date, rng: random.Random) -> dict | None:
+        options = period_options_for_date(anchor_date, self.cutoff)
+        if not options:
+            return None
+        return options[rng.randrange(len(options))]
+
+    def choose_instance(self, topic: str, rng: random.Random) -> dict:
+        options = self.options.get(topic) or []
+        if not options:
+            raise ValueError(f"no request options for topic {topic}")
+        option = options[rng.randrange(len(options))]
+        anchors = option["anchors"]
+        if not anchors:
+            anchors = [d for d in self.base_docs if d["kind"] in set(self.topics[topic].get("answer_kinds", []))]
+        anchor = anchors[rng.randrange(len(anchors))]
+        p_opt = self._period_for_anchor(date.fromisoformat(anchor["true_date"]), rng)
+        if p_opt is None:
+            anchor = min(anchors, key=lambda d: d["true_date"])
+            p_opt = self._period_for_anchor(date.fromisoformat(anchor["true_date"]), rng)
+        if p_opt is None:
+            p_opt = {"start": date(2023, 1, 1), "end": self.cutoff, "labels": [str(anchor["true_date"][:4])]}
+        refs = {}
+        ref_key = REF_KEY_BY_POOL.get(self.topics[topic]["ref_pool"])
+        if ref_key and option["value"] is not None:
+            refs[ref_key] = option["value"]
+        period = (p_opt["start"], p_opt["end"])
+        answers = self.find_answers(topic, refs, period)
+        if not answers:
+            answers = [anchor["id"]]
+        return {
+            "topic": topic,
+            "ref_pool": self.topics[topic]["ref_pool"],
+            "value": option["value"],
+            "extra": dict(option.get("extra", {})),
+            "option": option,
+            "period": period,
+            "period_label": choose_label(p_opt, rng),
+            "refs": refs,
+            "answers": answers,
+            "anchor_id": anchor["id"],
+        }
+
+    def alternative_period(self, topic: str, instance: dict, avoid_answers: list[str] | None,
+                           rng: random.Random) -> dict | None:
+        option = instance["option"]
+        anchors = option["anchors"] or []
+        candidates = []
+        seen_periods = {(instance["period"][0], instance["period"][1])}
+        for anchor in anchors:
+            p_opts = period_options_for_date(date.fromisoformat(anchor["true_date"]), self.cutoff)
+            for p_opt in p_opts:
+                key = (p_opt["start"], p_opt["end"])
+                if key in seen_periods:
+                    continue
+                seen_periods.add(key)
+                answers = self.find_answers(topic, instance["refs"], key)
+                if not answers:
+                    continue
+                if avoid_answers is not None and sorted(answers) == sorted(avoid_answers):
+                    continue
+                candidates.append((p_opt, answers))
+        if not candidates:
+            return None
+        p_opt, answers = candidates[rng.randrange(len(candidates))]
+        updated = dict(instance)
+        updated["period"] = (p_opt["start"], p_opt["end"])
+        updated["period_label"] = choose_label(p_opt, rng)
+        updated["answers"] = answers
+        return updated
 
 
-def _group_sizes(total: int) -> list[int]:
-    groups = max(2, total // 8)
-    if total <= 16:
-        groups = max(2, total // 4)
-    base = total // groups
-    rem = total % groups
-    sizes = [base + 1] * rem + [base] * (groups - rem)
-    return [s for s in sizes if s > 0]
+def group_sizes(profile: dict, total: int, set_name: str) -> list[int]:
+    if set_name == "ci":
+        if total <= 2:
+            return [total]
+        first = max(2, total * 2 // 3)
+        second = total - first
+        return [first, second] if second >= 2 else [total]
+    if profile["key"] == "big" and total >= 200:
+        sizes = [64] + [20] * 5
+        remaining = total - sum(sizes)
+        pattern = [6, 5, 4, 3, 2, 5, 6, 4, 3, 5]
+        i = 0
+        while remaining > 0:
+            take = min(pattern[i % len(pattern)], remaining)
+            if remaining - take == 1:
+                if take < 6:
+                    take += 1
+                elif take > 2:
+                    take -= 1
+            if remaining - take == 1 and take > 2:
+                take -= 1
+            if take < 2:
+                break
+            sizes.append(take)
+            remaining -= take
+            i += 1
+        return [s for s in sizes if s >= 2]
+    if profile["key"] == "small" and total >= 40:
+        sizes = [24, 6, 5, 5, 5, 5, 4, 4, 2]
+        diff = total - sum(sizes)
+        if diff > 0:
+            sizes.extend([4] * (diff // 4) + ([diff % 4] if diff % 4 >= 2 else []))
+        elif diff < 0:
+            sizes[0] = max(20, sizes[0] + diff)
+        return [s for s in sizes if s >= 2]
+    base = max(2, total // 8)
+    sizes = []
+    remaining = total
+    while remaining > 0:
+        take = min(base, remaining)
+        if remaining - take == 1:
+            take -= 1
+        if take <= 0:
+            break
+        sizes.append(take)
+        remaining -= take
+    return sizes or [total]
 
 
-def _random_window_date(profile: dict, rng: random.Random, latest_margin: int = 0) -> date:
-    start = date.fromisoformat(profile["request_window"][0])
-    end = date.fromisoformat(profile["request_window"][1]) - timedelta(days=latest_margin)
-    span = (end - start).days
-    return start + timedelta(days=rng.randrange(max(0, span) + 1))
-
-
-def _general_datetime(profile: dict, rng: random.Random, ordinal: int) -> tuple[datetime, int]:
-    start = date.fromisoformat(profile["request_window"][0])
-    end = date.fromisoformat(profile["request_window"][1])
-    total_days = (end - start).days
-    if profile["key"] == "small":
-        if ordinal < 2:
-            day = start + timedelta(days=rng.randrange(0, 13))
-        elif ordinal < 4:
-            day = start + timedelta(days=rng.randrange(13, 25))
-        else:
-            day = start + timedelta(days=rng.randrange(25, total_days + 1))
+def burst_topic_for(profile: dict, b_index: int) -> str:
+    topics = profile["topics"]
+    names = [t["topic"] for t in topics]
+    if profile["key"] == "big":
+        order = ["building_permits", "council_minutes", "police_incident", "utility_billing"]
     else:
-        day = start + timedelta(days=rng.randrange(total_days + 1))
-    hours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 15, 16, 17, 20, 21, 22,
-             7, 6, 23, 0, 1, 2, 3, 4, 5, 9, 10, 11, 12, 13, 14]
-    hour = rng.choice(hours)
-    minute = rng.randrange(60)
-    return datetime(day.year, day.month, day.day, hour, minute), 0
-
-
-def _make_spec(scenario: str, sender: dict, body: str, subject: str, topic: str,
-               refs: dict, departments: list[str], profile: dict, *,
-               clear: bool = True, origin: str = "person",
-               answer_kinds: list[str] | None = None, **extra) -> dict:
-    spec = {
-        "scenario": scenario,
-        "sender": sender,
-        "body": body,
-        "subject": subject,
-        "topic": topic,
-        "refs": refs,
-        "departments": departments,
-        "clear": clear,
-        "origin": origin,
-        "legal_path": _legal_path(profile, departments),
-        "answer_kinds": answer_kinds or [],
-        "dt": None,
-        "fold": 0,
-        "group_id": None,
-        "near_miss_of": None,
-        "burst_id": None,
-        "changes_target": None,
-        "special_time": False,
-    }
-    spec.update(extra)
-    return spec
-
-
-def _burst_specs(profile: dict, world: dict, senders: SenderBook, rng: random.Random,
-                 bursts: list[dict], key: str) -> list[dict]:
-    specs: list[dict] = []
-    start = date.fromisoformat(profile["request_window"][0])
-    end = date.fromisoformat(profile["request_window"][1])
-    total_days = (end - start).days
-    for b_index, burst in enumerate(bursts):
-        size = int(burst["size"])
-        spec_topic = profile["burst_topics"][b_index % len(profile["burst_topics"])]
-        pool = world["pools"][spec_topic["ref_pool"]]
-        value = pool[b_index % len(pool)]
-        inst = _topic_instance(spec_topic, value)
-        if burst["senders"] == "same":
-            sender = senders.new("resident")
-        else:
-            sender = None
-        origin = "script" if burst["mode"] == "script" else "person"
-        if profile["key"] == "small":
-            base_day = start + timedelta(days=rng.randrange(22, max(23, total_days - 5)))
-        else:
-            base_day = start + timedelta(days=rng.randrange(0, max(1, total_days - 10)))
-        base_hour = rng.randrange(8, 19)
-        for m in range(size):
-            send = sender if sender else senders.new("resident")
-            body = BURST_TEXTS[(b_index + m) % len(BURST_TEXTS)].format(
-                subject=inst["subject"], detail=inst["detail"])
-            timing = burst["timing"]
-            if timing == "same_hour":
-                day = base_day
-                hour = base_hour
-                minute = (m * 7 + b_index * 3) % 60
-            elif timing == "same_day":
-                day = base_day
-                hour = 8 + (m % 10)
-                minute = (m * 11) % 60
-            elif timing == "split_day":
-                days = 3 + (b_index % 3)
-                day = base_day + timedelta(days=m % days)
-                hour = 8 + (m % 11)
-                minute = (m * 13) % 60
-            else:  # split_month
-                months = 3 + (b_index % 2)
-                month_offset = m % months
-                month = 8 + month_offset
-                day = date(2027, month, 2 + (m * 3 + b_index) % 24)
-                hour = rng.randrange(8, 18)
-                minute = rng.randrange(60)
-            if day > end:
-                day = end - timedelta(days=(m % 5))
-            day = max(day, start)
-            spec = _make_spec(
-                "burst", send, body, inst["subject"], inst["topic"], dict(inst["refs"]),
-                inst["departments"], profile, origin=origin, answer_kinds=[],
-                burst_id=f"{profile['prefixes']['burst']}-{b_index + 1:03d}",
-            )
-            spec["dt"] = datetime(day.year, day.month, day.day, hour, minute)
-            spec["fold"] = 0
-            spec["special_time"] = True
-            specs.append(spec)
-    return specs
-
-
-def _fill_broad(profile: dict, world: dict, idx: int, rng: random.Random) -> str:
-    items = profile["broad_items"]
-    count = 12 + rng.randrange(7)
-    start = rng.randrange(len(items))
-    chosen = []
-    for i in range(count):
-        item = _fill(items[(start + i) % len(items)], world, rng)
-        chosen.append(f"{i + 1}. {item}")
-    template = BROAD_TEMPLATES[(idx + rng.randrange(6)) % len(BROAD_TEMPLATES)]
-    return template.format(items="\n".join(chosen))
+        order = ["building_permits", "selectboard_minutes", "police_log", "water_records"]
+    for name in order:
+        if name in names and order.index(name) == b_index % len(order):
+            return name
+    return order[b_index % len(order)] if order[b_index % len(order)] in names else names[b_index % len(names)]

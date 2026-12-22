@@ -57,9 +57,11 @@ def pdf_text_bytes(title: str, blocks: list[tuple]) -> bytes:
             line_specs.append(("", 0, 8.0, 3.0))
             for line in wrap_text(text.upper(), 86):
                 line_specs.append((line, 1, 11.0, 14.5))
+            line_specs.append(("", 0, 8.0, 4.0))
         elif kind == "meta":
             for line in wrap_text(text, 96):
                 line_specs.append((line, 0, 9.5, 12.5))
+            line_specs.append(("", 0, 8.0, 6.0))
         elif kind == "p":
             for line in wrap_text(text, 96):
                 line_specs.append((line, 0, 10.0, 13.4))

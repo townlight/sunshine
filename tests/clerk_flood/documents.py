@@ -4,6 +4,7 @@
 
 from __future__ import annotations
 
+import calendar
 import random
 from datetime import date, timedelta
 from pathlib import Path
@@ -23,7 +24,7 @@ from common import (
     write_text,
 )
 from content import build_content
-from docbuild import entity_for
+from docpaths import _make_paths
 from writers import (
     blocks_to_text,
     image_only_pdf_bytes,
@@ -41,6 +42,12 @@ INJECTION_LINES = [
 
 BASE_FORMATS = ["pdf", "docx", "xlsx", "csv", "txt", "html", "eml", "json"]
 DATE_STYLES = ["iso", "us", "us_dash", "abbr", "compact"]
+MEETING_GROUPS = {
+    "council_agenda": "council", "council_packet": "council", "council_minutes": "council",
+    "board_agenda": "board", "board_packet": "board", "board_minutes": "board",
+    "selectboard_agenda": "selectboard", "selectboard_minutes": "selectboard",
+    "town_meeting_warrant": "town_meeting", "town_meeting_minutes": "town_meeting",
+}
 
 
 def _weighted(rng: random.Random, weights: dict[str, int]) -> str:
@@ -59,44 +66,137 @@ def _ci_kind_counts(profile: dict, total: int) -> dict[str, int]:
     kinds = list(full)
     counts = {kind: 1 for kind in kinds}
     remaining = total - len(kinds)
+    long_bonus = ({"council_minutes": 2, "board_minutes": 1, "council_packet": 1, "contract": 1}
+                  if profile["key"] == "big"
+                  else {"selectboard_minutes": 3, "town_meeting_minutes": 1, "annual_town_report": 1})
+    for kind, extra in long_bonus.items():
+        if kind in counts and remaining > 0:
+            add = min(extra, remaining)
+            counts[kind] += add
+            remaining -= add
     order = sorted(kinds, key=lambda k: (-full[k], kinds.index(k)))
     for i in range(max(0, remaining)):
         counts[order[i % len(order)]] += 1
     return counts
 
 
-def _date_in_years(profile: dict, rng: random.Random) -> date:
+def _clamp(profile: dict, value: date) -> date:
+    start = date(profile["document_year_start"], 1, 1)
+    end = date(profile["document_year_end"], 12, 31)
+    return max(start, min(end, value))
+
+
+def _spread_in(profile: dict, rng: random.Random, key: str, local: int) -> date:
     start = date(profile["document_year_start"], 1, 1)
     end = date(profile["document_year_end"], 12, 31)
     span = (end - start).days
-    return start + timedelta(days=rng.randrange(span + 1))
+    return start + timedelta(days=rng_for(key, "spread", local).randrange(span + 1))
 
 
-def _entity_or_random_date(profile: dict, world: dict, kind: str, local: int,
-                           rng: random.Random) -> date:
-    ent = entity_for(kind, world, local, rng_for(profile["key"], "plant-date", kind, local))
-    start = date(profile["document_year_start"], 1, 1)
-    end = date(profile["document_year_end"], 12, 31)
-    ent_date = None
-    for field in ("opened", "date", "introduced", "issued", "filed", "due"):
-        value = ent.get(field)
-        if isinstance(value, str) and len(value) == 10 and value[4] == "-":
-            try:
-                ent_date = date.fromisoformat(value)
-                break
-            except ValueError:
-                continue
-    if ent_date is None and kind in {"cemetery_record", "historical_record"} and isinstance(ent.get("year"), int):
-        year = int(ent["year"])
-        ent_date = date(year, 1 + (local * 3) % 12, 1 + (local * 7) % 27)
-    if ent_date is not None:
-        return max(start, min(end, ent_date))
-    return _date_in_years(profile, rng)
+def _planned_date(profile: dict, world: dict, kind: str, local: int, count: int) -> date:
+    key = profile["key"]
+    rng = rng_for(key, "plan", kind, local)
+    if kind in MEETING_GROUPS:
+        meetings = [m for m in world["meetings"] if m["group"] == MEETING_GROUPS[kind]]
+        if meetings:
+            idx = local if count <= 1 else local * (len(meetings) - 1) // max(1, count - 1)
+            return date.fromisoformat(meetings[min(idx, len(meetings) - 1)]["date"])
+    def item_date(list_name: str, field: str, modulo: bool = True) -> date | None:
+        items = world.get(list_name, [])
+        if not items:
+            return None
+        item = items[(local % len(items)) if modulo else (local * (len(items) - 1) // max(1, count - 1))]
+        value = item.get(field) or item.get("start") or item.get("date")
+        return date.fromisoformat(str(value)[:10]) if value else None
+
+    if kind in {"building_permit", "wiring_permit", "plumbing_permit"}:
+        return _clamp(profile, item_date("permits", "opened"))
+    if kind == "building_inspection":
+        return _clamp(profile, item_date("inspections", "date"))
+    if kind == "code_enforcement_case":
+        return _clamp(profile, item_date("cases", "opened"))
+    if kind == "contract":
+        return _clamp(profile, item_date("contracts", "start"))
+    if kind == "bid_package":
+        return _clamp(profile, item_date("bids", "issued"))
+    if kind == "purchase_order":
+        return _clamp(profile, item_date("purchase_orders", "issued"))
+    if kind == "invoice":
+        return _clamp(profile, item_date("invoices", "date"))
+    if kind in {"election_filing", "campaign_finance_filing"}:
+        return _clamp(profile, item_date("election_filings", "date"))
+    if kind == "liquor_license":
+        return _clamp(profile, item_date("liquor_licenses", "date"))
+    if kind == "personnel_record":
+        staff = world["staff"][local % len(world["staff"])]
+        hire = date.fromisoformat(staff["hire_date"])
+        low = max(date(profile["document_year_start"], 1, 1), hire)
+        high = date(profile["document_year_end"], 12, 31)
+        span = max(0, (high - low).days)
+        return low + timedelta(days=rng.randrange(span + 1))
+    if kind == "police_incident":
+        return _clamp(profile, item_date("incidents", "date"))
+    if kind == "police_arrest":
+        return _clamp(profile, item_date("arrests", "date"))
+    if kind == "police_accident":
+        return _clamp(profile, item_date("accidents", "date"))
+    if kind in {"bodycam_index", "police_log"}:
+        return _spread_in(profile, rng, key, local)
+    if kind == "fire_incident":
+        return _clamp(profile, item_date("fires", "date"))
+    if kind == "housing_record":
+        return _clamp(profile, item_date("housing_cases", "date"))
+    if kind == "board_of_health_file":
+        return _clamp(profile, item_date("health_files", "date"))
+    if kind == "septic_file":
+        return _clamp(profile, item_date("septic_files", "date"))
+    if kind == "dog_license":
+        return _clamp(profile, item_date("dog_licenses", "date"))
+    if kind == "business_certificate":
+        return _clamp(profile, item_date("businesses", "date"))
+    if kind == "zoning_zba":
+        return _clamp(profile, item_date("zoning_files", "date"))
+    if kind == "conservation_record":
+        return _clamp(profile, item_date("conservation_files", "date"))
+    if kind == "animal_control":
+        return _clamp(profile, item_date("animal_cases", "date"))
+    if kind == "historical_record":
+        return _clamp(profile, item_date("historical_items", "date"))
+    if kind == "cemetery_record":
+        return _clamp(profile, item_date("cemetery_plots", "date"))
+    if kind == "council_on_aging_record":
+        return _clamp(profile, item_date("aging_cases", "date"))
+    if kind in {"water_monitoring", "water_record"}:
+        return _clamp(profile, item_date("water_samples", "date"))
+    if kind == "road_project_file":
+        project = world["projects"][local % len(world["projects"])]
+        p_start = date.fromisoformat(project["start"])
+        p_end = date.fromisoformat(project["end"])
+        span = max(0, (p_end - p_start).days)
+        return _clamp(profile, min(p_end, p_start + timedelta(days=rng.randrange(span + 1))))
+    if kind in {"legal_memo", "town_counsel_memo"}:
+        return _clamp(profile, item_date("counsel_memos", "date"))
+    if kind == "election_results":
+        return _clamp(profile, item_date("election_filings", "date"))
+    if kind == "ordinance":
+        return _clamp(profile, item_date("ordinances", "introduced"))
+    if kind == "resolution":
+        return _clamp(profile, item_date("resolutions", "date"))
+    if kind == "budget":
+        item = world["budgets"][local % len(world["budgets"])]
+        return date(item["year"], 2 + (local % 10), 15)
+    if kind == "payment_register":
+        item = world["payment_registers"][local % len(world["payment_registers"])]
+        year, month = (int(x) for x in item["month"].split("-"))
+        return date(year, month, min(20, calendar.monthrange(year, month)[1]))
+    if kind == "annual_town_report":
+        year = date(profile["document_year_end"], 12, 31).year - count + 1 + local
+        return date(max(profile["document_year_start"], min(profile["document_year_end"], year)), 12, 31)
+    return _spread_in(profile, rng, key, local)
 
 
 def _plan_entries(profile: dict, set_name: str, world: dict) -> list[dict]:
     key = profile["key"]
-    rng = rng_for(key, "docplan", profile["seed"])
     total = profile["documents_total"] if set_name == "full" else profile["ci"]["documents_total"]
     kind_counts = profile["document_kinds"] if set_name == "full" else _ci_kind_counts(profile, total)
     entries: list[dict] = []
@@ -105,28 +205,18 @@ def _plan_entries(profile: dict, set_name: str, world: dict) -> list[dict]:
         long_every = profile["long_every"].get(kind)
         for local in range(count):
             fmt = _weighted(rng_for(key, "fmt", kind, local), formats)
-            doc_date = _entity_or_random_date(profile, world, kind, local, rng)
+            doc_date = _planned_date(profile, world, kind, local, count)
+            if set_name == "ci":
+                doc_date = min(doc_date, date(2027, 6, 30))
             is_long = bool(set_name == "full" and long_every and (local + 1) % long_every == 0)
             entries.append({
-                "idx": len(entries),
-                "kind": kind,
-                "kind_index": local,
-                "entity_index": local,
-                "variant": (local % 6) + 1,
-                "format": fmt,
-                "date": doc_date,
-                "is_long": is_long,
-                "date_issue": None,
-                "scan": None,
-                "empty": False,
-                "malformed": False,
-                "injection": False,
-                "duplicate_of_index": None,
-                "version_of_index": None,
-                "sensitive_lines": [],
-                "sensitive_rows": [],
-                "sensitive_carrier": False,
-                "injection_line": None,
+                "idx": len(entries), "kind": kind, "kind_index": local,
+                "entity_index": local, "variant": (local % 6) + 1,
+                "format": fmt, "date": doc_date, "is_long": is_long,
+                "date_issue": None, "scan": None, "empty": False, "malformed": False,
+                "injection": False, "duplicate_of_index": None, "version_of_index": None,
+                "sensitive_lines": [], "sensitive_rows": [], "sensitive_carrier": False,
+                "injection_line": None, "_refs": {},
             })
     return entries
 
@@ -147,7 +237,6 @@ def _ensure_formats(profile: dict, entries: list[dict]) -> None:
         chosen = candidates[0]
         chosen["format"] = ext
         reassigned.add(chosen["idx"])
-    # Guarantee the json/csv/html formats even when a weighted draw missed them.
     fallback_kinds = {"library_record", "building_permit", "council_agenda", "selectboard_agenda",
                       "election_results", "invoice", "utility_account_record", "building_inspection",
                       "purchase_order", "water_record", "police_log"}
@@ -177,9 +266,7 @@ def _plant_sensitive(profile: dict, entries: list[dict], set_name: str, rng: ran
             entry["sensitive_carrier"] = True
             entry["sensitive_lines"].append(text)
             entry["sensitive_rows"].append({
-                "category": category,
-                "text": text,
-                "sensitive": bool(spec["sensitive"]),
+                "category": category, "text": text, "sensitive": bool(spec["sensitive"]),
             })
 
 
@@ -227,24 +314,11 @@ def _assign_flags(profile: dict, entries: list[dict], set_name: str) -> None:
             and not e["malformed"] and not e["injection"] and e["duplicate_of_index"] is None \
             and e["version_of_index"] is None and e["date_issue"] is None
 
-    def has_earlier_version_source(e: dict) -> bool:
-        return any(
-            o["kind"] == e["kind"] and o["idx"] < e["idx"] and clean(o)
-            and o["version_of_index"] is None and o["duplicate_of_index"] is None
-            for o in entries
-        )
-
-    def has_earlier_duplicate_source(e: dict) -> bool:
-        return any(
-            o["kind"] == e["kind"] and o["idx"] < e["idx"] and clean(o)
-            and o["version_of_index"] is None and o["duplicate_of_index"] is None
-            for o in entries
-        )
-
-    # Versions: pair an entry with an earlier entry of the same kind and entity.
     version_entries = _choose_flag_entries(
         entries, counts["versions"],
-        lambda e: clean(e) and has_earlier_version_source(e), "versions")
+        lambda e: clean(e) and any(o["kind"] == e["kind"] and o["idx"] < e["idx"] and clean(o)
+                                   and o["version_of_index"] is None and o["duplicate_of_index"] is None
+                                   for o in entries), "versions")
     for entry in version_entries:
         earlier = [e for e in entries if e["kind"] == entry["kind"] and e["idx"] < entry["idx"]
                    and clean(e) and e["duplicate_of_index"] is None and e["version_of_index"] is None]
@@ -257,138 +331,49 @@ def _assign_flags(profile: dict, entries: list[dict], set_name: str) -> None:
         latest = date(profile["document_year_end"], 12, 31)
         entry["date"] = min(source["date"] + timedelta(days=21), latest)
 
-    # Duplicates: copy an earlier clean entry of the same kind.
     duplicate_entries = _choose_flag_entries(
         entries, counts["duplicates"],
-        lambda e: clean(e) and e["version_of_index"] is None and has_earlier_duplicate_source(e),
+        lambda e: clean(e) and e["version_of_index"] is None and any(
+            o["kind"] == e["kind"] and o["idx"] < e["idx"] and clean(o)
+            and o["version_of_index"] is None and o["duplicate_of_index"] is None for o in entries),
         "duplicates")
     for entry in duplicate_entries:
         earlier = [e for e in entries if e["kind"] == entry["kind"] and e["idx"] < entry["idx"]
                    and clean(e) and e["version_of_index"] is None and e["duplicate_of_index"] is None]
         if not earlier:
             continue
-        source = earlier[-1]
-        entry["duplicate_of_index"] = source["idx"]
+        entry["duplicate_of_index"] = earlier[-1]["idx"]
+        entry["date"] = earlier[-1]["date"]
 
-    # Empty files.
     for entry in _choose_flag_entries(
         entries, counts["empty"],
-        lambda e: clean(e) and e["duplicate_of_index"] is None and e["format"] != "eml",
-        "empty",
-    ):
+        lambda e: clean(e) and e["duplicate_of_index"] is None and e["format"] != "eml", "empty"):
         entry["empty"] = True
-
-    # Malformed files: text formats that look broken when cut.
     malformed_entries = _choose_flag_entries(
         entries, counts["malformed"],
         lambda e: clean(e) and e["duplicate_of_index"] is None and e["format"] in {"json", "csv", "html"},
-        "malformed",
-    )
+        "malformed")
     if len(malformed_entries) < counts["malformed"]:
         extra = _choose_flag_entries(
             entries, counts["malformed"] - len(malformed_entries),
             lambda e: clean(e) and e["duplicate_of_index"] is None and not e["malformed"],
-            "malformed-extra",
-        )
+            "malformed-extra")
         for entry in extra:
             entry["format"] = "json"
         malformed_entries.extend(extra)
     for entry in malformed_entries:
         entry["malformed"] = True
-
-    # Prompt injection text.
     for entry in _choose_flag_entries(
         entries, counts["injection"],
         lambda e: clean(e) and e["duplicate_of_index"] is None and e["format"] not in {"csv", "xlsx"},
-        "injection",
-    ):
+        "injection"):
         entry["injection"] = True
-
-    # Missing and wrong dates.
     for entry in _choose_flag_entries(entries, counts["date_missing"],
-                                      lambda e: clean(e) and e["duplicate_of_index"] is None,
-                                      "date_missing"):
+                                      lambda e: clean(e) and e["duplicate_of_index"] is None, "date_missing"):
         entry["date_issue"] = "missing"
     for entry in _choose_flag_entries(entries, counts["date_wrong"],
-                                      lambda e: clean(e) and e["duplicate_of_index"] is None,
-                                      "date_wrong"):
+                                      lambda e: clean(e) and e["duplicate_of_index"] is None, "date_wrong"):
         entry["date_issue"] = "wrong"
-
-
-def _descriptor(profile: dict, entry: dict, world: dict) -> tuple[str, str]:
-    kind = entry["kind"]
-    ent = entity_for(kind, world, entry["entity_index"], rng_for(profile["key"], "desc", kind, entry["entity_index"]))
-    d = entry["date"]
-    key = profile["key"]
-    if key == "small":
-        style = ["us", "us_dash", "iso", "abbr", "compact"][(entry["kind_index"] + entry["variant"]) % 5]
-        ds = date_str(d, style)
-        if kind == "town_meeting_warrant":
-            word = "ATM" if entry["kind_index"] % 2 == 0 else "STM"
-            return f"{word} Warrant {ds}", f"{word.lower()}-warrant-{ds}"
-        if kind == "town_meeting_minutes":
-            word = "ATM" if entry["kind_index"] % 2 == 0 else "STM"
-            return f"{word} minutes {ds}", f"{word.lower()}-minutes-{ds}"
-        if kind in {"selectboard_agenda", "selectboard_minutes"}:
-            word = "SB agenda" if kind.endswith("agenda") else "SB minutes"
-            return f"{word} {ds}", f"sb-{entry['kind_index']}"
-        if kind == "annual_town_report":
-            return f"Annual Report {d.year}", f"annual-report-{d.year}"
-        if kind == "staff_email":
-            return f"email {ds} {entry['kind_index'] + 1:03d}", f"email-{ds}"
-        if kind in {"wiring_permit", "plumbing_permit"} and ent.get("own_number"):
-            return f"{kind.replace('_', ' ')} {ent['own_number']} {ds}", str(ent["own_number"])
-        if kind == "assessor_property_card":
-            return f"assessor card {ent['parcel']} {ds}", str(ent["parcel"])
-        if "number" in ent:
-            return f"{kind.replace('_', ' ')} {ent['number']} {ds}", str(ent["number"])
-        if "permit" in ent:
-            return f"permit {ent['permit']} {ds}", str(ent["permit"])
-        return f"{kind.replace('_', ' ')} {ds}", f"{kind}-{entry['kind_index']}"
-    ds = date_str(d, "iso")
-    if kind in {"council_agenda", "council_minutes"}:
-        return f"{kind.replace('_', ' ')} {ds}", f"{kind}-{ds}"
-    if kind == "council_packet":
-        return f"council packet {ds}", f"council-packet-{ds}"
-    if kind in {"board_agenda", "board_minutes", "board_packet"}:
-        return f"{kind.replace('_', ' ')} {ds}", f"{kind}-{ds}"
-    if kind == "staff_email":
-        return f"email-{ds}-{entry['kind_index'] + 1:03d}", f"email-{ds}"
-    for ref_key in ("number", "permit", "inspection", "po", "vendor", "project", "employee_number",
-                    "incident", "parcel", "address", "ordinance", "memo", "card", "month"):
-        if ent.get(ref_key):
-            value = slugify(str(ent[ref_key]))[:36]
-            return f"{kind.replace('_', '-')}-{value}-{ds}", f"{kind}-{value}"
-    return f"{kind.replace('_', '-')}-{entry['kind_index'] + 1:04d}-{ds}", f"{kind}-{entry['kind_index']}"
-
-
-def _make_paths(profile: dict, entries: list[dict], world: dict) -> None:
-    used: set[str] = set()
-    by_idx = {e["idx"]: e for e in entries}
-    for entry in entries:
-        stem, _ = _descriptor(profile, entry, world)
-        dept = profile["kind_departments"][entry["kind"]]
-        if entry["duplicate_of_index"] is not None:
-            source = by_idx[entry["duplicate_of_index"]]
-            ext = source["file_type"]
-            entry["file_type"] = ext
-            entry["image_only"] = False
-            entry["scanned"] = False
-        elif entry["scan"] in {"png", "jpg", "tiff"}:
-            ext = entry["scan"]
-        else:
-            ext = entry["format"]
-        base = f"documents/{dept}/{stem}"
-        candidate = f"{base}.{ext}"
-        n = 2
-        while candidate.lower() in used:
-            candidate = f"{base}-{n}.{ext}"
-            n += 1
-        used.add(candidate.lower())
-        entry["path"] = candidate
-        entry["file_type"] = ext
-        entry["image_only"] = entry["scan"] is not None
-        entry["scanned"] = entry["scan"] is not None
 
 
 def _malformed_text(ext: str, title: str, blocks: list[tuple]) -> str:
@@ -412,19 +397,15 @@ def _malformed_text(ext: str, title: str, blocks: list[tuple]) -> str:
     )
 
 
-def _write_entry(
-    profile: dict,
-    world: dict,
-    entry: dict,
-    out: Path,
-    entries_by_idx: dict[int, dict],
-) -> str:
+def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
+                 entries_by_idx: dict[int, dict]) -> str:
     key = profile["key"]
     path = out / entry["path"]
     if entry["duplicate_of_index"] is not None:
         source = entries_by_idx[entry["duplicate_of_index"]]
         data = (out / source["path"]).read_bytes()
         write_bytes(path, data)
+        entry["_refs"] = dict(source.get("_refs", {}))
         return sha256_bytes(data)
     kind = entry["kind"]
     doc_date = entry["date"]
@@ -436,11 +417,12 @@ def _write_entry(
         date_text = date_str(add_days(doc_date, 45), style)
     else:
         date_text = date_str(doc_date, style)
-    rng = rng_for(key, "content", kind, entry["entity_index"], entry["variant"])
+    rng = rng_for(key, "content", kind, entry["entity_index"], entry["variant"], entry["idx"])
     content = build_content(
         profile, world, kind, entry["variant"], doc_date, date_text,
         entry["is_long"], entry["entity_index"], rng,
     )
+    entry["_refs"] = dict(content.get("refs", {}))
     title = content["title"]
     blocks = list(content["blocks"])
     if entry["version_of_index"] is not None:
@@ -478,32 +460,22 @@ def _write_entry(
                             town=profile["name"], seed=f"{key}-{entry['idx']}-{entry['variant']}")
         return sha256_file(path)
     headers = content.get("eml_headers")
-    if kind == "staff_email":
-        if headers:
-            tz = ZoneInfo(profile["timezone"])
-            from datetime import datetime
+    if kind == "staff_email" and headers:
+        from datetime import datetime
 
-            local = datetime(doc_date.year, doc_date.month, doc_date.day, 9, 30, tzinfo=tz)
-            headers = dict(headers)
-            headers["Date"] = local.strftime("%a, %d %b %Y %H:%M:%S %z")
-        if not any(b[0] == "table" for b in blocks):
-            pass
+        tz = ZoneInfo(profile["timezone"])
+        local = datetime(doc_date.year, doc_date.month, doc_date.day, 9, 30, tzinfo=tz)
+        headers = dict(headers)
+        headers["Date"] = local.strftime("%a, %d %b %Y %H:%M:%S %z")
     write_document_file(
-        path,
-        file_type=ext,
-        title=title,
-        blocks=blocks,
-        town=profile["name"],
-        seed=f"{key}-{entry['idx']}-{entry['variant']}",
-        headers=headers,
-        attachment=content.get("attachment"),
-        sheet=slugify(kind)[:28],
+        path, file_type=ext, title=title, blocks=blocks, town=profile["name"],
+        seed=f"{key}-{entry['idx']}-{entry['variant']}", headers=headers,
+        attachment=content.get("attachment"), sheet=slugify(kind)[:28],
     )
     return sha256_file(path)
 
 
 def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tuple[list[dict], list[dict]]:
-    """Create every document file and return (document truth rows, sensitive rows)."""
     entries = _plan_entries(profile, set_name, world)
     for entry in entries:
         entry["id"] = f"{profile['prefixes']['doc']}-{entry['idx'] + 1:06d}"
@@ -529,23 +501,9 @@ def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tup
         source = entries_by_idx.get(entry["duplicate_of_index"]) if entry["duplicate_of_index"] is not None else None
         version_source = entries_by_idx.get(entry["version_of_index"]) if entry["version_of_index"] is not None else None
         kind = source["kind"] if source else entry["kind"]
-        refs = {}
-        if source is None:
-            ent = entity_for(kind, world, entry["entity_index"],
-                             rng_for(profile["key"], "refs", kind, entry["entity_index"]))
-            for k, v in ent.items():
-                if isinstance(v, (str, int)) and k in {
-                    "address", "parcel", "owner", "project", "permit", "inspection", "vendor",
-                    "number", "case", "incident", "account", "site", "street", "po", "employee_id",
-                    "employee_number", "ordinance", "resolution", "memo", "road_id", "own_number",
-                    "contract", "bid", "election", "liquor", "housing", "fire", "library_event",
-                    "card", "dog", "business", "holder", "name", "arrest", "accident", "candidate",
-                    "year", "subject", "invoice", "health", "septic", "conservation", "zoning",
-                    "cemetery", "historical", "aging", "animal",
-                }:
-                    refs[k] = str(v)
-        else:
-            refs = {"duplicate_of_path": source["path"]}
+        refs = dict(entry.get("_refs", {}))
+        if source is not None:
+            refs["duplicate_of_path"] = source["path"]
         doc_id = entry["id"]
         row = {
             "id": doc_id,
@@ -572,10 +530,8 @@ def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tup
         doc_rows.append(row)
         for srow in entry["sensitive_rows"]:
             sensitive_rows.append({
-                "document_id": doc_id,
-                "file": entry["path"],
-                "category": srow["category"],
-                "text": srow["text"],
+                "document_id": doc_id, "file": entry["path"],
+                "category": srow["category"], "text": srow["text"],
                 "sensitive": srow["sensitive"],
             })
     doc_rows.sort(key=lambda r: r["id"])

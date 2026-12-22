@@ -1,0 +1,10 @@
+{
+  "department": "City Clerk",
+  "email": "nathan.lawson@example.org",
+  "form": "Public Records Request",
+  "name": "Nathan Lawson",
+  "phone": "970-555-0132",
+  "request": "Please send any approved City Council minutes from 2024 to 2025 that mention the water main project or the rate increase. I will take the packets too if they are public.",
+  "submitted_at": "2027-12-24T18:50:00-07:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

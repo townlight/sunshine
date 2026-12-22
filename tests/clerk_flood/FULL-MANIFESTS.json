@@ -1,12 +1,12 @@
 {
   "big": {
     "documents": 6000,
-    "manifest_sha256": "b944c44ad9a1677e57cb506b6ba9d255df5b797d8fe9b256469ad2f3eaa9a48e",
+    "manifest_sha256": "94b50b66b4820314b97e06f844daed92896414f6b9af0093a3e54f50b612b8f9",
     "requests": 2400
   },
   "small": {
     "documents": 1200,
-    "manifest_sha256": "1f07aa15b5a342c9a2eda3cd171a64eccda61aafb4aefaa1a17f2d02b013a4da",
+    "manifest_sha256": "43f7746b73204ef62513a86046139586e649619056d9107d5c9bb0f88342fb37",
     "requests": 240
   }
 }

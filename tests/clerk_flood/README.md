@@ -41,6 +41,30 @@ LF line endings, docx/xlsx zip entries have fixed timestamps, dates are fixed,
 and no model or network call is made. `tests/clerk_flood/.gitattributes` keeps
 Git from changing bytes in the committed CI sets.
 
+## Quality gates
+
+```
+python tests/clerk_flood/check_quality.py <set dir>
+```
+
+`check_quality.py` prints one line per gate and exits 1 if any gate fails.
+The test file also runs the gates on the built CI sets. The gates check:
+
+1. Repeat-group wording: median pairwise 3-gram similarity, and shared 7-word
+   runs after slot values are removed.
+2. Near misses: closeness to their closest group member.
+3. Dates: no document names a permit, case, project, purchase order or invoice
+   that starts after the document's true date (except planted wrong-date
+   files).
+4. Masked clones: after names, addresses, numbers and dates are replaced,
+   no body covers more than 5% of text documents of its kind.
+5. Length and repeated paragraphs: long-form kinds have real length, and long
+   paragraphs do not repeat across more than 3% of a kind.
+6. Minimum text length for text documents.
+7. Office hours for walk-in and paper receipts, and the share of requests that
+   ask about a future period.
+8. Group sizes and truth fields (`answers_status`, answer counts and variants).
+
 ## What the output contains
 
 ```
@@ -55,7 +79,8 @@ Git from changing bytes in the committed CI sets.
   truth/requests.jsonl              one row per request
   truth/groups.jsonl                repeat-request groups and member ids
   truth/world.json                  the shared small world (town, staff, parcels,
-                                    businesses, projects, permits, cases, senders)
+                                    businesses, projects, permits, cases, meetings,
+                                    senders)
   truth/rules.json                  state records rules with citations
   MANIFEST.sha256                   SHA-256 of every file in the set
 ```
@@ -73,12 +98,35 @@ due dates, fees, exemption decisions or release decisions).
   text is sensitive (`true`) or a non-sensitive look-alike (`false`).
 - `requests.jsonl`: id, intake file or backlog row, received time with offset,
   sender id, origin (`person`, `person_with_ai`, `script`), scenario, group id,
-  near-miss link, legal path, departments, planted answer document ids, clear
-  flag, and planted flags such as after 3 pm, weekend, holiday, office closed
-  and the repeated DST hour.
-- `groups.jsonl`: group id, topic, subject, detail and ordered member ids.
+  near-miss link, legal path, departments, answer status (`planted`, `partial`,
+  `none_exist`, `needs_clarification`, `not_a_request`), planted answer document
+  ids and true count, answer document variants, requested period, verbatim copy
+  link, clear flag, and planted flags such as after 3 pm, weekend, holiday,
+  office closed and the repeated DST hour.
+- `groups.jsonl`: group id, topic, description and ordered member ids.
+- `world.json`: every world entity has a start date, and most have an end date.
+  Meetings have start and end times. Project stages and case timelines give
+  documents a shared story.
 - `rules.json`: plain state rules copied from the project brief, each with its
   citation and `"checked": "2026-12-22"`.
+
+### Request wording
+
+Hand-written request wording lives in `wording/`:
+
+- `big_requests.json`, `small_requests.json`: at least 14 complete request
+  texts for each topic, written as different people, with varied subjects.
+  Slots are limited to the reference value, address forms and date range.
+- `broad.json`: broad AI-style requests with ten list styles and lengths.
+- `special.json`: hand-written short scenario wording (Spanish, unclear,
+  questions, unavailable items, multi-department, tone variants).
+- `followups.json`: follow-up openers and closing changes.
+- `emails.json`: 40 staff email situations, each with a reply and a quoted
+  thread.
+
+Groups use wording texts that share no 7-word run and have low 3-gram overlap.
+About a quarter of repeat members are labelled word-for-word copies. Near
+misses copy a member's wording and change the date range.
 
 ### Profiles
 
@@ -101,6 +149,8 @@ and the CI overrides.
 - Sensitive placements are short exact lines planted into text-bearing
   documents so tests can check them without OCR.
 - Requests in `backlog.csv` exist only there and have no separate intake file.
+- Requests ask only about periods that ended before the July 2027 request
+  window, so future-period requests are zero.
 - Scenario shares and counts are approximate design targets; exact counts are
   in the profile files.
 - An independent writer will compute expected product results later.

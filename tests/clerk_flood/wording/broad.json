@@ -1,0 +1,116 @@
+{
+  "styles": [
+    {
+      "intro": "I am requesting the following records for the period {period}:\n\n",
+      "list": "numbered",
+      "outro": "\n\nPlease send all responsive records in electronic format. If any part is withheld, cite the specific exemption and release the rest.",
+      "min": 12, "max": 18
+    },
+    {
+      "intro": "Under the public records law, please provide copies of all of the following covering {period}:\n",
+      "list": "bullets",
+      "outro": "\nThis is a single request. Please send an itemized fee estimate before producing the records.",
+      "min": 6, "max": 10
+    },
+    {
+      "intro": "To the records officer:\nI request all records described below for {period}, including emails, attachments, drafts and final versions:\n\n",
+      "list": "lettered",
+      "outro": "\nI prefer digital copies organized by category. Thank you for your help with this.",
+      "min": 9, "max": 14
+    },
+    {
+      "intro": "Request for public records ({period}): ",
+      "list": "semicolons",
+      "outro": "\nPlease include all responsive documents from every office that may hold them and provide an index if records are withheld.",
+      "min": 8, "max": 12
+    },
+    {
+      "intro": "Hello, I am researching how the town handles projects and spending during {period}. Please send:\n\n",
+      "list": "dash",
+      "outro": "\nElectronic format is preferred. Please let me know the estimated cost before copying anything.",
+      "min": 5, "max": 8
+    },
+    {
+      "intro": "Please treat this as a request for the following categories of records for {period}:\n\n",
+      "list": "numbered_short",
+      "outro": "\nIf anything in this request is not clear, please contact me rather than denying it. Thank you.",
+      "min": 14, "max": 22
+    },
+    {
+      "intro": "Records requested for {period}:\n\n",
+      "list": "table",
+      "outro": "\nThis request covers records held by any department. Please confirm receipt and provide an estimate of the time needed.",
+      "min": 5, "max": 9
+    },
+    {
+      "intro": "Dear Records Officer,\n\nI am writing to request a complete set of records for {period}. I am looking for the following categories and any related correspondence:\n\n",
+      "list": "subbullets",
+      "outro": "\nPlease waive fees if the response will be posted publicly. If fees are not waived, send an estimate first.",
+      "min": 7, "max": 12
+    },
+    {
+      "intro": "Hi - I need copies of these records from {period}:\n\n",
+      "list": "plainlines",
+      "outro": "\nEmail is fine. Thanks!",
+      "min": 4, "max": 7
+    },
+    {
+      "intro": "Formal public records request, period {period}. Records sought:\n\n",
+      "list": "numbered",
+      "outro": "\nPlease acknowledge this request in writing and identify the custodian for each category. I am willing to narrow the request if you tell me what is too wide.",
+      "min": 10, "max": 16
+    }
+  ],
+  "items": {
+    "big": [
+      {"text": "all City Council agendas, packets and minutes during {period}", "kinds": ["council_agenda", "council_packet", "council_minutes"]},
+      {"text": "all building permits and inspection reports for {address} issued in {period}", "kinds": ["building_permit", "building_inspection"]},
+      {"text": "all emails between city staff and {vendor} during {period}", "kinds": ["staff_email"]},
+      {"text": "all code enforcement cases opened on {address} in {period}", "kinds": ["code_enforcement_case"]},
+      {"text": "all utility billing adjustments for account {account} in {period}", "kinds": ["utility_account_record"]},
+      {"text": "all invoices and purchase orders for {vendor} from {period}", "kinds": ["invoice", "purchase_order"]},
+      {"text": "all contracts and bid packages for {project} in {period}", "kinds": ["contract", "bid_package"]},
+      {"text": "all police incident reports for {address} in {period}", "kinds": ["police_incident"]},
+      {"text": "all fire incident reports for {address} in {period}", "kinds": ["fire_incident"]},
+      {"text": "all legal memoranda and settlement records from {period}", "kinds": ["legal_memo"]},
+      {"text": "all water quality monitoring results and lab tables from {period}", "kinds": ["water_monitoring"]},
+      {"text": "all election and campaign finance filings from {period}", "kinds": ["election_filing", "campaign_finance_filing"]},
+      {"text": "all housing program applications and inspections from {period}", "kinds": ["housing_record"]},
+      {"text": "all library event calendars and trustee materials from {period}", "kinds": ["library_record"]},
+      {"text": "all personnel and pay records for {name} from {period}", "kinds": ["personnel_record"]},
+      {"text": "all liquor license applications and renewals from {period}", "kinds": ["liquor_license"]},
+      {"text": "all ordinances and resolutions adopted in {period}", "kinds": ["ordinance", "resolution"]},
+      {"text": "all annexation, easement and subdivision files from {period}", "kinds": ["annexation_file", "easement_file", "subdivision_file"]},
+      {"text": "all body camera index and retention records from {period}", "kinds": ["bodycam_index"]},
+      {"text": "all arrest and accident reports from {period}", "kinds": ["police_arrest", "police_accident"]},
+      {"text": "all budgets and payment registers from {period}", "kinds": ["budget", "payment_register"]},
+      {"text": "all records about {project} during {period}", "kinds": ["resolution", "contract", "staff_email"]},
+      {"text": "all correspondence about {address} during {period}", "kinds": ["staff_email", "building_inspection"]},
+      {"text": "all records of payments to {vendor} in {period}", "kinds": ["invoice", "purchase_order", "contract"]}
+    ],
+    "small": [
+      {"text": "all Selectboard agendas and minutes from {period}", "kinds": ["selectboard_agenda", "selectboard_minutes"]},
+      {"text": "all Annual Town Meeting warrants and minutes from {period}", "kinds": ["town_meeting_warrant", "town_meeting_minutes"]},
+      {"text": "all building, wiring and plumbing permits for {address} from {period}", "kinds": ["building_permit", "wiring_permit", "plumbing_permit"]},
+      {"text": "all emails between town officials and {vendor} from {period}", "kinds": ["staff_email"]},
+      {"text": "all Board of Health complaints and septic records for {address} from {period}", "kinds": ["board_of_health_file", "septic_file"]},
+      {"text": "all assessor property cards and abatement records for {address} from {period}", "kinds": ["assessor_property_card"]},
+      {"text": "all highway department files for {project} from {period}", "kinds": ["road_project_file", "invoice"]},
+      {"text": "all police log entries from {period}", "kinds": ["police_log"]},
+      {"text": "all ZBA applications and decisions for {address} from {period}", "kinds": ["zoning_zba"]},
+      {"text": "all Conservation Commission filings for {address} from {period}", "kinds": ["conservation_record"]},
+      {"text": "all invoices and warrant approvals for {vendor} from {period}", "kinds": ["invoice"]},
+      {"text": "all Library Trustee minutes and program records from {period}", "kinds": ["library_record"]},
+      {"text": "all Cemetery Commission plot records and minutes from {period}", "kinds": ["cemetery_record"]},
+      {"text": "all Town Counsel opinions and memos from {period}", "kinds": ["town_counsel_memo"]},
+      {"text": "all business certificates and dba filings from {period}", "kinds": ["business_certificate"]},
+      {"text": "all dog license records and kennel permits from {period}", "kinds": ["dog_license"]},
+      {"text": "all water department test results and service records from {period}", "kinds": ["water_record"]},
+      {"text": "all Animal Control call logs and kennel inspections from {period}", "kinds": ["animal_control"]},
+      {"text": "all Annual Town Reports from {period}", "kinds": ["annual_town_report"]},
+      {"text": "all election results and notices from {period}", "kinds": ["election_results"]},
+      {"text": "all historical commission records from {period}", "kinds": ["historical_record"]},
+      {"text": "all Council on Aging records and reports from {period}", "kinds": ["council_on_aging_record"]}
+    ]
+  }
+}

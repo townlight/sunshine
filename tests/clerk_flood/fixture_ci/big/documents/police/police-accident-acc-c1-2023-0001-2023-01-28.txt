@@ -1,0 +1,44 @@
+ACCIDENT REPORT ACC-C1-2023-0001
+================================
+
+Police Department
+-----------------
+
+City of Vista Verde, Colorado  |  28 Jan 2023  |  ACC-C1-2023-0001
+
+REPORT SUMMARY
+
+Field | Entry
+-------------
+Report | ACC-C1-2023-0001
+Date | 28 Jan 2023
+Location | 1230 Juniper Way
+Type / charge | property damage only
+Officer | Officer Brandon Bennett
+Status | closed
+
+Narrative: On 28 Jan 2023, Officer Brandon Bennett responded to 1230 Juniper Way for a report of
+property damage only linked to incident INC-C1-2023-0002. The officer noted that the street
+light near the corner was out and sent a work request to public works.
+
+During the response on 28 Jan 2023: Dispatch sent Officer Brandon Bennett to 1230 Juniper Way
+after a caller reported property damage only and gave a description of the person involved. On
+arrival the officer spoke with the reporting party, who said the issue began about an hour
+earlier near the mailbox.
+
+Follow-up for report ACC-C1-2023-0001: The officer checked the area and noted that the gate was
+open and a light was on inside the side window. The officer issued a citation and set a court
+date in the summons. This report was reviewed on 28 Jan 2023.
+
+Additional note: A neighbor provided a statement and said they saw a vehicle leave toward the
+main road shortly before the call. The reporting officer, Officer Brandon Bennett, completed the
+report under reference ACC-C1-2023-0001.
+
+Respectfully submitted,
+
+Dale Brennan
+Police Records Clerk
+City of Vista Verde
+police@vistaverde.example
+
+TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD

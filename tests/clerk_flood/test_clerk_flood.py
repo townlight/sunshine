@@ -563,3 +563,11 @@ def test_near_misses_are_outside_groups_and_reworded(ci_sets) -> None:
                 text = _request_source_text(root, req_by_id[member_id])
                 bodies.add(text.replace(WATERMARK, "").strip())
             assert len(bodies) >= 2, group["group_id"]
+
+
+def test_quality_gates_on_ci_sets(ci_sets) -> None:
+    import check_quality
+
+    for profile_name, info in ci_sets.items():
+        ok, lines = check_quality.run_checks(info["first"])
+        assert ok, f"{profile_name} quality gates failed:\n" + "\n".join(lines)

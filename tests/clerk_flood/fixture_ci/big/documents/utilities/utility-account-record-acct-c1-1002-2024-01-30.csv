@@ -1,0 +1,17 @@
+TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD
+Utility Account Record ACCT-C1-1002
+Utility Billing
+"City of Vista Verde, Colorado  |  2024-01-30  |  ACCT-C1-1002"
+"Billing period summary for 88 Foundry Street dated 2024-01-30. Account ACCT-C1-1002. Usage recorded: 6,420 kWh. Current balance: $1,108.35. Please pay by the due date on the statement."
+"If you believe the reading is wrong, contact the utility office at 970-555-0116 before the due date. The customer asked about a leak on the irrigation line and a field check was scheduled."
+Line,Amount
+Monthly base charge,$68.00
+Electric usage - first tier,$25.00
+Total,"$1,108.35"
+Service note recorded on 2024-01-30: A payment posted two days after the due date and the late notice was reversed. The meter was replaced after the touch pad stopped transmitting and the final read was recorded.
+"Respectfully submitted,"
+""
+Jamal Whitaker
+Utility Operator
+City of Vista Verde
+utilitybilling@vistaverde.example

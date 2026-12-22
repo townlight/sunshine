@@ -1,0 +1,10 @@
+{
+  "department": "City Attorney",
+  "email": "kevin.mendoza@example.com",
+  "form": "Public Records Request",
+  "name": "Kevin Mendoza",
+  "phone": "970-555-0136",
+  "request": "Request for legal memoranda, litigation holds and settlement records for calendar year 2023.",
+  "submitted_at": "2027-09-02T13:11:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

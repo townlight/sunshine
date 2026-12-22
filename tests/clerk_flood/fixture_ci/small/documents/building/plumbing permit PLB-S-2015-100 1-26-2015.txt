@@ -1,0 +1,41 @@
+PLUMBING PERMIT PLB-S-2015-100
+==============================
+
+Building, Wiring and Plumbing Inspectors
+----------------------------------------
+
+Town of Quarry Brook, Massachusetts  |  2015-01-26  |  PLB-S-2015-100
+
+PERMIT INFORMATION
+
+Field | Value
+-------------
+Permit number | PLB-S-2015-100
+Work location | 41 Mill Street
+Parcel | PC-0117
+Applicant | Hollow Creek Ranch LLC
+Scope of work | Panel upgrade
+Declared valuation | $245,500.00
+Area | 1320 square feet
+Status | closed
+Fee paid | $1,195.00
+Issued / opened | 2015-01-26
+
+This permit authorizes the work described above at 41 Mill Street. Inspections must be requested
+at the following stages: footing, framing, and final. Contact Frank Mercer at 413-555-0121.
+
+Recorded on 2015-01-26: The plumbing line was moved to avoid the existing sewer main; the change
+was marked on sheet A-2 and initialed by the reviewer.
+
+Additional file note for PLB-S-2015-100: The electrical service upgrade needed a load
+calculation; the electrician sent the sheet and it was attached to the file.
+
+Office copy. Reference: PLB-S-2015-100
+Respectfully submitted,
+
+Frank Mercer
+Building Inspector
+Town of Quarry Brook
+building@quarrybrook.example
+
+TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD
