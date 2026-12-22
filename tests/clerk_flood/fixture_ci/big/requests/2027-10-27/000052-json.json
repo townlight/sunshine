@@ -1,0 +1,10 @@
+{
+  "department": "City Clerk",
+  "email": "steven.young@example.com",
+  "form": "Public Records Request",
+  "name": "Steven Young",
+  "phone": "970-555-0196",
+  "request": "Please treat this as a request for the following categories of records:\n1. all invoices paid on project Larkspur Lane Culvert Repair\n2. all water quality reports from 2025 through 2027\n3. all liquor license applications and renewals from 2026 and 2027\n4. all library event flyers and trustee minutes from 2026\n5. all campaign finance filings for the 2026 and 2027 elections\n6. all contracts over $50,000 signed in 2026 and 2027\n7. all fire incident reports on Summit Street\n8. all housing inspection reports from 2026 and 2027\n9. all purchase orders to Solstice Coffee Roasters\n10. all records about the Water Main Replacement on Alder Street project\n11. all legal invoices and outside counsel payments\n12. all park shelter reservations and fee waivers for 2027\n13. all staff organizational charts and position descriptions\n14. all complaints about noise at 1410 Juniper Way\n15. all planning commission packets from 2027\n16. all water meter replacement notices sent to 300 Alder Street\n17. all public records request logs and response letters for 2027\n\nIf anything in this request is not clear, please contact me rather than denying it. Thank you.",
+  "submitted_at": "2027-10-27T00:21:00-06:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

@@ -1,0 +1,10 @@
+{
+  "department": "Fire Department",
+  "email": "ivan.newman@example.org",
+  "form": "Public Records Request",
+  "name": "Ivan Newman",
+  "phone": "970-555-0149",
+  "request": "Dear Clerk, I request fire incident reports for January through June 2027. This request includes fire incident reports, inspection notes and response summaries for January through June 2027. I prefer an electronic copy by email.",
+  "submitted_at": "2027-12-04T21:44:00-07:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

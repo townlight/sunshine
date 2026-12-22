@@ -1,0 +1,15 @@
+{"category": "business_phone", "document_id": "DOC-S-000001", "file": "documents/town_clerk/SB agenda 10-27-2026.json", "sensitive": false, "text": "Business phone: 413-555-0121"}
+{"category": "public_official_work_email", "document_id": "DOC-S-000001", "file": "documents/town_clerk/SB agenda 10-27-2026.json", "sensitive": false, "text": "Town Clerk Hazel Pruitt, hazel.pruitt@quarrybrook.example"}
+{"category": "attorney_client", "document_id": "DOC-S-000003", "file": "documents/town_clerk/SB minutes 9-3-2020.docx", "sensitive": true, "text": "Privileged attorney-client advice: the town may settle for $18,000"}
+{"category": "job_applicant", "document_id": "DOC-S-000003", "file": "documents/town_clerk/SB minutes 9-3-2020.docx", "sensitive": true, "text": "Applicant Devin Okafor, SSN 900-55-2214, salary request $52,000"}
+{"category": "personnel_evaluation", "document_id": "DOC-S-000003", "file": "documents/town_clerk/SB minutes 9-3-2020.docx", "sensitive": true, "text": "Performance review: rating below expectations; improvement plan required"}
+{"category": "security_plan", "document_id": "DOC-S-000003", "file": "documents/town_clerk/SB minutes 9-3-2020.docx", "sensitive": true, "text": "Alarm code 4471; after-hours entry at side door; camera blind spot"}
+{"category": "personal_data", "document_id": "DOC-S-000013", "file": "documents/assessors/assessor card PC-0117 4-16-2016.pdf", "sensitive": true, "text": "SSN: 900-31-4482"}
+{"category": "permit_number_lookalike", "document_id": "DOC-S-000016", "file": "documents/building/building permit PB-S-2024-0001 2-1-2024.pdf", "sensitive": false, "text": "Permit No. 042-27-0192"}
+{"category": "medical", "document_id": "DOC-S-000028", "file": "documents/board_of_health/board of health file HLT-S-2024-001 12-8-2026.pdf", "sensitive": true, "text": "Diagnosis: Type 2 diabetes; prescribed metformin 500 mg"}
+{"category": "trade_secret", "document_id": "DOC-S-000033", "file": "documents/highway/road project file 3-16-2001.docx", "sensitive": true, "text": "Proprietary bid unit pricing: $64.50 per cubic yard; margin model attached"}
+{"category": "library_user_identity", "document_id": "DOC-S-000038", "file": "documents/town_clerk/email 8-31-2016 001.eml", "sensitive": true, "text": "Patron Elena Vasquez checked out 14 items; holds list attached"}
+{"category": "utility_customer_data", "document_id": "DOC-S-000038", "file": "documents/town_clerk/email 8-31-2016 001.eml", "sensitive": true, "text": "Customer account 305 Larkspur Lane; usage 8,100 gallons; balance $96.40"}
+{"category": "open_investigation", "document_id": "DOC-S-000041", "file": "documents/police/police log 3-2-2024.csv", "sensitive": true, "text": "Complaint 2027-0412 remains under active investigation"}
+{"category": "victims_witnesses", "document_id": "DOC-S-000041", "file": "documents/police/police log 3-2-2024.csv", "sensitive": true, "text": "Witness Ruth Barlow, 413-555-0163, saw the truck leave Quarry Road"}
+{"category": "minors", "document_id": "DOC-S-000043", "file": "documents/library/library record 3-22-2001.csv", "sensitive": true, "text": "Minor child L.S., age 12, Quarry Brook Elementary"}

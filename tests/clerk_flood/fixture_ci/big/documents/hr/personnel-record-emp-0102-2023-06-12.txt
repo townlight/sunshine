@@ -1,0 +1,28 @@
+PERSONNEL FILE: PRIYA NANDAKUMAR
+================================
+
+Human Resources
+---------------
+
+City of Vista Verde, Colorado  |  2023-06-12  |  EMP-0102
+Employee: Priya Nandakumar, Employee number: EMP-0102, Position: Records Officer, Department:
+records, Work email: priya.nandakumar@vistaverde.example, Work phone: 970-555-0103, Hire year:
+2019.
+
+
+SERVICE RECORD
+
+Priya Nandakumar was hired in 2019 as Records Officer. The employee works in records and reports
+to the department supervisor.
+
+Personnel actions such as step increases, leave approvals, and evaluations are kept in
+chronological order in this file.
+
+Respectfully submitted,
+
+Sandra Kim
+HR Administrator
+City of Vista Verde
+hr@vistaverde.example
+
+TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD

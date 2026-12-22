@@ -1,0 +1,10 @@
+{
+  "department": "Town Clerk",
+  "email": "clara.farnsworth@example.org",
+  "form": "Public Records Request",
+  "name": "Clara Farnsworth",
+  "phone": "413-555-0155",
+  "request": "I am requesting the following records for the period January 2024 through December 2027:\n\n1. all Zoning Board of Appeals decisions from 2019 through 2027\n2. all town counsel invoices and legal opinions\n3. all cemetery plot records and burial permits\n4. all police log entries from 2026 and 2027\n5. all Conservation Commission filings for 305 Larkspur Lane\n6. all library trustee minutes and budget requests\n7. all purchase orders to Front Range Meter Services\n8. all road project files for Cemetery Road Guardrail\n9. all septic inspection reports from 2010 through 2027\n10. all business certificates filed in 2026 and 2027\n11. all selectboard email correspondence from 2027\n12. all animal control call logs from 2025 through 2027\n13. all Finance Committee reports from 2018 through 2027\n14. all records about the Water Street Main Lining project\n15. all public records requests received by the town in 2027\n16. all Selectboard agendas and minutes from 2027\n17. all Annual Town Meeting warrants and minutes from 2015 through 2027\n18. all building, wiring and plumbing permits for 22 Pine Hill Road\n\nPlease send all responsive records in electronic format. If any part is withheld, please cite the specific exemption and release the rest.",
+  "submitted_at": "2027-11-30T13:43:00-05:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}
