@@ -162,7 +162,8 @@ due dates, fees, exemption decisions or release decisions).
   and the repeated DST hour. Answers come from the request template: documents
   of the asked kinds about the thing in the period the text gives; a thing asked
   for in `asks_missing` makes the status `partial`, or `not_held` when nothing
-  is left.
+  is left. `asked_kinds_only_outside_period` lists asked kinds that the town
+  holds for that thing, but only with dates outside the asked period.
 - Request wording in `wording/agenda_bank.json` supplies 120 agenda items with
   their own facts, debate and vote for minutes, packets and agendas.
 - `groups.jsonl`: group id, topic, description, ordered member ids and

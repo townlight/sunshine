@@ -540,6 +540,25 @@ def test_near_misses_are_outside_groups_and_reworded(ci_sets) -> None:
             assert len(bodies) >= 2, group["group_id"]
 
 
+def _rows(data: dict, name: str) -> list[dict]:
+    path = data["first"] / "truth" / f"{name}.jsonl"
+    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+
+
+def test_kinds_outside_period_exist_and_are_not_answers(ci_sets) -> None:
+    seen = 0
+    for data in ci_sets.values():
+        docs = {d["id"]: d for d in _rows(data, "documents")}
+        for req in _rows(data, "requests"):
+            for kind in req["asked_kinds_only_outside_period"]:
+                seen += 1
+                start, end = req["requested_period"]
+                assert kind not in {docs[i]["kind"] for i in req["answer_document_ids"]}
+                assert any(d["kind"] == kind and not start <= d["true_date"] <= end
+                           for d in docs.values() if d["true_date"])
+    assert seen
+
+
 def test_quality_gates_on_ci_sets(ci_sets) -> None:
     import check_quality
 

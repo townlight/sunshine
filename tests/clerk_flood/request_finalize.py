@@ -145,6 +145,12 @@ def finalize_specs(profile: dict, world: dict, topic_book, specs: list[dict],
         if all_records:
             query["all_records"] = True
         spec["_answer_queries"] = [query]
+        if refs and period and not all_records:
+            # Asked for and held, but only with dates outside the asked period.
+            spec["_kinds_outside_period"] = [
+                kind for kind in asks
+                if not topic_book.find_docs([kind], refs, period)
+                and topic_book.find_docs([kind], refs, None)]
 
 
 def set_group_relations(groups: list[dict]) -> None:
