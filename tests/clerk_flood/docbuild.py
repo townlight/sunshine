@@ -283,15 +283,21 @@ def entity_for(kind: str, world: dict, index: int, rng: random.Random, doc_date:
     if kind == "personnel_record":
         item = staff[index % len(staff)]
         emp_no = item["id"].split("-")[-1]
+        dept_name = world.get("departments", {}).get(item["department"], {}).get("name", item["department"])
+        if item["department"] == "city_council":
+            dept_name = "City Council"
         return {"employee_id": item["id"], "name": item["name"], "role": item["role"],
-                "department": item["department"], "email": item["email"],
+                "department": dept_name, "email": item["email"],
                 "phone": item["phone"], "employee_number": f"EMP-{emp_no}",
                 "hire_date": item["hire_date"], "hire_year": int(item["hire_date"][:4])}
     if kind == "staff_email":
         p = project(index)
         v = vendors[(index + 3) % len(vendors)]
         a = addr((index * 5) % len(addresses))
-        perm = permit(index * 3) or world["permits"][index % len(world["permits"])]
+        perm = permit(index * 3)
+        if perm is None:
+            valid_permits = [x for x in world["permits"] if str(x.get("opened", ""))[:10] <= doc_date.isoformat()]
+            perm = valid_permits[-1] if valid_permits else {"number": "n/a", "type": "permit", "inspection_numbers": []}
         insp = None
         if perm.get("inspection_numbers"):
             insp_num = perm["inspection_numbers"][0]
@@ -372,9 +378,11 @@ def entity_for(kind: str, world: dict, index: int, rng: random.Random, doc_date:
             return out
         event = world["library_events"][index % len(world["library_events"])]
         patron = world["library_patrons"][index % len(world["library_patrons"])]
+        civic = next((a["address"] for a in addresses if "City of" in a["owner"] or "Town of" in a["owner"]),
+                     addresses[0]["address"])
         return {"event": event, "library_event": event, "card": patron["card"],
                 "patron": patron["name"], "year": doc_date.year,
-                "address": addr(index)["address"]}
+                "address": civic}
     if kind in {"legal_memo", "town_counsel_memo"}:
         item = _pick(world, "counsel_memos", index, doc_date, ("date", "start")) or world["counsel_memos"][index % len(world["counsel_memos"])]
         case = _pick(world, "cases", index, doc_date, ("opened", "start"))
@@ -429,7 +437,7 @@ def entity_for(kind: str, world: dict, index: int, rng: random.Random, doc_date:
     if kind == "dog_license":
         item = _pick(world, "dog_licenses", index, doc_date, ("date", "start")) or world["dog_licenses"][index % len(world["dog_licenses"])]
         out = dict(item)
-        out.update({"dog": item["number"], "number": item["number"]})
+        out.update({"dog": item["dog"], "license": item["number"], "number": item["number"]})
         return out
     if kind == "business_certificate":
         item = _pick(world, "businesses", index, doc_date, ("date", "start")) or world["businesses"][index % len(world["businesses"])]
@@ -482,11 +490,7 @@ def date_ref(date_text: str, town: str, state: str) -> str:
 
 
 def address_forms(address: str) -> dict[str, str]:
-    parts = address.split()
-    if len(parts) >= 3:
-        short = " ".join(parts[:2])
-    else:
-        short = address
+    short = address
     return {
         "address": address,
         "address_short": short,

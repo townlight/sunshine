@@ -1,8 +1,0 @@
-Walk-in note - 2027-10-14 12:23
-Name: Clara Estey
-Phone: 413-555-0100
-Email: clara.estey@example.com
-
-As a reporter I need the Board of Health files for 41 Mill Street for January to June 1999.
-
-TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD

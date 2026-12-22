@@ -9,7 +9,7 @@ from datetime import date, timedelta
 
 from common import rng_for, sender_email, slugify
 from request_text import (
-    choose_label,
+    period_option_for,
     period_options_for_date,
 )
 
@@ -83,9 +83,163 @@ class TopicBook:
             and not d.get("empty") and not d.get("malformed")
         ]
         self.docs_by_id = {d["id"]: d for d in doc_rows}
+        self.by_kind: dict[str, list[dict]] = {}
+        self.by_kind_ref: dict[tuple[str, str, str], list[dict]] = {}
+        for doc in self.base_docs:
+            self.by_kind.setdefault(doc["kind"], []).append(doc)
+            for rk, rv in (doc.get("world_refs") or {}).items():
+                if isinstance(rv, str):
+                    self.by_kind_ref.setdefault((doc["kind"], rk, rv), []).append(doc)
+        self._find_cache: dict[tuple, list[str]] = {}
+        self._candidate_cache: dict[tuple, list[tuple[dict, dict, dict]]] = {}
         self.options: dict[str, list[dict]] = {}
         self._build_options()
         self.variants = self._build_variants()
+
+    def _alt_variants(self, ref_pool: str, value: str | None) -> list[dict[str, str]]:
+        if not value:
+            return []
+        world = self.world
+        if ref_pool == "address":
+            addr = next((a for a in world.get("addresses", []) if a["address"] == value), None)
+            if addr:
+                street = " ".join(value.split()[1:]) if value.split()[0].isdigit() else value
+                owner = addr.get("owner", "the owner")
+                parcel = addr.get("parcel", "")
+                bases = [
+                    (f"the {owner} property on {street} (parcel {parcel})", f"the {owner} parcel on {street}", f"the property owned by {owner} on {street}", f"my neighbor's {owner} property on {street}"),
+                    (f"the {owner} parcel at {parcel} on {street}", f"the {owner} parcel at {parcel}", f"the {parcel} parcel owned by {owner}", f"my neighbor's property at {parcel} on {street}"),
+                    (f"the {street} property owned by {owner}", f"the {owner} holding on {street}", f"the building lot owned by {owner} on {street}", f"my neighbor's lot on {street} owned by {owner}"),
+                    (f"the lot on {street} in the name of {owner}", f"the {owner} lot on {street}", f"the {owner} property along {street}", f"my neighbor's place on {street} held by {owner}"),
+                    (f"parcel {parcel} owned by {owner} along {street}", f"parcel {parcel} on {street}", f"the holding at {parcel} belonging to {owner}", f"my neighbor's holding at {parcel} on {street}"),
+                    (f"the property of {owner} on {street}, lot {parcel}", f"the {owner} lot on {street} ({parcel})", f"the premises of {owner} along {street}", f"my neighbor's premises at {parcel} on {street}"),
+                    (f"the place owned by {owner} on {street}", f"the {owner} place on {street}", f"the {owner} premises fronting {street}", f"my neighbor's place fronting {street} owned by {owner}"),
+                    (f"the land of {owner} on {street}, parcel {parcel}", f"the {owner} land on {street}", f"the parcel of {owner} fronting {street}", f"my neighbor's land at {parcel} on {street}"),
+                    (f"the {owner} address on record at {street}", f"the {owner} record on {street}", f"the property record for {owner} at {street}", f"my neighbor's record at {parcel} on {street}"),
+                    (f"the {parcel} parcel on {street} held by {owner}", f"the {parcel} parcel on {street}", f"the property at parcel {parcel} in {owner}'s name", f"my neighbor's parcel {parcel} on {street}"),
+                ]
+                return [{"address": a, "address_short": b, "address_house": c, "address_neighbor": d, "value": a}
+                        for a, b, c, d in bases]
+        if ref_pool == "incident":
+            inc = next((i for i in world.get("incidents", []) if i["number"] == value), None)
+            if inc:
+                typ, loc, day = inc["type"].lower(), inc["location"], inc["date"]
+                texts = [
+                    f"the {typ} at {loc} on {day}",
+                    f"the report about {typ} from {loc} dated {day}",
+                    f"a {typ} reported at {loc}",
+                    f"the {day} report from {loc} concerning {typ}",
+                    f"the {loc} case involving {typ} logged {day}",
+                    f"a call about {typ} at {loc} on {day}",
+                    f"the {typ} call from {loc} on {day}",
+                    f"the {loc} report of {typ} from {day}",
+                    f"the {day} call concerning {typ} at {loc}",
+                    f"the file on {typ} near {loc} logged {day}",
+                    f"the {typ} matter reported from {loc} on {day}",
+                    f"the {loc} incident involving {typ} on {day}",
+                ]
+                return [{"incident": t, "value": t} for t in texts]
+        if ref_pool == "account":
+            acct = next((a for a in world.get("utility_accounts", []) if a["number"] == value), None)
+            if acct:
+                holder, addr = acct["holder"], acct["address"]
+                texts = [
+                    f"the {holder} utility account at {addr}",
+                    f"the utility account for {holder} at {addr}",
+                    f"the {holder} account on {addr}",
+                    f"the water and sewer account at {addr}",
+                    f"the {holder} billing account at {addr}",
+                    f"the service account in the name of {holder} at {addr}",
+                    f"the account billed to {holder} for {addr}",
+                    f"the utility billing record for {holder} at {addr}",
+                    f"the metered account at {addr} held by {holder}",
+                    f"the {holder} customer record for {addr}",
+                ]
+                return [{"account": t, "value": t} for t in texts]
+        if ref_pool == "case":
+            case = next((c for c in world.get("cases", []) if c["number"] == value), None)
+            if case:
+                addr, opened = case["address"], case["opened"]
+                texts = [
+                    f"the code enforcement case at {addr} opened {opened}",
+                    f"the code case for {addr} from {opened}",
+                    f"the enforcement file for {addr} opened {opened}",
+                    f"the code compliance file on {addr}",
+                    f"the property standards case at {addr} started {opened}",
+                    f"the enforcement matter concerning {addr} opened {opened}",
+                    f"the code file for the property at {addr}",
+                    f"the case opened {opened} about {addr}",
+                    f"the compliance record for {addr} from {opened}",
+                    f"the inspection and enforcement file on {addr}",
+                ]
+                return [{"case": t, "value": t} for t in texts]
+        if ref_pool == "project":
+            proj = next((p for p in world.get("projects", []) if p["name"] == value), None)
+            if proj:
+                street = proj["street"]
+                texts = [
+                    f"the {street} project",
+                    f"the construction work on {street}",
+                    f"the capital job along {street}",
+                    f"the project on {street}",
+                    f"the street work on {street}",
+                ]
+                return [{"project": t, "value": t} for t in texts]
+        return []
+
+    def _alt_slots(self, ref_pool: str, value: str | None) -> dict[str, str]:
+        variants = self._alt_variants(ref_pool, value)
+        return variants[0] if variants else {}
+
+    def find_docs(self, kinds: list[str], refs: dict, period: tuple[date, date] | None) -> list[str]:
+        kinds = list(kinds)
+        cache_key = (tuple(kinds), tuple(sorted((str(k), str(v)) for k, v in refs.items())),
+                     (period[0].isoformat(), period[1].isoformat()) if period else None)
+        if cache_key in self._find_cache:
+            return self._find_cache[cache_key]
+        kind_set = set(kinds)
+        start, end = period if period else (None, None)
+        candidates = None
+        for rk, rv in sorted(refs.items()):
+            for kind in sorted(kind_set):
+                docs = self.by_kind_ref.get((kind, rk, str(rv)))
+                if docs:
+                    candidates = (candidates or []) + docs
+            if candidates:
+                break
+        if candidates is None:
+            candidates = []
+            for kind in sorted(kind_set):
+                candidates.extend(self.by_kind.get(kind, []))
+        result = []
+        seen = set()
+        for doc in candidates:
+            did = doc["id"]
+            if did in seen:
+                continue
+            seen.add(did)
+            if refs and not all(doc.get("world_refs", {}).get(k) == v for k, v in refs.items()):
+                continue
+            if start is not None:
+                d = doc["true_date"]
+                if d < start.isoformat() or d > end.isoformat():
+                    continue
+            result.append(did)
+        result.sort()
+        self._find_cache[cache_key] = result
+        return result
+
+    def values_for(self, kinds: list[str], ref_key: str, period: tuple[date, date]) -> list[str]:
+        result = []
+        start, end = period[0].isoformat(), period[1].isoformat()
+        for kind in kinds:
+            for doc in self.by_kind.get(kind, []):
+                if not (start <= doc["true_date"] <= end):
+                    continue
+                value = (doc.get("world_refs") or {}).get(ref_key)
+                if value and value not in result:
+                    result.append(value)
+        return result
 
     def _build_variants(self) -> dict[str, list[str]]:
         children: dict[str, list[str]] = {}
@@ -136,25 +290,16 @@ class TopicBook:
                         case = next((c for c in self.world.get("cases", []) if c["number"] == value), None)
                         if case:
                             extra["address"] = case["address"]
+                    if pool_name == "project":
+                        project = next((p for p in self.world.get("projects", []) if p["name"] == value), None)
+                        if project:
+                            extra["street"] = project["street"]
                     options.append({"value": value, "anchors": by_value.get(value, []), "extra": extra})
             self.options[name] = options
 
     def find_answers(self, topic: str, refs: dict, period: tuple[date, date] | None) -> list[str]:
         spec = self.topics[topic]
-        kinds = set(spec.get("answer_kinds", []))
-        start, end = period if period else (None, None)
-        result = []
-        for doc in self.base_docs:
-            if doc["kind"] not in kinds:
-                continue
-            if refs and not all(doc.get("world_refs", {}).get(k) == v for k, v in refs.items()):
-                continue
-            if start is not None:
-                d = doc["true_date"]
-                if d < start.isoformat() or d > end.isoformat():
-                    continue
-            result.append(doc["id"])
-        return sorted(result)
+        return self.find_docs(spec.get("answer_kinds", []), refs, period)
 
     def _period_for_anchor(self, anchor_date: date, rng: random.Random) -> dict | None:
         options = period_options_for_date(anchor_date, self.cutoff)
@@ -162,21 +307,42 @@ class TopicBook:
             return None
         return options[rng.randrange(len(options))]
 
-    def choose_instance(self, topic: str, rng: random.Random) -> dict:
+    def instance_key(self, topic: str, instance: dict) -> tuple:
+        period = instance.get("period")
+        pkey = (period[0].isoformat(), period[1].isoformat()) if period else None
+        return (topic, instance.get("thing"), pkey)
+
+    def _candidates(self, topic: str, fixed_period=None, fixed_value=None) -> list[tuple[dict, dict, dict]]:
+        cache_key = (topic, fixed_period, fixed_value)
+        if cache_key in self._candidate_cache:
+            return self._candidate_cache[cache_key]
         options = self.options.get(topic) or []
-        if not options:
-            raise ValueError(f"no request options for topic {topic}")
-        option = options[rng.randrange(len(options))]
-        anchors = option["anchors"]
-        if not anchors:
-            anchors = [d for d in self.base_docs if d["kind"] in set(self.topics[topic].get("answer_kinds", []))]
-        anchor = anchors[rng.randrange(len(anchors))]
-        p_opt = self._period_for_anchor(date.fromisoformat(anchor["true_date"]), rng)
-        if p_opt is None:
-            anchor = min(anchors, key=lambda d: d["true_date"])
-            p_opt = self._period_for_anchor(date.fromisoformat(anchor["true_date"]), rng)
-        if p_opt is None:
-            p_opt = {"start": date(2023, 1, 1), "end": self.cutoff, "labels": [str(anchor["true_date"][:4])]}
+        if fixed_value is not None:
+            options = [o for o in options if o.get("value") == fixed_value]
+        candidates: list[tuple[dict, dict, dict]] = []
+        for option in options:
+            anchors = option["anchors"] or self.base_docs
+            if not anchors:
+                continue
+            periods: list[dict] = []
+            if fixed_period is not None:
+                periods = [period_option_for(fixed_period[0], fixed_period[1])]
+            else:
+                seen_periods = set()
+                for anchor in anchors:
+                    for p_opt in period_options_for_date(date.fromisoformat(anchor["true_date"]), self.cutoff):
+                        pk = (p_opt["start"], p_opt["end"])
+                        if pk not in seen_periods:
+                            seen_periods.add(pk)
+                            periods.append(p_opt)
+                if not periods:
+                    periods = [period_option_for(date(2023, 1, 1), self.cutoff)]
+            for p_opt in periods:
+                candidates.append((option, p_opt, anchors[0]))
+        self._candidate_cache[cache_key] = candidates
+        return candidates
+
+    def _instance_from(self, topic: str, option: dict, p_opt: dict, anchor: dict) -> dict:
         refs = {}
         ref_key = REF_KEY_BY_POOL.get(self.topics[topic]["ref_pool"])
         if ref_key and option["value"] is not None:
@@ -184,19 +350,62 @@ class TopicBook:
         period = (p_opt["start"], p_opt["end"])
         answers = self.find_answers(topic, refs, period)
         if not answers:
-            answers = [anchor["id"]]
+            matching = [d for d in self.by_kind.get("", [])]
+            for kind in self.topics[topic].get("answer_kinds", []):
+                matching.extend(self.by_kind.get(kind, []))
+            matching = [d for d in matching if period[0].isoformat() <= d["true_date"] <= period[1].isoformat()]
+            answers = [matching[0]["id"]] if matching else [anchor["id"]]
+        canon = p_opt.get("canonical") or p_opt["labels"][0]
+        alts = p_opt.get("alts") or [x for x in p_opt["labels"] if x != canon]
         return {
             "topic": topic,
             "ref_pool": self.topics[topic]["ref_pool"],
             "value": option["value"],
+            "thing": option["value"] if ref_key else None,
             "extra": dict(option.get("extra", {})),
             "option": option,
             "period": period,
-            "period_label": choose_label(p_opt, rng),
+            "period_label": canon,
+            "period_alts": alts,
             "refs": refs,
             "answers": answers,
+            "answer_kinds": list(self.topics[topic].get("answer_kinds", [])),
+            "alt_slots": self._alt_slots(self.topics[topic]["ref_pool"], option["value"]),
+            "alt_variants": self._alt_variants(self.topics[topic]["ref_pool"], option["value"]),
             "anchor_id": anchor["id"],
         }
+
+    def choose_instance(self, topic: str, rng: random.Random, *,
+                        fixed_period: tuple[date, date] | None = None,
+                        fixed_value: str | None = None) -> dict:
+        candidates = self._candidates(topic, fixed_period, fixed_value)
+        if not candidates:
+            raise ValueError(f"no request options for topic {topic}")
+        option, p_opt, anchor = candidates[rng.randrange(len(candidates))]
+        return self._instance_from(topic, option, p_opt, anchor)
+
+    def choose_unique_instance(self, topic: str, rng: random.Random, used_keys: set,
+                               forbid_keys: set | None = None, *,
+                               fixed_period: tuple[date, date] | None = None,
+                               fixed_value: str | None = None,
+                               tries: int = 400) -> dict:
+        forbid = forbid_keys or set()
+        candidates = self._candidates(topic, fixed_period, fixed_value)
+        if not candidates:
+            raise ValueError(f"no request options for topic {topic}")
+        order = list(range(len(candidates)))
+        rng.shuffle(order)
+        for idx in order:
+            option, p_opt, anchor = candidates[idx]
+            key = (topic, option["value"] if REF_KEY_BY_POOL.get(self.topics[topic]["ref_pool"]) else None,
+                   (p_opt["start"].isoformat(), p_opt["end"].isoformat()))
+            if key in used_keys or key in forbid:
+                continue
+            inst = self._instance_from(topic, option, p_opt, anchor)
+            if not inst["answers"]:
+                continue
+            return inst
+        raise ValueError(f"could not find a unique request instance for topic {topic}")
 
     def alternative_period(self, topic: str, instance: dict, avoid_answers: list[str] | None,
                            rng: random.Random) -> dict | None:
@@ -222,7 +431,9 @@ class TopicBook:
         p_opt, answers = candidates[rng.randrange(len(candidates))]
         updated = dict(instance)
         updated["period"] = (p_opt["start"], p_opt["end"])
-        updated["period_label"] = choose_label(p_opt, rng)
+        canon = p_opt.get("canonical") or p_opt["labels"][0]
+        updated["period_label"] = canon
+        updated["period_alts"] = p_opt.get("alts") or [x for x in p_opt["labels"] if x != canon]
         updated["answers"] = answers
         return updated
 
@@ -280,7 +491,7 @@ def burst_topic_for(profile: dict, b_index: int) -> str:
     topics = profile["topics"]
     names = [t["topic"] for t in topics]
     if profile["key"] == "big":
-        order = ["building_permits", "council_minutes", "police_incident", "utility_billing"]
+        order = ["building_permits", "police_incident", "utility_billing", "vendor_invoices"]
     else:
         order = ["building_permits", "selectboard_minutes", "police_log", "water_records"]
     for name in order:

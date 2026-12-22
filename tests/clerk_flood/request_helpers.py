@@ -11,17 +11,16 @@ from zoneinfo import ZoneInfo
 
 from request_plan import TopicBook
 from request_text import (
-    choose_label,
     ref_slots,
     render_broad,
     render_text,
 )
 
-_CONFLICT_CACHE: dict[int, list[set[int]]] = {}
+_CONFLICT_CACHE: dict[tuple, list[set[int]]] = {}
 
 
 def _entry_conflicts(entries: list[dict]) -> list[set[int]]:
-    cache_key = id(entries)
+    cache_key = tuple(entry.get("text", "") for entry in entries)
     if cache_key in _CONFLICT_CACHE:
         return _CONFLICT_CACHE[cache_key]
     expansions = {
@@ -85,15 +84,19 @@ def _select_entry_indices(entries: list[dict], count: int, rng) -> list[int] | N
 
 def _masked_signatures(entries: list[dict], instance: dict, mask) -> list[dict]:
     runs = []
+    period_labels = [instance.get("period_label", "")] + list(instance.get("period_alts", []))
     for entry in entries:
-        slots = _instance_slots(instance)
-        rendered = render_text(entry["text"], slots)
-        masked = mask(rendered)
-        tokens = re.findall(r"[a-z0-9']+", masked)
-        runs.append({
-            "t3": {tuple(tokens[i:i + 3]) for i in range(max(0, len(tokens) - 2))},
-            "t7": {tuple(tokens[i:i + 7]) for i in range(max(0, len(tokens) - 6))},
-        })
+        t7 = set()
+        t3 = set()
+        for pi, label in enumerate(period_labels):
+            slots = _instance_slots(instance, label)
+            rendered = render_text(entry["text"], slots)
+            masked = mask(rendered)
+            tokens = re.findall(r"[a-z0-9']+", masked)
+            t7.update({tuple(tokens[i:i + 7]) for i in range(max(0, len(tokens) - 6))})
+            if pi == 0:
+                t3 = {tuple(tokens[i:i + 3]) for i in range(max(0, len(tokens) - 2))}
+        runs.append({"t3": t3, "t7": t7})
     return runs
 
 
@@ -305,7 +308,9 @@ def _make_spec(profile: dict, scenario: str, sender: dict, body: str, *, email_s
                truth_subject: str, topic: str, refs: dict, departments: list[str],
                clear: bool = True, origin: str = "person", answers_status: str = "planted",
                answers: list[str] | None = None, answer_count: int | None = None,
-               period: tuple[date, date] | None = None, **extra) -> dict:
+               period: tuple[date, date] | None = None, thing: str | None = None,
+               period_label: str | None = None, answer_queries: list[dict] | None = None,
+               **extra) -> dict:
     spec = {
         "scenario": scenario, "sender": sender, "body": body, "email_subject": email_subject,
         "subject": truth_subject, "topic": topic, "refs": refs, "departments": departments,
@@ -314,17 +319,43 @@ def _make_spec(profile: dict, scenario: str, sender: dict, body: str, *, email_s
         "_answer_count": answer_count if answer_count is not None else len(answers or []),
         "period": period, "dt": None, "fold": 0, "group_id": None, "near_miss_of": None,
         "burst_id": None, "changes_target": None, "special_time": False,
+        "_thing": thing, "_period_label": period_label,
+        "_answer_queries": list(answer_queries or []),
     }
     spec.update(extra)
     return spec
 
 
-def _instance_body(entry: dict, instance: dict, rng) -> str:
+def _query_for_instance(instance: dict) -> list[dict]:
+    period = instance.get("period")
+    if not period:
+        return []
+    return [{
+        "kinds": list(instance.get("answer_kinds", [])),
+        "refs": dict(instance.get("refs", {})),
+        "period": [period[0].isoformat(), period[1].isoformat()],
+    }]
+
+
+def _instance_body(entry: dict, instance: dict, rng, *,
+                   alt_thing: bool = False, alt_period: bool = False,
+                   variant_index: int | None = None) -> str:
     slots = ref_slots(instance["ref_pool"], instance["value"], instance.get("extra"))
-    slots["period"] = instance["period_label"]
+    template = entry["text"]
+    variants = instance.get("alt_variants") or ([instance["alt_slots"]] if instance.get("alt_slots") else [])
+    if alt_thing and variants:
+        variant = variants[variant_index % len(variants)] if variant_index is not None else variants[rng.randrange(len(variants))]
+        slots.update(variant)
+        # Drop nouns that would duplicate the descriptive phrase.
+        for key in ("incident", "account", "case"):
+            template = re.sub(rf"(?i)\b{key}\s+\{{{key}\}}", "{" + key + "}", template)
+    if alt_period and instance.get("period_alts"):
+        slots["period"] = instance["period_alts"][rng.randrange(len(instance["period_alts"]))]
+    else:
+        slots["period"] = instance["period_label"]
     if instance["value"]:
-        slots["value"] = str(instance["value"])
-    return render_text(entry["text"], slots)
+        slots.setdefault("value", str(instance["value"]))
+    return render_text(template, slots)
 
 
 def _instance_slots(instance: dict, period_label: str | None = None) -> dict:
@@ -347,7 +378,7 @@ def _choose_topic_group(profile: dict, gid: int, set_name: str):
     names = [t["topic"] for t in topics]
     key = profile["key"]
     if key == "big":
-        hot = "bodycam_index" if "bodycam_index" in names else names[0]
+        hot = "water_main" if "water_main" in names else names[0]
         mids = ["building_permits", "police_incident", "utility_billing",
                 "vendor_invoices", "council_minutes"]
         if set_name == "full":
@@ -367,17 +398,18 @@ def _choose_topic_group(profile: dict, gid: int, set_name: str):
 
 def _build_broad(profile: dict, world: dict, topic_book: TopicBook, shared: dict,
                  rng, index: int) -> dict:
+    import json
     styles = shared["broad"]["styles"]
     style = styles[index % len(styles)]
     pool = shared["broad"]["items"][profile["key"]]
     count = style["min"] + rng.randrange(style["max"] - style["min"] + 1)
     start = rng.randrange(len(pool)) if pool else 0
     chosen = [pool[(start + i) % len(pool)] for i in range(min(count, len(pool)))]
-    kinds = set()
+    kinds_all = set()
     for item in chosen:
-        kinds.update(item["kinds"])
+        kinds_all.update(item["kinds"])
     anchors = [d for d in topic_book.base_docs
-               if d["kind"] in kinds and d["true_date"] <= topic_book.cutoff.isoformat()]
+               if d["kind"] in kinds_all and d["true_date"] <= topic_book.cutoff.isoformat()]
     if not anchors:
         anchors = topic_book.base_docs[:100]
     anchor = anchors[rng.randrange(len(anchors))]
@@ -392,32 +424,36 @@ def _build_broad(profile: dict, world: dict, topic_book: TopicBook, shared: dict
     if p_opts is None:
         p_opts = {"start": date(2024, 1, 1), "end": topic_book.cutoff,
                   "labels": [str(date.fromisoformat(anchor["true_date"]).year)]}
-    period_label = choose_label(p_opts, rng)
+    period_label = p_opts.get("canonical") or p_opts["labels"][0]
     period = (p_opts["start"], p_opts["end"])
-    answers = [d["id"] for d in topic_book.base_docs
-               if d["kind"] in kinds and period[0].isoformat() <= d["true_date"] <= period[1].isoformat()]
-    answers.sort()
-    counts_true = len(answers)
-    listed = answers[:50]
     pool_map = world["pools"]
+    slot_pool = {"address": "address", "vendor": "vendor", "project": "project",
+                 "account": "account", "name": "person"}
     item_texts = []
+    queries = []
+    answers: set[str] = set()
     for item in chosen:
         text = item["text"]
+        refs: dict[str, str] = {}
+        for placeholder, pool_name in slot_pool.items():
+            token = "{" + placeholder + "}"
+            if token in text:
+                ref_key = "name" if placeholder == "name" else placeholder
+                candidates = topic_book.values_for(item["kinds"], ref_key, period)
+                values = candidates or pool_map.get(pool_name) or []
+                value = values[rng.randrange(len(values))] if values else ""
+                refs[ref_key] = value
+                text = text.replace(token, value)
         text = text.replace("{period}", period_label)
-        if "{address}" in text:
-            text = text.replace("{address}", rng.choice(pool_map["address"]))
-        if "{vendor}" in text:
-            text = text.replace("{vendor}", rng.choice(pool_map["vendor"]))
-        if "{project}" in text:
-            text = text.replace("{project}", rng.choice(pool_map["project"]))
-        if "{account}" in text:
-            text = text.replace("{account}", rng.choice(pool_map["account"]))
-        if "{name}" in text:
-            text = text.replace("{name}", rng.choice(pool_map["person"]))
         item_texts.append(text)
+        queries.append({"kinds": list(item["kinds"]), "refs": refs,
+                        "period": [period[0].isoformat(), period[1].isoformat()]})
+        answers.update(topic_book.find_docs(item["kinds"], refs, period))
+    ordered = sorted(answers)
+    listed = ordered[:50]
     body = render_broad(style, item_texts, period_label)
+    signature = json.dumps(queries, sort_keys=True)
     return {"body": body, "period": period, "period_label": period_label,
-            "answers": listed, "answer_count": counts_true,
+            "answers": listed, "answer_count": len(ordered),
+            "queries": queries, "thing": "broad:" + signature,
             "refs": {}, "topic": "broad_records"}
-
-

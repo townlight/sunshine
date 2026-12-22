@@ -1,0 +1,962 @@
+[
+  {
+    "id": 1,
+    "title": "Approve change order number 2 for the Alder Street water main replacement",
+    "detail": "Staff presented the file for the Alder Street water main replacement and described the trench depth and the shutoff schedule. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the trench depth and the shutoff schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 2,
+    "title": "Receive the staff report on the Alder Street water main replacement",
+    "detail": "Staff presented the file for the Alder Street water main replacement and described the trench depth and the shutoff schedule. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the trench depth and the shutoff schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 3,
+    "title": "Authorize the advertisement for bids for the Alder Street water main replacement",
+    "detail": "Staff presented the file for the Alder Street water main replacement and described the trench depth and the shutoff schedule. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the trench depth and the shutoff schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 4,
+    "title": "Approve change order number 2 for the Juniper Way street reconstruction",
+    "detail": "Staff presented the file for the Juniper Way street reconstruction and described the driveway closures and the dust control plan. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the driveway closures and the dust control plan had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 5,
+    "title": "Receive the staff report on the Juniper Way street reconstruction",
+    "detail": "Staff presented the file for the Juniper Way street reconstruction and described the driveway closures and the dust control plan. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the driveway closures and the dust control plan had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 6,
+    "title": "Authorize the advertisement for bids for the Juniper Way street reconstruction",
+    "detail": "Staff presented the file for the Juniper Way street reconstruction and described the driveway closures and the dust control plan. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the driveway closures and the dust control plan had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 7,
+    "title": "Approve change order number 2 for the Cedar Avenue sidewalk project",
+    "detail": "Staff presented the file for the Cedar Avenue sidewalk project and described the curb ramp locations and the tree removals. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the curb ramp locations and the tree removals had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 8,
+    "title": "Receive the staff report on the Cedar Avenue sidewalk project",
+    "detail": "Staff presented the file for the Cedar Avenue sidewalk project and described the curb ramp locations and the tree removals. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the curb ramp locations and the tree removals had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 9,
+    "title": "Authorize the advertisement for bids for the Cedar Avenue sidewalk project",
+    "detail": "Staff presented the file for the Cedar Avenue sidewalk project and described the curb ramp locations and the tree removals. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the curb ramp locations and the tree removals had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 10,
+    "title": "Approve change order number 2 for the Riverbend Park playground replacement",
+    "detail": "Staff presented the file for the Riverbend Park playground replacement and described the fall zone surfacing and the shade canopy. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the fall zone surfacing and the shade canopy had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 11,
+    "title": "Receive the staff report on the Riverbend Park playground replacement",
+    "detail": "Staff presented the file for the Riverbend Park playground replacement and described the fall zone surfacing and the shade canopy. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the fall zone surfacing and the shade canopy had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 12,
+    "title": "Authorize the advertisement for bids for the Riverbend Park playground replacement",
+    "detail": "Staff presented the file for the Riverbend Park playground replacement and described the fall zone surfacing and the shade canopy. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the fall zone surfacing and the shade canopy had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 13,
+    "title": "Approve change order number 2 for the City Hall roof replacement",
+    "detail": "Staff presented the file for the City Hall roof replacement and described the copper flashing and the warranty period. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the copper flashing and the warranty period had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 14,
+    "title": "Receive the staff report on the City Hall roof replacement",
+    "detail": "Staff presented the file for the City Hall roof replacement and described the copper flashing and the warranty period. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the copper flashing and the warranty period had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 15,
+    "title": "Authorize the advertisement for bids for the City Hall roof replacement",
+    "detail": "Staff presented the file for the City Hall roof replacement and described the copper flashing and the warranty period. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the copper flashing and the warranty period had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 16,
+    "title": "Receive the staff report on the Fiber Expansion Phase 3 contract",
+    "detail": "Staff presented the file for the Fiber Expansion Phase 3 contract and described the pole attachment fees and the route through the right-of-way. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the pole attachment fees and the route through the right-of-way had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 17,
+    "title": "Approve the agreement for the Fiber Expansion Phase 3 contract",
+    "detail": "Staff presented the file for the Fiber Expansion Phase 3 contract and described the pole attachment fees and the route through the right-of-way. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the pole attachment fees and the route through the right-of-way had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 18,
+    "title": "Authorize the purchasing office to negotiate the Fiber Expansion Phase 3 contract",
+    "detail": "Staff presented the file for the Fiber Expansion Phase 3 contract and described the pole attachment fees and the route through the right-of-way. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the pole attachment fees and the route through the right-of-way had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 19,
+    "title": "Approve change order number 2 for the Foundry Street storm drain project",
+    "detail": "Staff presented the file for the Foundry Street storm drain project and described the outfall easement and the downstream flooding. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the outfall easement and the downstream flooding had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 20,
+    "title": "Receive the staff report on the Foundry Street storm drain project",
+    "detail": "Staff presented the file for the Foundry Street storm drain project and described the outfall easement and the downstream flooding. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the outfall easement and the downstream flooding had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 21,
+    "title": "Authorize the advertisement for bids for the Foundry Street storm drain project",
+    "detail": "Staff presented the file for the Foundry Street storm drain project and described the outfall easement and the downstream flooding. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the outfall easement and the downstream flooding had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 22,
+    "title": "Approve change order number 2 for the Larkspur Lane culvert repair",
+    "detail": "Staff presented the file for the Larkspur Lane culvert repair and described the headwall stones and the fish passage window. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the headwall stones and the fish passage window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 23,
+    "title": "Receive the staff report on the Larkspur Lane culvert repair",
+    "detail": "Staff presented the file for the Larkspur Lane culvert repair and described the headwall stones and the fish passage window. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the headwall stones and the fish passage window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 24,
+    "title": "Authorize the advertisement for bids for the Larkspur Lane culvert repair",
+    "detail": "Staff presented the file for the Larkspur Lane culvert repair and described the headwall stones and the fish passage window. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the headwall stones and the fish passage window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 25,
+    "title": "Approve change order number 2 for the Depot Street parking lot resurfacing",
+    "detail": "Staff presented the file for the Depot Street parking lot resurfacing and described the striping layout and the storm inlet grates. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the striping layout and the storm inlet grates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 26,
+    "title": "Receive the staff report on the Depot Street parking lot resurfacing",
+    "detail": "Staff presented the file for the Depot Street parking lot resurfacing and described the striping layout and the storm inlet grates. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the striping layout and the storm inlet grates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 27,
+    "title": "Authorize the advertisement for bids for the Depot Street parking lot resurfacing",
+    "detail": "Staff presented the file for the Depot Street parking lot resurfacing and described the striping layout and the storm inlet grates. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the striping layout and the storm inlet grates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 28,
+    "title": "Approve change order number 2 for the Mesa Ridge Trail Connector",
+    "detail": "Staff presented the file for the Mesa Ridge Trail Connector and described the switchback grade and the property boundary fence. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the switchback grade and the property boundary fence had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 29,
+    "title": "Receive the staff report on the Mesa Ridge Trail Connector",
+    "detail": "Staff presented the file for the Mesa Ridge Trail Connector and described the switchback grade and the property boundary fence. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the switchback grade and the property boundary fence had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 30,
+    "title": "Authorize the advertisement for bids for the Mesa Ridge Trail Connector",
+    "detail": "Staff presented the file for the Mesa Ridge Trail Connector and described the switchback grade and the property boundary fence. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the switchback grade and the property boundary fence had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 31,
+    "title": "Approve change order number 2 for the Summit Street traffic signal upgrade",
+    "detail": "Staff presented the file for the Summit Street traffic signal upgrade and described the pedestrian phase timing and the left-turn lane. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the pedestrian phase timing and the left-turn lane had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 32,
+    "title": "Receive the staff report on the Summit Street traffic signal upgrade",
+    "detail": "Staff presented the file for the Summit Street traffic signal upgrade and described the pedestrian phase timing and the left-turn lane. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the pedestrian phase timing and the left-turn lane had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 33,
+    "title": "Authorize the advertisement for bids for the Summit Street traffic signal upgrade",
+    "detail": "Staff presented the file for the Summit Street traffic signal upgrade and described the pedestrian phase timing and the left-turn lane. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the pedestrian phase timing and the left-turn lane had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 34,
+    "title": "Approve change order number 2 for the Well 4 treatment upgrade",
+    "detail": "Staff presented the file for the Well 4 treatment upgrade and described the manganese filter media and the pump testing. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the manganese filter media and the pump testing had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 35,
+    "title": "Receive the staff report on the Well 4 treatment upgrade",
+    "detail": "Staff presented the file for the Well 4 treatment upgrade and described the manganese filter media and the pump testing. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the manganese filter media and the pump testing had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 36,
+    "title": "Authorize the advertisement for bids for the Well 4 treatment upgrade",
+    "detail": "Staff presented the file for the Well 4 treatment upgrade and described the manganese filter media and the pump testing. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the manganese filter media and the pump testing had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 37,
+    "title": "Receive the staff report on the city's short-term rental ordinance",
+    "detail": "Staff presented the file for the city's short-term rental ordinance and described the registration fee and the owner-occupied exemption. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the registration fee and the owner-occupied exemption had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 38,
+    "title": "Set a public hearing on the city's short-term rental ordinance",
+    "detail": "Staff presented the file for the city's short-term rental ordinance and described the registration fee and the owner-occupied exemption. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the registration fee and the owner-occupied exemption had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 39,
+    "title": "Adopt the proposed terms for the city's short-term rental ordinance",
+    "detail": "Staff presented the file for the city's short-term rental ordinance and described the registration fee and the owner-occupied exemption. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the registration fee and the owner-occupied exemption had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 40,
+    "title": "Receive the staff report on the water rate schedule for 2026",
+    "detail": "Staff presented the file for the water rate schedule for 2026 and described the tiered usage blocks and the low-income discount. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the tiered usage blocks and the low-income discount had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 41,
+    "title": "Set a public hearing on the water rate schedule for 2026",
+    "detail": "Staff presented the file for the water rate schedule for 2026 and described the tiered usage blocks and the low-income discount. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the tiered usage blocks and the low-income discount had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 42,
+    "title": "Adopt the proposed terms for the water rate schedule for 2026",
+    "detail": "Staff presented the file for the water rate schedule for 2026 and described the tiered usage blocks and the low-income discount. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the tiered usage blocks and the low-income discount had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 43,
+    "title": "Receive the staff report on the right-of-way permit fee schedule",
+    "detail": "Staff presented the file for the right-of-way permit fee schedule and described the inspection deposit and the utility cut charges. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the inspection deposit and the utility cut charges had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 44,
+    "title": "Set a public hearing on the right-of-way permit fee schedule",
+    "detail": "Staff presented the file for the right-of-way permit fee schedule and described the inspection deposit and the utility cut charges. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the inspection deposit and the utility cut charges had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 45,
+    "title": "Adopt the proposed terms for the right-of-way permit fee schedule",
+    "detail": "Staff presented the file for the right-of-way permit fee schedule and described the inspection deposit and the utility cut charges. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the inspection deposit and the utility cut charges had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 46,
+    "title": "Receive the staff report on the parks and recreation fee changes",
+    "detail": "Staff presented the file for the parks and recreation fee changes and described the youth program scholarships and the field rental rates. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the youth program scholarships and the field rental rates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 47,
+    "title": "Set a public hearing on the parks and recreation fee changes",
+    "detail": "Staff presented the file for the parks and recreation fee changes and described the youth program scholarships and the field rental rates. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the youth program scholarships and the field rental rates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 48,
+    "title": "Adopt the proposed terms for the parks and recreation fee changes",
+    "detail": "Staff presented the file for the parks and recreation fee changes and described the youth program scholarships and the field rental rates. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the youth program scholarships and the field rental rates had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 49,
+    "title": "Receive the staff report on the sidewalk maintenance policy",
+    "detail": "Staff presented the file for the sidewalk maintenance policy and described the cost sharing for cracked panels and the snow removal duty. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the cost sharing for cracked panels and the snow removal duty had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 50,
+    "title": "Set a public hearing on the sidewalk maintenance policy",
+    "detail": "Staff presented the file for the sidewalk maintenance policy and described the cost sharing for cracked panels and the snow removal duty. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the cost sharing for cracked panels and the snow removal duty had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 51,
+    "title": "Adopt the proposed terms for the sidewalk maintenance policy",
+    "detail": "Staff presented the file for the sidewalk maintenance policy and described the cost sharing for cracked panels and the snow removal duty. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the cost sharing for cracked panels and the snow removal duty had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 52,
+    "title": "Receive the staff report on the alarm permit system",
+    "detail": "Staff presented the file for the alarm permit system and described the false alarm fees and the annual renewal notice. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the false alarm fees and the annual renewal notice had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 53,
+    "title": "Set a public hearing on the alarm permit system",
+    "detail": "Staff presented the file for the alarm permit system and described the false alarm fees and the annual renewal notice. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the false alarm fees and the annual renewal notice had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 54,
+    "title": "Adopt the proposed terms for the alarm permit system",
+    "detail": "Staff presented the file for the alarm permit system and described the false alarm fees and the annual renewal notice. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the false alarm fees and the annual renewal notice had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 55,
+    "title": "Receive the staff report on the zoning map amendment on Quarry Road",
+    "detail": "Staff presented the file for the zoning map amendment on Quarry Road and described the light industrial boundary and the buffer yard. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the light industrial boundary and the buffer yard had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 56,
+    "title": "Set a public hearing on the zoning map amendment on Quarry Road",
+    "detail": "Staff presented the file for the zoning map amendment on Quarry Road and described the light industrial boundary and the buffer yard. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the light industrial boundary and the buffer yard had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 57,
+    "title": "Adopt the proposed terms for the zoning map amendment on Quarry Road",
+    "detail": "Staff presented the file for the zoning map amendment on Quarry Road and described the light industrial boundary and the buffer yard. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the light industrial boundary and the buffer yard had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 58,
+    "title": "Receive the staff report on the accessory dwelling unit bylaw",
+    "detail": "Staff presented the file for the accessory dwelling unit bylaw and described the lot coverage limit and the parking requirement. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the lot coverage limit and the parking requirement had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 59,
+    "title": "Set a public hearing on the accessory dwelling unit bylaw",
+    "detail": "Staff presented the file for the accessory dwelling unit bylaw and described the lot coverage limit and the parking requirement. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the lot coverage limit and the parking requirement had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 60,
+    "title": "Adopt the proposed terms for the accessory dwelling unit bylaw",
+    "detail": "Staff presented the file for the accessory dwelling unit bylaw and described the lot coverage limit and the parking requirement. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the lot coverage limit and the parking requirement had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 61,
+    "title": "Receive the staff report on the municipal budget for fiscal year 2027",
+    "detail": "Staff presented the file for the municipal budget for fiscal year 2027 and described the capital reserve transfer and the health insurance line. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the capital reserve transfer and the health insurance line had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 62,
+    "title": "Set a public hearing on the municipal budget for fiscal year 2027",
+    "detail": "Staff presented the file for the municipal budget for fiscal year 2027 and described the capital reserve transfer and the health insurance line. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the capital reserve transfer and the health insurance line had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 63,
+    "title": "Adopt the proposed terms for the municipal budget for fiscal year 2027",
+    "detail": "Staff presented the file for the municipal budget for fiscal year 2027 and described the capital reserve transfer and the health insurance line. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the capital reserve transfer and the health insurance line had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 64,
+    "title": "Receive the staff report on the supplemental appropriation for road salt",
+    "detail": "Staff presented the file for the supplemental appropriation for road salt and described the winter overtime account and the salt shed contract. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the winter overtime account and the salt shed contract had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 65,
+    "title": "Set a public hearing on the supplemental appropriation for road salt",
+    "detail": "Staff presented the file for the supplemental appropriation for road salt and described the winter overtime account and the salt shed contract. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the winter overtime account and the salt shed contract had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 66,
+    "title": "Adopt the proposed terms for the supplemental appropriation for road salt",
+    "detail": "Staff presented the file for the supplemental appropriation for road salt and described the winter overtime account and the salt shed contract. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the winter overtime account and the salt shed contract had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 67,
+    "title": "Receive the staff report on the tax increment financing district",
+    "detail": "Staff presented the file for the tax increment financing district and described the base assessed value and the affordable housing set-aside. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the base assessed value and the affordable housing set-aside had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 68,
+    "title": "Set a public hearing on the tax increment financing district",
+    "detail": "Staff presented the file for the tax increment financing district and described the base assessed value and the affordable housing set-aside. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the base assessed value and the affordable housing set-aside had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 69,
+    "title": "Adopt the proposed terms for the tax increment financing district",
+    "detail": "Staff presented the file for the tax increment financing district and described the base assessed value and the affordable housing set-aside. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the base assessed value and the affordable housing set-aside had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 70,
+    "title": "Receive the staff report on the records retention schedule update",
+    "detail": "Staff presented the file for the records retention schedule update and described the email retention rule and the imaging metadata. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the email retention rule and the imaging metadata had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 71,
+    "title": "Set a public hearing on the records retention schedule update",
+    "detail": "Staff presented the file for the records retention schedule update and described the email retention rule and the imaging metadata. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the email retention rule and the imaging metadata had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 72,
+    "title": "Adopt the proposed terms for the records retention schedule update",
+    "detail": "Staff presented the file for the records retention schedule update and described the email retention rule and the imaging metadata. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the email retention rule and the imaging metadata had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 73,
+    "title": "Receive the staff report on the city's cybersecurity retainer agreement",
+    "detail": "Staff presented the file for the city's cybersecurity retainer agreement and described the incident response hours and the cyber insurance limit. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the incident response hours and the cyber insurance limit had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 74,
+    "title": "Approve the agreement for the city's cybersecurity retainer agreement",
+    "detail": "Staff presented the file for the city's cybersecurity retainer agreement and described the incident response hours and the cyber insurance limit. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the incident response hours and the cyber insurance limit had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 75,
+    "title": "Authorize the purchasing office to negotiate the city's cybersecurity retainer agreement",
+    "detail": "Staff presented the file for the city's cybersecurity retainer agreement and described the incident response hours and the cyber insurance limit. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the incident response hours and the cyber insurance limit had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 76,
+    "title": "Receive the staff report on the employee classification study",
+    "detail": "Staff presented the file for the employee classification study and described the pay grade alignment and the step increase schedule. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the pay grade alignment and the step increase schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 77,
+    "title": "Set a public hearing on the employee classification study",
+    "detail": "Staff presented the file for the employee classification study and described the pay grade alignment and the step increase schedule. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the pay grade alignment and the step increase schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 78,
+    "title": "Adopt the proposed terms for the employee classification study",
+    "detail": "Staff presented the file for the employee classification study and described the pay grade alignment and the step increase schedule. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the pay grade alignment and the step increase schedule had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 79,
+    "title": "Receive the staff report on the collective bargaining agreement with the public works union",
+    "detail": "Staff presented the file for the collective bargaining agreement with the public works union and described the callout pay rate and the safety boot allowance. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the callout pay rate and the safety boot allowance had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 80,
+    "title": "Approve the agreement for the collective bargaining agreement with the public works union",
+    "detail": "Staff presented the file for the collective bargaining agreement with the public works union and described the callout pay rate and the safety boot allowance. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the callout pay rate and the safety boot allowance had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 81,
+    "title": "Authorize the purchasing office to negotiate the collective bargaining agreement with the public works union",
+    "detail": "Staff presented the file for the collective bargaining agreement with the public works union and described the callout pay rate and the safety boot allowance. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the callout pay rate and the safety boot allowance had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 82,
+    "title": "Receive the staff report on the emergency generator maintenance contract",
+    "detail": "Staff presented the file for the emergency generator maintenance contract and described the monthly load bank test and the fuel polishing service. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the monthly load bank test and the fuel polishing service had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 83,
+    "title": "Approve the agreement for the emergency generator maintenance contract",
+    "detail": "Staff presented the file for the emergency generator maintenance contract and described the monthly load bank test and the fuel polishing service. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the monthly load bank test and the fuel polishing service had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 84,
+    "title": "Authorize the purchasing office to negotiate the emergency generator maintenance contract",
+    "detail": "Staff presented the file for the emergency generator maintenance contract and described the monthly load bank test and the fuel polishing service. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the monthly load bank test and the fuel polishing service had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 85,
+    "title": "Approve change order number 2 for the library roof repair",
+    "detail": "Staff presented the file for the library roof repair and described the slate replacement matching and the gutter downspouts. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the slate replacement matching and the gutter downspouts had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 86,
+    "title": "Receive the staff report on the library roof repair",
+    "detail": "Staff presented the file for the library roof repair and described the slate replacement matching and the gutter downspouts. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the slate replacement matching and the gutter downspouts had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 87,
+    "title": "Authorize the advertisement for bids for the library roof repair",
+    "detail": "Staff presented the file for the library roof repair and described the slate replacement matching and the gutter downspouts. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the slate replacement matching and the gutter downspouts had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 88,
+    "title": "Approve change order number 2 for the cemetery columbarium expansion",
+    "detail": "Staff presented the file for the cemetery columbarium expansion and described the niche pricing and the ground water drainage. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the niche pricing and the ground water drainage had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 89,
+    "title": "Receive the staff report on the cemetery columbarium expansion",
+    "detail": "Staff presented the file for the cemetery columbarium expansion and described the niche pricing and the ground water drainage. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the niche pricing and the ground water drainage had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 90,
+    "title": "Authorize the advertisement for bids for the cemetery columbarium expansion",
+    "detail": "Staff presented the file for the cemetery columbarium expansion and described the niche pricing and the ground water drainage. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the niche pricing and the ground water drainage had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 91,
+    "title": "Receive the staff report on the animal control service agreement",
+    "detail": "Staff presented the file for the animal control service agreement and described the after-hours kennel coverage and the cruelty response. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the after-hours kennel coverage and the cruelty response had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 92,
+    "title": "Approve the agreement for the animal control service agreement",
+    "detail": "Staff presented the file for the animal control service agreement and described the after-hours kennel coverage and the cruelty response. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the after-hours kennel coverage and the cruelty response had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 93,
+    "title": "Authorize the purchasing office to negotiate the animal control service agreement",
+    "detail": "Staff presented the file for the animal control service agreement and described the after-hours kennel coverage and the cruelty response. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the after-hours kennel coverage and the cruelty response had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 94,
+    "title": "Approve the purchase order for the fire department turnout gear purchase",
+    "detail": "Staff presented the file for the fire department turnout gear purchase and described the NFPA inspection cycle and the decontamination extractor. The department recommended that the body approve the purchase order when the supporting material was complete.",
+    "debate": "One member asked whether the NFPA inspection cycle and the decontamination extractor had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the finance office confirmed funds are in the adopted account.",
+    "action": "approve the purchase order",
+    "vote": "carried"
+  },
+  {
+    "id": 95,
+    "title": "Receive the staff report on the fire department turnout gear purchase",
+    "detail": "Staff presented the file for the fire department turnout gear purchase and described the NFPA inspection cycle and the decontamination extractor. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the NFPA inspection cycle and the decontamination extractor had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will confirm the delivery schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 96,
+    "title": "Authorize the purchasing office to seek quotes for the fire department turnout gear purchase",
+    "detail": "Staff presented the file for the fire department turnout gear purchase and described the NFPA inspection cycle and the decontamination extractor. The department recommended that the body authorize the quote process when the supporting material was complete.",
+    "debate": "One member asked whether the NFPA inspection cycle and the decontamination extractor had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will return with a bid tabulation.",
+    "action": "authorize the quote process",
+    "vote": "carried"
+  },
+  {
+    "id": 97,
+    "title": "Receive the staff report on the police body camera storage contract",
+    "detail": "Staff presented the file for the police body camera storage contract and described the retention period and the redaction software license. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the retention period and the redaction software license had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 98,
+    "title": "Approve the agreement for the police body camera storage contract",
+    "detail": "Staff presented the file for the police body camera storage contract and described the retention period and the redaction software license. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the retention period and the redaction software license had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 99,
+    "title": "Authorize the purchasing office to negotiate the police body camera storage contract",
+    "detail": "Staff presented the file for the police body camera storage contract and described the retention period and the redaction software license. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the retention period and the redaction software license had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 100,
+    "title": "Receive the staff report on the housing rehabilitation grant program",
+    "detail": "Staff presented the file for the housing rehabilitation grant program and described the lead abatement allowance and the income recertification. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the lead abatement allowance and the income recertification had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 101,
+    "title": "Set a public hearing on the housing rehabilitation grant program",
+    "detail": "Staff presented the file for the housing rehabilitation grant program and described the lead abatement allowance and the income recertification. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the lead abatement allowance and the income recertification had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 102,
+    "title": "Adopt the proposed terms for the housing rehabilitation grant program",
+    "detail": "Staff presented the file for the housing rehabilitation grant program and described the lead abatement allowance and the income recertification. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the lead abatement allowance and the income recertification had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 103,
+    "title": "Receive the staff report on the conservation restriction on the Miller parcel",
+    "detail": "Staff presented the file for the conservation restriction on the Miller parcel and described the trail easement and the timber harvesting limits. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the trail easement and the timber harvesting limits had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 104,
+    "title": "Set a public hearing on the conservation restriction on the Miller parcel",
+    "detail": "Staff presented the file for the conservation restriction on the Miller parcel and described the trail easement and the timber harvesting limits. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the trail easement and the timber harvesting limits had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 105,
+    "title": "Adopt the proposed terms for the conservation restriction on the Miller parcel",
+    "detail": "Staff presented the file for the conservation restriction on the Miller parcel and described the trail easement and the timber harvesting limits. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the trail easement and the timber harvesting limits had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  },
+  {
+    "id": 106,
+    "title": "Receive the staff report on the historical barn survey contract",
+    "detail": "Staff presented the file for the historical barn survey contract and described the structural assessment and the public walking tour. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the structural assessment and the public walking tour had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 107,
+    "title": "Approve the agreement for the historical barn survey contract",
+    "detail": "Staff presented the file for the historical barn survey contract and described the structural assessment and the public walking tour. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the structural assessment and the public walking tour had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 108,
+    "title": "Authorize the purchasing office to negotiate the historical barn survey contract",
+    "detail": "Staff presented the file for the historical barn survey contract and described the structural assessment and the public walking tour. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the structural assessment and the public walking tour had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 109,
+    "title": "Receive the staff report on the election equipment maintenance agreement",
+    "detail": "Staff presented the file for the election equipment maintenance agreement and described the ballot scanner calibration and the accessible marking device. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the ballot scanner calibration and the accessible marking device had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will bring the agreement back for signature.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 110,
+    "title": "Approve the agreement for the election equipment maintenance agreement",
+    "detail": "Staff presented the file for the election equipment maintenance agreement and described the ballot scanner calibration and the accessible marking device. The department recommended that the body approve the agreement when the supporting material was complete.",
+    "debate": "One member asked whether the ballot scanner calibration and the accessible marking device had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the legal office will review the final form.",
+    "action": "approve the agreement",
+    "vote": "carried"
+  },
+  {
+    "id": 111,
+    "title": "Authorize the purchasing office to negotiate the election equipment maintenance agreement",
+    "detail": "Staff presented the file for the election equipment maintenance agreement and described the ballot scanner calibration and the accessible marking device. The department recommended that the body authorize negotiation when the supporting material was complete.",
+    "debate": "One member asked whether the ballot scanner calibration and the accessible marking device had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the terms remain subject to budget review.",
+    "action": "authorize negotiation",
+    "vote": "carried"
+  },
+  {
+    "id": 112,
+    "title": "Approve change order number 2 for the town hall security vestibule",
+    "detail": "Staff presented the file for the town hall security vestibule and described the badge reader schedule and the delivery window. The department recommended that the body approve the change order when the supporting material was complete.",
+    "debate": "One member asked whether the badge reader schedule and the delivery window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the change stays within the project contingency.",
+    "action": "approve the change order",
+    "vote": "carried"
+  },
+  {
+    "id": 113,
+    "title": "Receive the staff report on the town hall security vestibule",
+    "detail": "Staff presented the file for the town hall security vestibule and described the badge reader schedule and the delivery window. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the badge reader schedule and the delivery window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a written schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 114,
+    "title": "Authorize the advertisement for bids for the town hall security vestibule",
+    "detail": "Staff presented the file for the town hall security vestibule and described the badge reader schedule and the delivery window. The department recommended that the body authorize advertising for bids when the supporting material was complete.",
+    "debate": "One member asked whether the badge reader schedule and the delivery window had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will post the notice and send it to the plan room.",
+    "action": "authorize advertising for bids",
+    "vote": "carried"
+  },
+  {
+    "id": 115,
+    "title": "Approve the purchase order for the fleet replacement schedule for plow trucks",
+    "detail": "Staff presented the file for the fleet replacement schedule for plow trucks and described the trade-in value and the delivery lead time. The department recommended that the body approve the purchase order when the supporting material was complete.",
+    "debate": "One member asked whether the trade-in value and the delivery lead time had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the finance office confirmed funds are in the adopted account.",
+    "action": "approve the purchase order",
+    "vote": "carried"
+  },
+  {
+    "id": 116,
+    "title": "Receive the staff report on the fleet replacement schedule for plow trucks",
+    "detail": "Staff presented the file for the fleet replacement schedule for plow trucks and described the trade-in value and the delivery lead time. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the trade-in value and the delivery lead time had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will confirm the delivery schedule.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 117,
+    "title": "Authorize the purchasing office to seek quotes for the fleet replacement schedule for plow trucks",
+    "detail": "Staff presented the file for the fleet replacement schedule for plow trucks and described the trade-in value and the delivery lead time. The department recommended that the body authorize the quote process when the supporting material was complete.",
+    "debate": "One member asked whether the trade-in value and the delivery lead time had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that staff will return with a bid tabulation.",
+    "action": "authorize the quote process",
+    "vote": "carried"
+  },
+  {
+    "id": 118,
+    "title": "Receive the staff report on the stormwater utility fee credit program",
+    "detail": "Staff presented the file for the stormwater utility fee credit program and described the rain barrel credit and the infiltration practice inspection. The department recommended that the body receive the staff report when the supporting material was complete.",
+    "debate": "One member asked whether the rain barrel credit and the infiltration practice inspection had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the department will return with a redlined draft.",
+    "action": "receive the staff report",
+    "vote": "carried"
+  },
+  {
+    "id": 119,
+    "title": "Set a public hearing on the stormwater utility fee credit program",
+    "detail": "Staff presented the file for the stormwater utility fee credit program and described the rain barrel credit and the infiltration practice inspection. The department recommended that the body set the public hearing when the supporting material was complete.",
+    "debate": "One member asked whether the rain barrel credit and the infiltration practice inspection had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that notice will be published at least seven days before the hearing.",
+    "action": "set the public hearing",
+    "vote": "carried"
+  },
+  {
+    "id": 120,
+    "title": "Adopt the proposed terms for the stormwater utility fee credit program",
+    "detail": "Staff presented the file for the stormwater utility fee credit program and described the rain barrel credit and the infiltration practice inspection. The department recommended that the body adopt the proposed terms when the supporting material was complete.",
+    "debate": "One member asked whether the rain barrel credit and the infiltration practice inspection had been reviewed by the engineer; another asked for the cost effect to be stated in the motion. Staff answered that the clerk will record the vote and publish the summary.",
+    "action": "adopt the proposed terms",
+    "vote": "carried"
+  }
+]

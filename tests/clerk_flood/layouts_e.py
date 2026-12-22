@@ -16,7 +16,7 @@ from docbuild import (
     money,
     signature_block,
 )
-from layout_common import append_long_report, head, pad_blocks
+from layout_common import head, varied_note
 from prose import (
     BILLING_LINE_ITEMS,
     LICENSE_NOTES,
@@ -24,6 +24,11 @@ from prose import (
     pick_many,
 )
 from stories import active_projects
+
+
+def _p(rng, options: list[str]) -> str:
+    return options[rng.randrange(len(options))]
+
 
 ASSESSOR_NOTES = [
     "The owner reported a new deck and the sketch was updated after the building permit closed.",
@@ -95,29 +100,35 @@ def build_license(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"This record is issued or filed by the {ctx['dept']['name']} on {date_text}. Please keep the certificate or license available for inspection."))
         blocks.append(P(f"Office notes: {notes[0]} {notes[1]}"))
     elif v == 2:
-        blocks.append(P(f"Record {ref} dated {date_text}: " + "; ".join(f"{k}: {val}" for k, val in fields) + "."))
+        blocks.append(P(f"Record {ref} dated {date_text}: " + "; ".join(f"{k}: {val}" for k, val in fields) + ". " + varied_note(rng)))
         blocks.append(P(f"The applicant certified that the information provided is complete and accurate. Renewal is required as stated in the local rules. {notes[0]}"))
         blocks.append(P(f"Additional note for {ref}: {notes[1]} {notes[2]}"))
     elif v == 3:
         for k, val in fields:
             blocks.append(B(f"{k}: {val}"))
-        blocks.append(P(f"A copy of this record is on file with the town and may be inspected on request. Record date: {date_text}."))
-        blocks.append(P(f"Filing notes: {notes[0]} {notes[1]}"))
+        blocks.append(P(f"A copy of this record is on file with the town and may be inspected on request. Record date: {date_text}. {varied_note(rng)}"))
+        blocks.append(P(f"Filing notes: {notes[0]} {notes[1]} {varied_note(rng)}"))
     elif v == 4:
         blocks.append(SUB("Notice to Applicant"))
-        blocks.append(P(f"Your application for {title.lower()} has been recorded on {date_text}. Reference {ref}. Status: {fields[-1][1]}."))
+        blocks.append(P(_p(rng, [
+            f"Your application for {title.lower()} has been recorded on {date_text}. Reference {ref}. Status: {fields[-1][1]}.",
+            f"This office received the {title.lower()} application on {date_text}; the file reference is {ref} and the current status is {fields[-1][1]}.",
+            f"The record for {title.lower()} was entered on {date_text} under reference {ref}. Status: {fields[-1][1]}.",
+            f"Reference {ref}: the {title.lower()} application was processed on {date_text} and now shows {fields[-1][1]}.",
+        ])))
         blocks.append(P(f"If any information on this record changes, please notify the office in writing within 30 days. {notes[0]} {notes[1]}"))
     elif v == 5:
         blocks.append(TABLE(["Date", "Action", "By"], [
             [date_text, "Application received", ctx["dept"]["officer"]],
             [date_text, "Fee received", ctx["dept"]["officer"]],
             [date_text, "Record issued", ctx["dept"]["officer"]],
+            [date_text, varied_note(rng), ctx["dept"]["officer"]],
         ]))
-        blocks.append(P(f"Applicant or holder record {ref}. " + "; ".join(f"{k}: {val}" for k, val in fields[:3]) + f". {notes[0]} {notes[1]}"))
+        blocks.append(P(f"Applicant or holder record {ref}. " + "; ".join(f"{k}: {val}" for k, val in fields[:3]) + f". {notes[0]} {notes[1]} {varied_note(rng)}"))
     else:
         blocks.append(H("Public Record Summary"))
         blocks.append(P(f"Reference {ref} dated {date_text}. " + ". ".join(f"{k} is {val}" for k, val in fields) + "."))
-        blocks.append(P(f"This summary is provided for the public record on {date_text}. Contact {ctx['dept']['email']} with questions. {notes[1]} {notes[2]}"))
+        blocks.append(P(f"This summary is provided for the public record on {date_text}. Contact {ctx['dept']['email']} with questions. {notes[1]} {notes[2]} {varied_note(rng)}"))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks
 
@@ -182,6 +193,76 @@ def build_utility(ctx: dict) -> tuple[str, list[tuple]]:
     return title, blocks
 
 
+ANNUAL_DEPARTMENTS = [
+    ("Town Clerk", "recorded deeds, vital statistics, dog licenses, business certificates and town meeting actions", "recording fees and license receipts"),
+    ("Selectboard", "signed warrants, approved contracts, set meeting agendas and reviewed road and utility projects", "general government appropriations"),
+    ("Town Accountant", "balanced the general ledger, prepared warrant reports and reconciled fund balances", "accounting and audit services"),
+    ("Treasurer", "received tax payments, invested trust funds and reconciled bank statements each month", "treasurer receipts and interest"),
+    ("Tax Collector", "billed real estate and personal property taxes, processed payments and referred delinquent accounts", "tax collections and abatements"),
+    ("Assessors", "reviewed property values, processed abatements and updated cards for sales and new construction", "assessing operations"),
+    ("Finance Committee", "reviewed the annual budget and every town meeting article and issued written recommendations", "finance committee expenses"),
+    ("Board of Health", "inspected food service, wells, septic systems and nuisance complaints", "health inspections and clinics"),
+    ("Highway Department", "patched pavement, cleaned culverts, plowed snow and maintained the road project files", "highway maintenance and winter operations"),
+    ("Police Department", "answered calls for service, conducted traffic patrols and kept the daily police log", "police patrol and records"),
+    ("Fire Department", "responded to fires and rescue calls, inspected alarms and provided mutual aid", "fire suppression and prevention"),
+    ("Water Department", "collected samples, read meters, flushed hydrants and repaired service lines", "water operations and testing"),
+    ("Library Trustees", "ran programs, bought books, maintained the building and kept circulation records", "library operations and collection"),
+    ("Council on Aging", "delivered meals, issued transportation vouchers and ran senior center programs", "aging services and transportation"),
+    ("Conservation Commission", "reviewed wetland filings, visited sites and issued orders of condition", "conservation administration"),
+    ("Cemetery Commission", "maintained grounds, recorded burials and assigned plots", "cemetery care and records"),
+    ("Planning Board", "reviewed subdivisions, site plans and zoning amendments", "planning board operations"),
+    ("Zoning Board of Appeals", "heard variance and special permit applications and issued written decisions", "zoning appeal expenses"),
+    ("Building Department", "issued building, wiring and plumbing permits and inspected construction", "permit review and inspections"),
+    ("Animal Control", "answered dog complaints, picked up strays and inspected kennels", "animal control operations"),
+    ("Historical Commission", "surveyed historic structures and maintained the local history collection", "historical records and surveys"),
+    ("Town Counsel", "advised the Selectboard on contracts, records requests, zoning appeals and litigation holds", "legal services"),
+    ("Town Moderator", "presided at Annual and Special Town Meeting and ruled on motions from the floor", "moderator expenses"),
+    ("Board of Registrars", "registered voters, maintained the voter list and staffed the polls", "election administration"),
+    ("Trustees of Trust Funds", "reviewed the cemetery and scholarship trust accounts and reported balances", "trust fund income"),
+    ("Capital Planning Committee", "ranked road, building and equipment requests for the five year capital plan", "capital planning"),
+    ("Community Preservation Committee", "reviewed open space, historic and housing proposals for town meeting action", "community preservation"),
+    ("Tree Warden", "inspected public shade trees, ordered removals and supervised plantings", "tree maintenance"),
+    ("Veterans Agent", "assisted veterans with benefit applications and recorded graves", "veterans services"),
+    ("Emergency Management", "updated the emergency plan, checked shelters and ran the storm radio drill", "emergency preparedness"),
+]
+
+
+def _annual_long_sections(ctx: dict) -> list[tuple]:
+    """Real annual report material: department narratives and financial schedules."""
+    rng = ctx["rng"]
+    year = ctx["doc_date"].year
+    blocks: list[tuple] = [("pagebreak", None), H("DEPARTMENT REPORTS AND FINANCIAL SCHEDULES")]
+    sections = list(ANNUAL_DEPARTMENTS)
+    for extra_index, extra_name in enumerate([
+        "Water Fund Detail", "Sewer Fund Detail", "Highway Garage Detail", "Library Building Detail",
+        "Cemetery Trust Detail", "Scholarship Trust Detail", "Ambulance Account Detail",
+        "Recreation Account Detail", "Snow Removal Account Detail", "Road Repair Account Detail",
+        "Police Vehicle Account Detail", "Fire Equipment Account Detail", "Town Hall Utilities Detail",
+        "Insurance Account Detail", "Retirement Contribution Detail", "Health Insurance Detail",
+        "Fuel Account Detail", "Technology Account Detail", "Records Preservation Detail",
+        "Conservation Land Detail",
+    ]):
+        sections.append((extra_name, "reported receipts and expenditures against the adopted account", "account detail"))
+    while len(sections) < 80:
+        base = ANNUAL_DEPARTMENTS[len(sections) % len(ANNUAL_DEPARTMENTS)]
+        sections.append((f"{base[0]} Schedule {len(sections) - 29}", base[1], base[2]))
+    for index, (name, duty, fund) in enumerate(sections[:80]):
+        blocks.append(SUB(f"{name} - {year}"))
+        blocks.append(P(
+            f"The {name} {duty} during {year}. The annual return was filed with the town clerk and checked against the treasurer's books before this report was printed."
+        ))
+        blocks.append(P(
+            f"Receipts and expenditures for {fund} are shown below for the fiscal year. Balances are stated after year end adjustments and unpaid warrants, and the detailed vouchers remain on file in the town office."
+        ))
+        rows = []
+        for line in range(1, 19):
+            month = ["July", "August", "September", "October", "November", "December",
+                     "January", "February", "March", "April", "May", "June"][(line - 1) % 12]
+            rows.append([f"{month} {1 + (line - 1) // 12}", money(rng, 500, 38000), money(rng, 300, 34000), money(rng, 0, 18000)])
+        blocks.append(TABLE(["Month", "Appropriation", "Expenditure", "Balance"], rows))
+    return blocks
+
+
 def build_annual_report(ctx: dict) -> tuple[str, list[tuple]]:
     rng, v = ctx["rng"], ctx["variant"]
     year = ctx["doc_date"].year
@@ -226,9 +307,8 @@ def build_annual_report(ctx: dict) -> tuple[str, list[tuple]]:
     else:
         blocks.append(P(f"Tax collection for {year}: the collector reported on receipts and on accounts referred for further action. "
                         f"The treasurer's balances for {year} were reconciled with the accountant."))
-    pad_blocks(ctx, blocks, 6400)
     if ctx["is_long"]:
-        blocks.extend(append_long_report(ctx))
+        blocks.extend(_annual_long_sections(ctx))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks
 

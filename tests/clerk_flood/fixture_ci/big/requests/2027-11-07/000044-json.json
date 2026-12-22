@@ -1,0 +1,10 @@
+{
+  "department": "Water Utility",
+  "email": "preston.ashford@example.com",
+  "form": "Public Records Request",
+  "name": "Preston Ashford",
+  "phone": "970-555-0102",
+  "request": "I want the list of properties that lost water service and how long each outage lasted.",
+  "submitted_at": "2027-11-07T01:30:00-07:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

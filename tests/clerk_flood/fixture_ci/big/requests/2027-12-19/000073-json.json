@@ -1,0 +1,10 @@
+{
+  "department": "City Clerk",
+  "email": "gloria.turner@example.com",
+  "form": "Public Records Request",
+  "name": "Gloria Turner",
+  "phone": "970-555-0100",
+  "request": "Hola, solicito copias de las actas y registros municipales de January through June 2027.",
+  "submitted_at": "2027-12-19T18:59:00-07:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

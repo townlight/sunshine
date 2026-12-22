@@ -50,21 +50,28 @@ def period_options_for_date(anchor: date, cutoff: date) -> list[dict]:
             return
         seen.add(key)
         if kind == "full":
-            labels = [f"{start.year}", f"the year {start.year}", f"calendar year {start.year}"]
+            canonical = f"calendar year {start.year}"
+            labels = [canonical, f"{start.year}", f"the year {start.year}",
+                      f"January through December {start.year}", f"all of {start.year}"]
         elif kind == "half":
             if start.month == 1:
-                labels = [f"January through June {start.year}", f"the first half of {start.year}",
-                          f"January to June {start.year}"]
+                canonical = f"January through June {start.year}"
+                labels = [canonical, f"the first half of {start.year}", f"January to June {start.year}",
+                          f"the first six months of {start.year}", f"through June 30, {start.year}"]
             else:
-                labels = [f"July through December {start.year}", f"the second half of {start.year}",
-                          f"July to December {start.year}"]
+                canonical = f"July through December {start.year}"
+                labels = [canonical, f"the second half of {start.year}", f"July to December {start.year}",
+                          f"the last six months of {start.year}", f"through December 31, {start.year}"]
         elif kind == "month":
             month = MONTHS[start.month - 1]
-            labels = [f"{month} {start.year}", f"the month of {month} {start.year}"]
+            canonical = f"the month of {month} {start.year}"
+            labels = [canonical, f"{month} {start.year}", f"{month} of {start.year}"]
         else:
-            labels = [f"{start.year} through {end.year}", f"{start.year} to {end.year}",
-                      f"{start.year}-{end.year}"]
-        options.append({"start": start, "end": end, "labels": labels, "kind": kind})
+            canonical = f"{start.year} through {end.year}"
+            labels = [canonical, f"{start.year} to {end.year}", f"{start.year}-{end.year}",
+                      f"the {start.year}-{end.year} period"]
+        options.append({"start": start, "end": end, "labels": labels, "kind": kind,
+                        "canonical": canonical, "alts": [x for x in labels if x != canonical]})
 
     for year in range(max(1999, anchor.year - 3), anchor.year + 1):
         add(date(year, 1, 1), date(year, 12, 31), "full", (year,))
@@ -80,8 +87,28 @@ def period_options_for_date(anchor: date, cutoff: date) -> list[dict]:
     return options
 
 
-def choose_label(option: dict, rng: random.Random) -> str:
-    return option["labels"][rng.randrange(len(option["labels"]))]
+def choose_label(option: dict, rng: random.Random, *, alternate: bool = False) -> str:
+    pool = option.get("alts") if alternate else [option.get("canonical", option["labels"][0])]
+    pool = pool or option["labels"]
+    return pool[rng.randrange(len(pool))]
+
+
+def period_option_for(start: date, end: date) -> dict:
+    """Build one canonical period option with alternate labels."""
+    if start.month == 1 and end.month == 12 and start.day == 1 and end.day == 31 and start.year == end.year:
+        return {"start": start, "end": end, "kind": "full", "canonical": f"calendar year {start.year}",
+                "labels": [f"calendar year {start.year}", f"{start.year}", f"the year {start.year}",
+                           f"January through December {start.year}", f"all of {start.year}"],
+                "alts": [f"{start.year}", f"the year {start.year}", f"January through December {start.year}",
+                         f"all of {start.year}"]}
+    if start.month == 1 and end.month == 6:
+        canonical = f"January through June {start.year}"
+    elif start.month == 7 and end.month == 12:
+        canonical = f"July through December {start.year}"
+    else:
+        canonical = f"{start.year} through {end.year}"
+    return {"start": start, "end": end, "kind": "custom", "canonical": canonical,
+            "labels": [canonical], "alts": []}
 
 
 def ref_slots(ref_pool: str, value: str | None, extra: dict | None = None) -> dict:

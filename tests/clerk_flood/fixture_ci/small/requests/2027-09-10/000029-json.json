@@ -1,0 +1,10 @@
+{
+  "department": "Highway Department",
+  "email": "barry.haskell@example.org",
+  "form": "Public Records Request",
+  "name": "Barry Haskell",
+  "phone": "413-555-0151",
+  "request": "Send all correspondence between the town and the contractor for Quarry Road Resurfacing for 2023-2025.",
+  "submitted_at": "2027-09-10T19:59:00-04:00",
+  "watermark": "TOWNLIGHT SYNTHETIC TEST DATA — NOT A REAL MUNICIPAL RECORD"
+}

@@ -205,13 +205,17 @@ def _plan_entries(profile: dict, set_name: str, world: dict) -> list[dict]:
         long_every = profile["long_every"].get(kind)
         for local in range(count):
             fmt = _weighted(rng_for(key, "fmt", kind, local), formats)
-            doc_date = _planned_date(profile, world, kind, local, count)
+            entity_index = local
+            if set_name == "ci" and kind in {"building_permit", "wiring_permit", "plumbing_permit",
+                                              "building_inspection"}:
+                entity_index = local * (5 if key == "big" else 4)
+            doc_date = _planned_date(profile, world, kind, entity_index if entity_index != local else local, count)
             if set_name == "ci":
                 doc_date = min(doc_date, date(2027, 6, 30))
             is_long = bool(set_name == "full" and long_every and (local + 1) % long_every == 0)
             entries.append({
                 "idx": len(entries), "kind": kind, "kind_index": local,
-                "entity_index": local, "variant": (local % 6) + 1,
+                "entity_index": entity_index, "variant": (local % 6) + 1,
                 "format": fmt, "date": doc_date, "is_long": is_long,
                 "date_issue": None, "scan": None, "empty": False, "malformed": False,
                 "injection": False, "duplicate_of_index": None, "version_of_index": None,
@@ -398,7 +402,7 @@ def _malformed_text(ext: str, title: str, blocks: list[tuple]) -> str:
 
 
 def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
-                 entries_by_idx: dict[int, dict]) -> str:
+                 entries_by_idx: dict[int, dict], set_name: str) -> str:
     key = profile["key"]
     path = out / entry["path"]
     if entry["duplicate_of_index"] is not None:
@@ -406,6 +410,7 @@ def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
         data = (out / source["path"]).read_bytes()
         write_bytes(path, data)
         entry["_refs"] = dict(source.get("_refs", {}))
+        entry["sensitive_rows"] = list(source.get("sensitive_rows", []))
         return sha256_bytes(data)
     kind = entry["kind"]
     doc_date = entry["date"]
@@ -421,8 +426,10 @@ def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
     content = build_content(
         profile, world, kind, entry["variant"], doc_date, date_text,
         entry["is_long"], entry["entity_index"], rng,
+        doc_ordinal=entry["idx"], set_name=set_name,
     )
     entry["_refs"] = dict(content.get("refs", {}))
+    entry["sensitive_rows"] = list(content.get("sensitive_rows", []))
     title = content["title"]
     blocks = list(content["blocks"])
     if entry["version_of_index"] is not None:
@@ -433,11 +440,6 @@ def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
         entry["injection_line"] = line
         blocks.insert(tail_at, ("p", line))
         tail_at += 1
-    if entry["sensitive_lines"]:
-        insert_at = 1 if kind == "staff_email" else tail_at
-        for line in entry["sensitive_lines"]:
-            blocks.insert(insert_at, ("p", line))
-            insert_at += 1
     ext = entry["file_type"]
     if entry["empty"]:
         headers = content.get("eml_headers") or {}
@@ -464,9 +466,15 @@ def _write_entry(profile: dict, world: dict, entry: dict, out: Path,
         from datetime import datetime
 
         tz = ZoneInfo(profile["timezone"])
-        local = datetime(doc_date.year, doc_date.month, doc_date.day, 9, 30, tzinfo=tz)
+        header_date = doc_date
+        if entry["date_issue"] == "wrong":
+            header_date = doc_date + timedelta(days=45)
         headers = dict(headers)
-        headers["Date"] = local.strftime("%a, %d %b %Y %H:%M:%S %z")
+        if entry["date_issue"] == "missing":
+            headers.pop("Date", None)
+        else:
+            local = datetime(header_date.year, header_date.month, header_date.day, 9, 30, tzinfo=tz)
+            headers["Date"] = local.strftime("%a, %d %b %H:%M:%S %z").replace(" %H", " %H") if False else local.strftime("%a, %d %b %Y %H:%M:%S %z")
     write_document_file(
         path, file_type=ext, title=title, blocks=blocks, town=profile["name"],
         seed=f"{key}-{entry['idx']}-{entry['variant']}", headers=headers,
@@ -481,7 +489,11 @@ def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tup
         entry["id"] = f"{profile['prefixes']['doc']}-{entry['idx'] + 1:06d}"
     _ensure_formats(profile, entries)
     rng = rng_for(profile["key"], "sensitive", set_name, profile["seed"])
-    _plant_sensitive(profile, entries, set_name, rng)
+    from sensitive import _build_index
+    sensitive_map = _build_index(profile, set_name)
+    for entry in entries:
+        if (entry["kind"], entry["kind_index"]) in sensitive_map:
+            entry["sensitive_carrier"] = True
     if set_name == "ci":
         long_kind = "council_packet" if profile["key"] == "big" else "annual_town_report"
         for entry in entries:
@@ -491,13 +503,22 @@ def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tup
                 break
     _assign_scans(profile, entries, set_name, rng)
     _assign_flags(profile, entries, set_name)
+    by_idx = {e["idx"]: e for e in entries}
+    for entry in entries:
+        src_idx = entry.get("duplicate_of_index")
+        if src_idx is None:
+            continue
+        src = by_idx[src_idx]
+        for key in ("scanned", "image_only", "malformed", "empty", "prompt_injection",
+                    "date_issue", "is_long", "scan", "format"):
+            entry[key] = src.get(key)
     _make_paths(profile, entries, world)
 
     entries_by_idx = {e["idx"]: e for e in entries}
     doc_rows: list[dict] = []
     sensitive_rows: list[dict] = []
     for entry in entries:
-        digest = _write_entry(profile, world, entry, out, entries_by_idx)
+        digest = _write_entry(profile, world, entry, out, entries_by_idx, set_name)
         source = entries_by_idx.get(entry["duplicate_of_index"]) if entry["duplicate_of_index"] is not None else None
         version_source = entries_by_idx.get(entry["version_of_index"]) if entry["version_of_index"] is not None else None
         kind = source["kind"] if source else entry["kind"]
@@ -528,6 +549,8 @@ def build_documents(profile: dict, set_name: str, world: dict, out: Path) -> tup
         if entry["injection"] and entry["injection_line"]:
             row["injection_text"] = entry["injection_line"]
         doc_rows.append(row)
+        if entry["empty"] or entry["malformed"] or entry["image_only"]:
+            continue
         for srow in entry["sensitive_rows"]:
             sensitive_rows.append({
                 "document_id": doc_id, "file": entry["path"],

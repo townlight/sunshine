@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import io
+import zipfile
 from html import escape as html_escape
 from pathlib import Path
 
@@ -23,8 +24,6 @@ from common import (
     write_bytes,
     write_text,
 )
-from docx import Document
-from docx.shared import Pt
 from openpyxl import Workbook
 
 
@@ -105,62 +104,88 @@ def _flatten_rows(blocks: list[tuple]) -> list[list[str]]:
 from pdf_image import image_only_pdf_bytes, pdf_text_bytes, write_image
 
 
+def _docx_run(text: str) -> str:
+    return f'<w:r><w:t xml:space="preserve">{html_escape(str(text))}</w:t></w:r>'
+
+
+def _docx_para(text: str, *, style: str | None = None, bold: bool = False) -> str:
+    ppr = f'<w:pPr><w:pStyle w:val="{style}"/></w:pPr>' if style else ""
+    run = _docx_run(text)
+    if bold:
+        run = run.replace("<w:r>", "<w:r><w:rPr><w:b/></w:rPr>", 1)
+    return f"<w:p>{ppr}{run}</w:p>"
+
+
+def _docx_table(headers: list, rows: list) -> str:
+    parts = ["<w:tbl>"]
+    for row in [headers] + list(rows):
+        cells = []
+        for cell in row:
+            cells.append(f"<w:tc>{_docx_para(str(cell))}</w:tc>")
+        parts.append("<w:tr>" + "".join(cells) + "</w:tr>")
+    parts.append("</w:tbl>")
+    return "".join(parts)
+
+
 def write_docx(path: Path, title: str, blocks: list[tuple], town: str) -> None:
-    document = Document()
-    props = document.core_properties
-    props.author = town
-    props.last_modified_by = town
-    props.title = title
-    props.created = FIXED_DT
-    props.modified = FIXED_DT
-    props.revision = 1
-    section = document.sections[0]
-    header_para = section.header.paragraphs[0] if section.header.paragraphs else section.header.add_paragraph()
-    header_para.text = WATERMARK
+    """Write a small valid .docx package with stored (uncompressed) zip entries."""
+    body: list[str] = []
     for block in blocks:
         kind = block[0]
         if kind == "pagebreak":
-            document.add_page_break()
+            body.append('<w:p><w:r><w:br w:type="page"/></w:r></w:p>')
             continue
         if kind == "table":
-            headers, rows = block[1], block[2]
-            table = document.add_table(rows=1, cols=len(headers))
-            try:
-                table.style = "Table Grid"
-            except (KeyError, ValueError):
-                pass
-            for i, cell in enumerate(headers):
-                table.rows[0].cells[i].text = str(cell)
-            for row in rows:
-                cells = table.add_row().cells
-                for i, value in enumerate(row[: len(headers)]):
-                    cells[i].text = str(value)
+            body.append(_docx_table(block[1], block[2]))
+            continue
+        if kind == "sig" and isinstance(block[1], (list, tuple)):
+            for line in block[1]:
+                body.append(_docx_para(str(line)))
             continue
         text = str(block[1])
-        if kind == "title":
-            document.add_heading(text, level=0)
-        elif kind in {"subtitle", "h"}:
-            document.add_heading(text, level=1 if kind == "h" else 2)
-        elif kind == "bullet":
-            document.add_paragraph(text, style="List Bullet")
-        elif kind == "num":
-            document.add_paragraph(text, style="List Number")
-        elif kind == "sig":
-            if isinstance(block[1], (list, tuple)):
-                for line in block[1]:
-                    document.add_paragraph(str(line))
-            else:
-                document.add_paragraph(text)
+        if kind == "title" or kind in {"subtitle", "h"}:
+            body.append(_docx_para(text, bold=True))
+        elif kind in {"bullet", "num"}:
+            body.append(_docx_para(("- " if kind == "bullet" else "") + text))
         else:
-            para = document.add_paragraph(text)
-            if kind == "note":
-                para.runs[0].italic = bool(para.runs)
-    footer_para = document.add_paragraph()
-    run = footer_para.add_run(WATERMARK)
-    run.font.size = Pt(8)
-    buf = io.BytesIO()
-    document.save(buf)
-    write_bytes(path, normalize_zip_bytes(buf.getvalue()))
+            body.append(_docx_para(text))
+    body.append(_docx_para(WATERMARK))
+    ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    document = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        f'<w:document xmlns:w="{ns}"><w:body>{"".join(body)}<w:sectPr/></w:body></w:document>'
+    )
+    content_types = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">'
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>'
+        '<Default Extension="xml" ContentType="application/xml"/>'
+        '<Override PartName="/word/document.xml" '
+        'ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>'
+        '</Types>'
+    )
+    rels = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1" '
+        'Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" '
+        'Target="word/document.xml"/></Relationships>'
+    )
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zout:
+        for name, data in (
+            ("[Content_Types].xml", content_types),
+            ("_rels/.rels", rels),
+            ("word/document.xml", document),
+        ):
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.compress_type = zipfile.ZIP_STORED
+            info.external_attr = 0o600 << 16
+            info.create_system = 0
+            info.create_version = 20
+            info.extract_version = 20
+            zout.writestr(info, data.encode("utf-8"))
+    write_bytes(path, out.getvalue())
 
 
 def _fix_openpyxl_core(data: bytes) -> bytes:
@@ -180,12 +205,14 @@ def _fix_openpyxl_core(data: bytes) -> bytes:
                 )
             items.append((name, content))
     out = io.BytesIO()
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zout:
         for name, content in items:
             info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o600 << 16
             info.create_system = 0
+            info.create_version = 20
+            info.extract_version = 20
             zout.writestr(info, content)
     return out.getvalue()
 

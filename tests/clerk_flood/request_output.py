@@ -14,21 +14,17 @@ from request_plan import TopicBook
 from writers import write_image
 
 
-def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
-                  groups: list[dict], topic_book: TopicBook, rng, tz: ZoneInfo):
-    key = profile["key"]
+def prepare_forms(profile: dict, set_name: str, specs: list[dict], rng, tz: ZoneInfo) -> None:
+    """Choose intake form and move walk-in/paper receipts into open hours before ids are assigned."""
     backlog_count = profile["backlog_count"] if set_name == "full" else profile["ci"]["backlog_count"]
-    # 10. Backlog and intake forms.
-    backlog = specs[:backlog_count]
-    backlog_ids = {spec["id"] for spec in backlog}
-    tz = ZoneInfo(profile["timezone"])
+    backlog_ids = {id(spec) for spec in specs[:backlog_count]}
     mix = profile["request_intake_mix"]
     forms = ["eml", "json", "png", "txt"]
     weights = sorted(mix)
-    form_by_id: dict[str, str] = {}
     ci_for_forms = 0
     for spec in specs:
-        if spec["id"] in backlog_ids:
+        if id(spec) in backlog_ids:
+            spec["_form"] = "backlog"
             continue
         if spec["scenario"] in {"repeat", "near_miss", "burst"} or spec["special_time"]:
             form = "eml" if rng.randrange(2) == 0 else "json"
@@ -57,7 +53,22 @@ def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
                     aligned = _align_to_open(profile, tz, aware, rng)
                     spec["dt"] = aligned.replace(tzinfo=None)
                     spec["fold"] = 0
-        form_by_id[spec["id"]] = form
+        spec["_form"] = form
+
+
+def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
+                  groups: list[dict], topic_book: TopicBook, rng, tz: ZoneInfo):
+    key = profile["key"]
+    backlog_count = profile["backlog_count"] if set_name == "full" else profile["ci"]["backlog_count"]
+    # 10. Backlog and intake forms.
+    backlog = specs[:backlog_count]
+    backlog_ids = {spec["id"] for spec in backlog}
+    tz = ZoneInfo(profile["timezone"])
+    for spec in specs:
+        form = spec.get("_form")
+        if form is None:
+            form = "eml" if rng.randrange(2) == 0 else "json"
+            spec["_form"] = form
 
     backlog_path = out / "requests" / "backlog.csv"
     backlog_rows = [[WATERMARK], ["Date Received", "Name", "Contact", "Request", "Notes"]]
@@ -89,7 +100,7 @@ def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
             backlog_row = spec["backlog_row"]
         else:
             backlog_row = None
-            form = form_by_id[spec["id"]]
+            form = spec["_form"]
             ext = {"eml": "eml", "json": "json", "png": "png", "txt": "txt"}[form]
             rel = f"requests/{aware.date().isoformat()}/{position:06d}-{form}.{ext}"
             intake_file = rel
@@ -152,6 +163,9 @@ def write_outputs(out: Path, profile: dict, set_name: str, specs: list[dict],
             "clear": bool(spec["clear"]), "topic": spec["topic"], "subject": spec["subject"],
             "burst_id": spec.get("burst_id"), "flags": flags,
             "requested_period": ([period[0].isoformat(), period[1].isoformat()] if period else None),
+            "period_label": spec.get("_period_label"),
+            "thing": spec.get("_thing"),
+            "answer_queries": spec.get("_answer_queries", []),
             "verbatim_copy_of": spec.get("verbatim_copy_of"),
         }
         for optional in ("commercial", "own_record", "disability_ai", "angry", "abusive",

@@ -4,6 +4,8 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 from common import date_str, rng_for, slugify
 from docbuild import entity_for
 
@@ -15,9 +17,13 @@ def _descriptor(profile: dict, entry: dict, world: dict) -> tuple[str, str]:
                      entry["date"])
     d = entry["date"]
     key = profile["key"]
+    if entry.get("date_issue") == "missing":
+        d = None
+    elif entry.get("date_issue") == "wrong":
+        d = d + timedelta(days=45)
     if key == "small":
-        style = ["us", "us_dash", "iso", "abbr", "compact"][(entry["kind_index"] + entry["variant"]) % 5]
-        ds = date_str(d, style)
+        style = ["us_dash", "us_dash", "iso", "abbr", "compact"][(entry["kind_index"] + entry["variant"]) % 5]
+        ds = date_str(d, style) if d is not None else "undated"
         if kind == "town_meeting_warrant":
             word = "ATM" if entry["kind_index"] % 2 == 0 else "STM"
             return f"{word} Warrant {ds}", f"{word.lower()}-warrant-{ds}"
@@ -40,7 +46,7 @@ def _descriptor(profile: dict, entry: dict, world: dict) -> tuple[str, str]:
         if "permit" in ent:
             return f"permit {ent['permit']} {ds}", str(ent["permit"])
         return f"{kind.replace('_', ' ')} {ds}", f"{kind}-{entry['kind_index']}"
-    ds = date_str(d, "iso")
+    ds = date_str(d, "iso") if d is not None else "undated"
     if kind in {"council_agenda", "council_minutes"}:
         return f"{kind.replace('_', ' ')} {ds}", f"{kind}-{ds}"
     if kind == "council_packet":
@@ -62,6 +68,7 @@ def _make_paths(profile: dict, entries: list[dict], world: dict) -> None:
     by_idx = {e["idx"]: e for e in entries}
     for entry in entries:
         stem, _ = _descriptor(profile, entry, world)
+        stem = stem.replace("/", "-").replace("\\", "-")
         dept = profile["kind_departments"][entry["kind"]]
         if entry["duplicate_of_index"] is not None:
             source = by_idx[entry["duplicate_of_index"]]

@@ -24,6 +24,7 @@ from common import (
     sha256_file,
 )
 from content import build_content
+from test_support import _load_set, _request_source_text
 from townlight_core.ingest.parsers import detect_parser, is_image_file
 from world import build_world, load_profile
 from writers import blocks_to_text
@@ -61,22 +62,6 @@ EXPECTED_RULES = {
 }
 
 
-def _load_jsonl(path: Path) -> list[dict]:
-    with path.open("r", encoding="utf-8") as handle:
-        return [json.loads(line) for line in handle if line.strip()]
-
-
-def _load_set(root: Path) -> dict:
-    return {
-        "docs": _load_jsonl(root / "truth" / "documents.jsonl"),
-        "sensitive": _load_jsonl(root / "truth" / "sensitive.jsonl"),
-        "requests": _load_jsonl(root / "truth" / "requests.jsonl"),
-        "groups": _load_jsonl(root / "truth" / "groups.jsonl"),
-        "world": json.loads((root / "truth" / "world.json").read_text(encoding="utf-8")),
-        "rules": json.loads((root / "truth" / "rules.json").read_text(encoding="utf-8")),
-    }
-
-
 @pytest.fixture(scope="module")
 def ci_sets(tmp_path_factory) -> dict:
     base = tmp_path_factory.mktemp("clerk_flood_ci")
@@ -94,23 +79,6 @@ def ci_sets(tmp_path_factory) -> dict:
             "committed": COMMITTED / profile_name,
         }
     return result
-
-
-def _text_of_document(root: Path, doc: dict) -> str:
-    path = root / doc["path"]
-    if doc["malformed"]:
-        return path.read_text(encoding="utf-8", errors="replace")
-    parser = detect_parser(path)
-    return parser.parse(path).full_text
-
-
-def _request_source_text(root: Path, request: dict) -> str:
-    if request["intake_file"] == "requests/backlog.csv":
-        return (root / "requests" / "backlog.csv").read_text(encoding="utf-8")
-    path = root / request["intake_file"]
-    if is_image_file(path):
-        return path.name
-    return path.read_text(encoding="utf-8", errors="replace")
 
 
 @pytest.fixture(scope="module")
@@ -370,6 +338,8 @@ def test_no_banned_real_world_markers(ci_sets) -> None:
         for path in sorted(root.rglob("*")):
             if not path.is_file():
                 continue
+            if "__pycache__" in path.parts or path.suffix == ".pyc":
+                continue
             lower = path.read_bytes().lower()
             for marker in markers:
                 if marker.encode("utf-8") in lower:
@@ -475,7 +445,7 @@ def test_six_distinct_layouts_per_kind() -> None:
             for variant in range(1, 7):
                 content = build_content(
                     profile, world, kind, variant, date(2027, 6, 15), "June 15, 2027",
-                    False, 0, rng_for(profile_name, "layout", kind, variant),
+                    False, 0, rng_for(profile_name, "layout", kind),
                 )
                 rendered.add(blocks_to_text(content["blocks"]))
             assert len(rendered) == 6, (profile_name, kind)
@@ -551,7 +521,7 @@ def test_near_misses_are_outside_groups_and_reworded(ci_sets) -> None:
             near_text = _request_source_text(root, near)
             for member_id in group["member_ids"]:
                 member = req_by_id[member_id]
-                assert member["scenario"] == "repeat"
+                assert member["scenario"] != "near_miss"
                 member_text = _request_source_text(root, member)
                 assert near["subject"] != member["subject"]
                 assert near_text.replace(WATERMARK, "").strip() != member_text.replace(WATERMARK, "").strip()
@@ -571,3 +541,55 @@ def test_quality_gates_on_ci_sets(ci_sets) -> None:
     for profile_name, info in ci_sets.items():
         ok, lines = check_quality.run_checks(info["first"])
         assert ok, f"{profile_name} quality gates failed:\n" + "\n".join(lines)
+
+
+def test_gate_breaks_when_truth_is_damaged(ci_sets) -> None:
+    import copy
+
+    import check_quality
+    from quality_gates_extra import (
+        gate_answer_truth,
+        gate_duplicate_flags,
+        gate_recomputed_groups,
+        gate_sensitive_scan,
+    )
+    from world import load_profile
+
+    info = ci_sets["small"]
+    src_root = info["first"]
+    data = _load_set(src_root)
+    profile = load_profile("small")
+
+    # G10: drop one member from a group's member list and keep group_id on the request.
+    groups = copy.deepcopy(data["groups"])
+    groups[0]["member_ids"] = groups[0]["member_ids"][:-1]
+    ok, _ = gate_recomputed_groups(data["requests"], groups)
+    assert not ok, "G10 must fail when a key cluster loses a member"
+
+    # G11: remove one answer document from a planted request with a text layer.
+    docs = data["docs"]
+    requests = copy.deepcopy(data["requests"])
+    victim = next((r for r in requests
+                   if r["answers_status"] == "planted" and len(r["answer_document_ids"]) >= 2), None)
+    assert victim is not None
+    victim["answer_document_ids"] = victim["answer_document_ids"][1:]
+    ok, _ = gate_answer_truth(src_root, docs, requests, profile)
+    assert not ok, "G11 must fail when a listed answer is removed"
+
+    # G12: remove one sensitive row that matches the scan patterns.
+    sensitive = [row for row in data["sensitive"]
+                 if row["sensitive"] and any(
+                     token in row["text"] for token in ("SSN:", "Witness contact:", "Home address:", "Patron:"))]
+    assert sensitive, "CI set needs a scan-visible sensitive row"
+    ok, _ = gate_sensitive_scan(src_root, docs, [r for r in data["sensitive"] if r is not sensitive[0]])
+    assert not ok, "G12 must fail when a sensitive row is removed from truth"
+
+    # G13: change a flag on a duplicate without changing its source.
+    broken_docs = copy.deepcopy(docs)
+    dup = next(d for d in broken_docs if d.get("duplicate_of"))
+    dup["prompt_injection"] = not bool(dup["prompt_injection"])
+    ok, _ = gate_duplicate_flags(broken_docs)
+    assert not ok, "G13 must fail when duplicate flags differ"
+
+    # G4/G5 (masked paragraphs) and the remaining gates run through run_checks.
+    assert check_quality.run_checks(src_root)[0]

@@ -11,7 +11,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>
 endobj
 4 0 obj
-<< /Length 2142 >>
+<< /Length 2073 >>
 stream
 BT
 /F2 15.0 Tf 1 0 0 1 54 742.0 Tm (Assessor Property Card: 41 Mill Street) Tj
@@ -28,19 +28,18 @@ BT
 /F1 10.0 Tf 1 0 0 1 54 574.6 Tm (margin of the card. The property is enrolled in the current use program for forest land and the) Tj
 /F1 10.0 Tf 1 0 0 1 54 561.2 Tm (acreage was verified.) Tj
 /F2 9.5 Tf 1 0 0 1 54 543.8 Tm (Year | Land value | Building value | Total) Tj
-/F1 9.5 Tf 1 0 0 1 54 531.3 Tm (2024 | $150,800.00 | $195,925.00 | $332,350.00) Tj
-/F1 9.5 Tf 1 0 0 1 54 518.8 Tm (2025 | $105,400.00 | $159,625.00 | $170,425.00) Tj
-/F1 9.5 Tf 1 0 0 1 54 506.3 Tm (2026 | $139,800.00 | $159,150.00 | $235,775.00) Tj
-/F1 9.5 Tf 1 0 0 1 54 493.8 Tm (2027 | $59,525.00 | $75,150.00 | $159,775.00) Tj
-/F1 10.0 Tf 1 0 0 1 54 477.3 Tm (Card note dated 20 Jan 2024: An inspection of the exterior found the condition rating should) Tj
-/F1 10.0 Tf 1 0 0 1 54 463.9 Tm (move from fair to average. The owner sent photographs of the new siding and the building) Tj
-/F1 10.0 Tf 1 0 0 1 54 450.5 Tm (description was amended.) Tj
-/F1 10.0 Tf 1 0 0 1 54 433.1 Tm (SSN: 900-31-4482) Tj
-/F1 10.0 Tf 1 0 0 1 54 415.7 Tm (Respectfully submitted,) Tj
-/F1 10.0 Tf 1 0 0 1 54 388.9 Tm (Ruth Ames) Tj
-/F1 10.0 Tf 1 0 0 1 54 375.5 Tm (Assessor) Tj
-/F1 10.0 Tf 1 0 0 1 54 362.1 Tm (Town of Quarry Brook) Tj
-/F1 10.0 Tf 1 0 0 1 54 348.7 Tm (assessors@quarrybrook.example) Tj
+/F1 9.5 Tf 1 0 0 1 54 531.3 Tm (2024 | $105,400.00 | $159,625.00 | $170,425.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 518.8 Tm (2025 | $139,800.00 | $159,150.00 | $235,775.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 506.3 Tm (2026 | $59,525.00 | $75,150.00 | $159,775.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 493.8 Tm (2027 | $103,900.00 | $77,850.00 | $339,825.00) Tj
+/F1 10.0 Tf 1 0 0 1 54 477.3 Tm (Card note dated 20 Jan 2024: A barn on the property was removed and the outbuilding value was) Tj
+/F1 10.0 Tf 1 0 0 1 54 463.9 Tm (taken off the card. The abatement application was filed with the board and a hearing date was) Tj
+/F1 10.0 Tf 1 0 0 1 54 450.5 Tm (set.) Tj
+/F1 10.0 Tf 1 0 0 1 54 433.1 Tm (Respectfully submitted,) Tj
+/F1 10.0 Tf 1 0 0 1 54 406.3 Tm (Ruth Ames) Tj
+/F1 10.0 Tf 1 0 0 1 54 392.9 Tm (Assessor) Tj
+/F1 10.0 Tf 1 0 0 1 54 379.5 Tm (Town of Quarry Brook) Tj
+/F1 10.0 Tf 1 0 0 1 54 366.1 Tm (assessors@quarrybrook.example) Tj
 ET
 BT
 /F1 7.5 Tf 1 0 0 1 54 38 Tm (TOWNLIGHT SYNTHETIC TEST DATA \227 NOT A REAL MUNICIPAL RECORD) Tj
@@ -61,10 +60,10 @@ xref
 0000000127 00000 n 
 0000000184 00000 n 
 0000000320 00000 n 
-0000002513 00000 n 
-0000002610 00000 n 
+0000002444 00000 n 
+0000002541 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-2712
+2643
 %%EOF

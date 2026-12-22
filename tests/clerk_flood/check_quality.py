@@ -14,7 +14,7 @@ from __future__ import annotations
 import json
 import re
 import sys
-from collections import Counter, defaultdict
+from collections import Counter
 from datetime import date, datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo
@@ -194,75 +194,15 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
            f"their true date (0 allowed), checked {checked_docs} docs"
            + (f"; first={violations[:3]}" if violations else ""))
 
-    # Gate 4: masked body clones.
-    mask_for_clone = mask
-    text_docs = [d for d in docs
-                 if not d.get("empty") and not d.get("malformed") and not d.get("image_only")
-                 and not d.get("duplicate_of") and not d.get("version_of")
-                 and (root / d["path"]).suffix.lower() not in IMAGE_EXTS]
-    by_kind: dict[str, list[dict]] = defaultdict(list)
-    for doc in text_docs:
-        by_kind[doc["kind"]].append(doc)
-    worst_clone = 0.0
-    worst_clone_kind = ""
-    clone_detail = []
-    for kind, items in sorted(by_kind.items()):
-        if len(items) < 50:
-            continue
-        counts: Counter[str] = Counter()
-        for doc in items:
-            counts[mask_for_clone(doc_text(doc))] += 1
-        top = counts.most_common(1)[0][1] if counts else 0
-        frac = top / len(items)
-        clone_detail.append((kind, round(frac, 3), len(items)))
-        if frac > worst_clone:
-            worst_clone = frac
-            worst_clone_kind = kind
-    ok4 = worst_clone <= 0.05
-    report("gate4_masked_clones", ok4,
-           f"worst kind {worst_clone_kind or 'none'} max masked body share={worst_clone:.3f} (<=0.05); "
-           f"kinds={sorted(clone_detail, key=lambda x: -x[1])[:5]}")
-
-    # Gate 5: length and paragraph repetition.
-    all_lengths = []
-    long_lengths = []
-    for doc in text_docs:
-        text = doc_text(doc)
-        length = len(text.strip())
-        all_lengths.append(length)
-        if doc["kind"] in LONG_KINDS:
-            long_lengths.append(length)
-    median_long = _median(long_lengths)
-    all_sorted = sorted(all_lengths)
-    p90 = all_sorted[round(0.9 * (len(all_sorted) - 1))] if all_sorted else 0
-    para_violations = []
-    for kind, items in sorted(by_kind.items()):
-        if len(items) < 2:
-            continue
-        para_docs: dict[str, int] = Counter()
-        for doc in items:
-            text = doc_text(doc)
-            paras = {p.strip() for p in re.split(r"\n\s*\n", text) if len(p.strip()) > 200}
-            if kind in {"contract", "bid_package"}:
-                paras = {p for p in paras if p not in STANDARD_CLAUSES}
-            for para in paras:
-                para_docs[para] += 1
-        if not para_docs:
-            continue
-        repeated = [(p, c) for p, c in para_docs.items() if c >= 2]
-        if not repeated:
-            continue
-        top_para, top_count = max(repeated, key=lambda pair: pair[1])
-        frac = top_count / len(items)
-        if frac > 0.03:
-            para_violations.append((kind, round(frac, 3), top_count, len(items), top_para[:70]))
-    ok5 = median_long >= 2500 and p90 >= 6000 and not para_violations
-    report("gate5_length_and_paragraphs", ok5,
-           f"median long-form text={median_long:.0f} (>=2500), overall p90={p90} (>=6000), "
-           f"paragraph repeats>3% of kind={len(para_violations)}"
-           + (f"; first={para_violations[:3]}" if para_violations else ""))
+    # Gate 4/5 (replaces both): masked paragraph repeats.
+    from quality_gates_extra import gate_masked_paragraphs
+    ok4, detail4 = gate_masked_paragraphs(root, docs, world, mask)
+    report("gate4_masked_paragraphs", ok4, detail4)
 
     # Gate 6: every text-type document is at least 150 characters.
+    text_docs = [d for d in docs
+                 if not d.get("empty") and not d.get("malformed") and not d.get("image_only")
+                 and (root / d["path"]).suffix.lower() not in IMAGE_EXTS]
     short_docs = []
     for doc in text_docs:
         length = len(doc_text(doc).strip())
@@ -426,6 +366,30 @@ def run_checks(root: Path) -> tuple[bool, list[str]]:
     report("gate8_groups_and_truth", ok8,
            f"group sizes top={sizes[:8]} issues={size_issues[:3]}, "
            f"answers_status issues={status_issues[:3]}")
+
+    # Gates 10-15: recomputed groups, answer truth, sensitive scan, duplicate flags,
+    # wording variety and path/time order.
+    from quality_gates_extra import (
+        gate_answer_truth,
+        gate_duplicate_flags,
+        gate_paths_and_order,
+        gate_recomputed_groups,
+        gate_sensitive_scan,
+        gate_wording_variety,
+    )
+    ok10, detail10 = gate_recomputed_groups(requests, groups)
+    report("gate10_recomputed_groups", ok10, detail10)
+    sensitive = _load_jsonl(root / "truth" / "sensitive.jsonl")
+    ok11, detail11 = gate_answer_truth(root, docs, requests, profile)
+    report("gate11_answer_truth", ok11, detail11)
+    ok12, detail12 = gate_sensitive_scan(root, docs, sensitive)
+    report("gate12_sensitive_scan", ok12, detail12)
+    ok13, detail13 = gate_duplicate_flags(docs)
+    report("gate13_duplicate_flags", ok13, detail13)
+    ok14, detail14 = gate_wording_variety(root, requests, groups)
+    report("gate14_wording_variety", ok14, detail14)
+    ok15, detail15 = gate_paths_and_order(root, docs, requests)
+    report("gate15_paths_and_order", ok15, detail15)
 
     # Gate 9: old tests cover the rest; nothing to measure here.
     lines.append("gate9_old_tests: covered by pytest tests/clerk_flood/test_clerk_flood.py")

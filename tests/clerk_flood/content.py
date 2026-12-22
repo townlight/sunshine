@@ -9,15 +9,13 @@ from datetime import date
 
 from docbuild import department_for, entity_for
 from layouts_a import (
-    build_agenda,
     build_minutes,
     build_ordinance,
-    build_packet,
     build_warrant,
 )
 from layouts_b import build_enforcement, build_inspection, build_land, build_permit
+from layouts_budget import build_budget_register
 from layouts_c import (
-    build_budget_register,
     build_contract_bid,
     build_election_filing,
     build_invoice,
@@ -42,6 +40,7 @@ from layouts_f import (
     build_legal,
     build_library,
 )
+from layouts_meeting import build_agenda, build_packet
 
 AGENDA_KINDS = {"council_agenda", "board_agenda", "selectboard_agenda"}
 MINUTES_KINDS = {"council_minutes", "board_minutes", "selectboard_minutes", "town_meeting_minutes"}
@@ -116,6 +115,8 @@ def build_content(
     is_long: bool,
     index: int,
     rng: random.Random,
+    doc_ordinal: int | None = None,
+    set_name: str = "full",
 ) -> dict:
     ent = entity_for(kind, world, index, rng, doc_date)
     if kind in ALIASES:
@@ -139,6 +140,7 @@ def build_content(
         "town": profile["name"],
         "short": profile["short_name"],
         "state": profile["state"],
+        "sensitive_rows": [],
     }
     if kind in AGENDA_KINDS:
         title, blocks = build_agenda(ctx)
@@ -197,6 +199,13 @@ def build_content(
     else:
         raise ValueError(f"no layout for kind: {kind}")
 
+    from sensitive import plant_sensitive, register_public_emails
+    ctx["blocks"] = blocks
+    plant_sensitive(ctx, set_name, doc_ordinal)
+    existing = {row["text"].lower() for row in ctx["sensitive_rows"]}
+    email_rows = register_public_emails(blocks, profile, existing)
+    ctx["sensitive_rows"].extend(email_rows)
+    sensitive_rows = list(ctx["sensitive_rows"])
     refs: dict[str, str] = {}
     for key in REF_KEYS:
         if key in ent and isinstance(ent[key], (str, int)):
@@ -210,4 +219,5 @@ def build_content(
         "refs": refs,
         "eml_headers": ctx.get("eml_headers"),
         "attachment": ctx.get("attachment"),
+        "sensitive_rows": sensitive_rows,
     }

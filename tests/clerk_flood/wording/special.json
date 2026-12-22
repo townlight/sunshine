@@ -85,10 +85,24 @@
     "Whoever is in charge here should quit. Send {ref_phrase} for {period} and stop wasting my time."
   ],
   "multi": [
-    "I request records from two offices regarding {address} for {period}: the building permit and inspection file from the building office, and any emails between the town and {vendor} about permit {permit}. Part of this may be public and part may be withheld.",
-    "This request goes to both the {dept_a} and the {dept_b}. I seek the permit and inspection records for {address} for {period}, and any related correspondence. Some of the records may be public and some may contain private information that can be withheld.",
-    "Please provide the building permit and inspection records for {address} for {period}. I understand that this may involve records held by the {dept_a} and the {dept_b} and that some parts may be exempt.",
-    "I am requesting records from the {dept_a} and the {dept_b} about the property at {address} for {period}. Please have each office respond separately if needed.",
-    "To both offices: I request the permit and inspection file for {address} for {period}, and also any correspondence between the two offices about it. I expect part of this to be public and part private."
+    "Please send the building permit and inspection records for {address} covering {period}. I understand the file may be held by the {dept_a} and the {dept_b}, and that some parts may be public and some private.",
+    "This request goes to both the {dept_a} and the {dept_b}. I seek all building permits and inspection reports for {address} during {period}. Some records may contain private information that can be withheld.",
+    "I am requesting records from the {dept_a} and the {dept_b} about {address} for {period}: permits, plan review notes and inspection records for the property. Please have each office respond separately if needed.",
+    "To both offices: I request the permit and inspection file for {address} for {period}. I expect part of this to be public and part private.",
+    "Under the public records law I ask the {dept_a} and the {dept_b} for all permits and inspection records for {address} during {period}."
+  ],
+  "multi_big": [
+    "Please send the building permit and inspection records for {address} covering {period}. I understand the file may be held by the {dept_a} and the {dept_b}, and that some parts may be public and some private.",
+    "This request goes to both the {dept_a} and the {dept_b}. I seek all building permits and inspection reports for {address} during {period}. Some records may contain private information that can be withheld.",
+    "I am requesting records from the {dept_a} and the {dept_b} about {address} for {period}: permits, plan review notes and inspection records for the property. Please have each office respond separately if needed.",
+    "To both offices: I request the permit and inspection file for {address} for {period}. I expect part of this to be public and part private.",
+    "Under the public records law I ask the {dept_a} and the {dept_b} for all permits and inspection records for {address} during {period}."
+  ],
+  "multi_small": [
+    "Please send the highway project file and all invoices for {project} covering {period}. I understand the records may be held by the {dept_a} and the {dept_b}, and that some parts may be private.",
+    "This request goes to both the {dept_a} and the {dept_b}. I seek the road project file, inspection notes and invoices for {project} during {period}.",
+    "I am requesting records from the {dept_a} and the {dept_b} about {project} for {period}: the project file and any invoices paid for the work. Please have each office respond separately if needed.",
+    "To both offices: I request the project file for {project} for {period}, together with the invoices for the road work. Part of this may be public and part private.",
+    "Under the public records law I ask the {dept_a} and the {dept_b} for the project file and payment records for {project} during {period}."
   ]
 }

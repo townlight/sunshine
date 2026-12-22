@@ -23,13 +23,32 @@ if str(HERE) not in sys.path:
     sys.path.insert(0, str(HERE))
 
 from documents import build_documents
-from requests import build_requests
+from request_builder import build_requests
 from truth import write_truth
 from world import build_world, load_profile
 
+MARKER_NAME = ".clerk-flood-set"
+
 
 def _tree_bytes(root: Path) -> int:
-    return sum(p.stat().st_size for p in root.rglob("*") if p.is_file())
+    files = [p for p in root.rglob("*") if p.is_file()]
+    files.sort(key=lambda p: p.relative_to(root).as_posix())
+    return sum(p.stat().st_size for p in files)
+
+
+def _prepare_out(out: Path) -> None:
+    if not out.exists():
+        out.mkdir(parents=True)
+        return
+    if not out.is_dir():
+        raise SystemExit(f"refusing to overwrite {out}: not a directory")
+    entries = list(out.iterdir())
+    if entries and not (out / MARKER_NAME).is_file():
+        raise SystemExit(
+            f"refusing to delete {out}: it is not empty and has no {MARKER_NAME} marker from this tool"
+        )
+    shutil.rmtree(out)
+    out.mkdir(parents=True)
 
 
 def build(profile_name: str, set_name: str, out: Path) -> dict:
@@ -47,9 +66,8 @@ def build(profile_name: str, set_name: str, out: Path) -> dict:
         if sum(profile["scenario_counts"].values()) != profile["requests_total"]:
             raise ValueError("scenario counts do not sum to requests_total")
     started = time.perf_counter()
-    if out.exists():
-        shutil.rmtree(out)
-    out.mkdir(parents=True)
+    _prepare_out(out)
+    (out / MARKER_NAME).write_text("clerk flood synthetic data set\n", encoding="utf-8", newline="\n")
     world = build_world(profile)
     doc_rows, sensitive_rows = build_documents(profile, set_name, world, out)
     request_rows, group_rows, _senders = build_requests(profile, set_name, world, doc_rows, out)
@@ -66,6 +84,29 @@ def build(profile_name: str, set_name: str, out: Path) -> dict:
     }
 
 
+def _generator_versions() -> dict:
+    import platform
+    from importlib import metadata
+
+    def ver(name: str) -> str:
+        try:
+            return metadata.version(name)
+        except metadata.PackageNotFoundError:
+            return "unknown"
+
+    import docx  # noqa: F401
+    import openpyxl
+    import PIL
+
+    return {
+        "python": platform.python_version(),
+        "Pillow": PIL.__version__,
+        "openpyxl": openpyxl.__version__,
+        "python_docx": ver("python-docx"),
+        "townlight_core": ver("townlight_core"),
+    }
+
+
 def _update_full_manifests(path: Path, stats: dict) -> None:
     if path.exists():
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -75,6 +116,7 @@ def _update_full_manifests(path: Path, stats: dict) -> None:
         "documents": stats["documents"],
         "requests": stats["requests"],
         "manifest_sha256": stats["manifest_sha256"],
+        "versions": _generator_versions(),
     }
     ordered = {key: data[key] for key in sorted(data)}
     path.parent.mkdir(parents=True, exist_ok=True)

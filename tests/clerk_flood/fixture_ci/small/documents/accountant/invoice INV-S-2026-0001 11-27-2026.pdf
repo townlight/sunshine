@@ -11,7 +11,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>
 endobj
 4 0 obj
-<< /Length 1699 >>
+<< /Length 1766 >>
 stream
 BT
 /F2 15.0 Tf 1 0 0 1 54 742.0 Tm (Invoice INV-S-2026-0001) Tj
@@ -24,18 +24,19 @@ BT
 /F1 10.0 Tf 1 0 0 1 54 620.3 Tm (Email: office@pineridgepaving.example) Tj
 /F1 10.0 Tf 1 0 0 1 54 606.9 Tm (Phone: 413-555-0128) Tj
 /F2 9.5 Tf 1 0 0 1 54 589.5 Tm (Description | Amount) Tj
-/F1 9.5 Tf 1 0 0 1 54 577.0 Tm (Asphalt tack coat and paving materials for Brookside Drive Culvert Repair | $5,275.00) Tj
-/F1 9.5 Tf 1 0 0 1 54 564.5 Tm (Ductile iron pipe and gaskets | $6,650.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 577.0 Tm (Asphalt tack coat and paving materials for Brookside Drive Culvert Repair | $17,325.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 564.5 Tm (Meter test fee | $525.00) Tj
 /F1 9.5 Tf 1 0 0 1 54 552.0 Tm (Tax | $0.00) Tj
 /F1 9.5 Tf 1 0 0 1 54 539.5 Tm (Total due | $37,325.00) Tj
 /F1 10.0 Tf 1 0 0 1 54 523.0 Tm (Please reference invoice INV-S-2026-0001 and PO PO-S-2026-0001 issued on 11-27-2026. Payment) Tj
-/F1 10.0 Tf 1 0 0 1 54 509.6 Tm (terms are net 30. The vendor requests a remittance advice with the payment so the account can be) Tj
-/F1 10.0 Tf 1 0 0 1 54 496.2 Tm (credited correctly.) Tj
+/F1 10.0 Tf 1 0 0 1 54 509.6 Tm (terms are net 30. The invoice includes the approved change order and the credit for unused) Tj
+/F1 10.0 Tf 1 0 0 1 54 496.2 Tm (material.) Tj
 /F1 10.0 Tf 1 0 0 1 54 478.8 Tm (Respectfully submitted,) Tj
 /F1 10.0 Tf 1 0 0 1 54 452.0 Tm (Lynne Sato) Tj
 /F1 10.0 Tf 1 0 0 1 54 438.6 Tm (Accountant) Tj
 /F1 10.0 Tf 1 0 0 1 54 425.2 Tm (Town of Quarry Brook) Tj
 /F1 10.0 Tf 1 0 0 1 54 411.8 Tm (accountant@quarrybrook.example) Tj
+/F1 10.0 Tf 1 0 0 1 54 390.4 Tm (Attached batch sheet: Proprietary mix design: $42.74 per ton.) Tj
 ET
 BT
 /F1 7.5 Tf 1 0 0 1 54 38 Tm (TOWNLIGHT SYNTHETIC TEST DATA \227 NOT A REAL MUNICIPAL RECORD) Tj
@@ -56,10 +57,10 @@ xref
 0000000127 00000 n 
 0000000184 00000 n 
 0000000320 00000 n 
-0000002070 00000 n 
-0000002167 00000 n 
+0000002137 00000 n 
+0000002234 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-2269
+2336
 %%EOF

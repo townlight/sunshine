@@ -21,8 +21,12 @@ def pick(rng: random.Random, options: list[str]) -> str:
 
 
 def pick_many(rng: random.Random, options: list[str], count: int) -> list[str]:
-    start = rng.randrange(len(options))
-    return [options[(start + i) % len(options)] for i in range(count)]
+    if count <= len(options):
+        return rng.sample(options, count)
+    result = list(options)
+    while len(result) < count:
+        result.extend(options)
+    return result[:count]
 
 
 MEETING_OPENERS = [
@@ -237,7 +241,7 @@ POLICE_NARRATIVE_BITS = [
     "The officer checked the area and noted that the gate was open and a light was on inside the side window.",
     "A neighbor provided a statement and said they saw a vehicle leave toward {street} shortly before the call.",
     "The officer photographed the damaged section and collected two pieces of mail as evidence for the report.",
-    "The reporting party declined medical transport and signed a short statement before the officer cleared the scene.",
+    "The reporting party declined ambulance transport and signed a short statement before the officer cleared the scene.",
     "The officer located the person described a few blocks away and confirmed the identification with the dispatcher.",
     "The officer issued a written warning and explained the process for filing a complaint with the court.",
     "A witness gave a phone number and asked that the contact information be kept out of the public copy of the report.",
@@ -272,11 +276,11 @@ HOUSING_NOTES = [
 LIBRARY_NOTES = [
     "The event drew a full room and the sign-in sheet was filed with the program report.",
     "The trustee packet included the circulation summary and the budget request for the coming year.",
-    "A patron asked for large print books and the librarian noted the request for the next order.",
+    "A visitor asked for large print books and the librarian noted the request for the next order.",
     "The meeting room was booked for the book sale and the friends group brought in two tables.",
     "The historical collection received a box of photographs and the item was logged in the finding aid.",
     "The summer reading program used the side lawn and the staff set out extra chairs.",
-    "A patron reported a damaged book and the item was withdrawn from the shelf list.",
+    "A borrower reported a damaged book and the item was withdrawn from the shelf list.",
     "The board discussed the roof repair and asked the librarian to get two more estimates.",
 ]
 UTILITY_NOTES = [

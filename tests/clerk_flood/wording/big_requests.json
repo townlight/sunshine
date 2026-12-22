@@ -735,7 +735,7 @@
       "subject": ""
     },
     {
-      "text": "Hi, I drive {project} every day. Please send the engineering study and contract records for {period}, and any updates given to the council.",
+      "text": "Hi, I drive along {street} every day. Please send the engineering study and contract records for {period}, and any updates given to the council.",
       "subject": "question"
     },
     {
@@ -775,7 +775,7 @@
       "subject": "records request"
     },
     {
-      "text": "I live near {project}. Send the engineering reports, contract terms and council progress updates for {period}.",
+      "text": "I live near the work on {street}. Send the engineering reports, contract terms and council progress updates for {period}.",
       "subject": "neighbor"
     },
     {
@@ -1191,11 +1191,11 @@
   ],
   "water_main": [
     {
-      "text": "Please send the construction drawings list, inspection logs, invoices and resident notices for the water main work on {project} covering {period}.",
+      "text": "Please send the construction drawings list, inspection logs, invoices and resident notices for the water main work on {street} covering {period}.",
       "subject": "water main"
     },
     {
-      "text": "I request all records for the water main project {project} for {period}: drawings, inspection logs, invoices and notices to residents.",
+      "text": "I request all records for the water main project on {street} for {period}: drawings, inspection logs, invoices and notices to residents.",
       "subject": ""
     },
     {
@@ -1207,11 +1207,11 @@
       "subject": "FOIA"
     },
     {
-      "text": "As a reporter I need the water main records for {project} for {period}: inspection logs, invoices and notices.",
+      "text": "As a reporter I need the water main records for the work on {street} for {period}: inspection logs, invoices and notices.",
       "subject": "press"
     },
     {
-      "text": "Hi, our water was shut off during the work on {project}. Please send the resident notices, inspection logs and invoices for {period}.",
+      "text": "Hi, our water was shut off during the work on {street}. Please send the resident notices, inspection logs and invoices for {period}.",
       "subject": "resident"
     },
     {
@@ -1219,7 +1219,7 @@
       "subject": "request"
     },
     {
-      "text": "Please produce the contract, inspection logs, invoices and resident notices for {project} dated during {period}.",
+      "text": "Please produce the contract, inspection logs, invoices and resident notices for {project} during {period}.",
       "subject": "records"
     },
     {
@@ -1227,11 +1227,11 @@
       "subject": "contractor"
     },
     {
-      "text": "can you send me the water main invoices and inspection logs for {project} from {period}? i want to see the change orders",
+      "text": "can you send me the water main invoices and inspection logs for the work on {street} from {period}? i want to see the change orders",
       "subject": "water main cost"
     },
     {
-      "text": "I need the complete file for the water main work on {project} covering {period}: drawings, inspection log, invoices and notices.",
+      "text": "I need the complete file for the water main work on {street} covering {period}: drawings, inspection log, invoices and notices.",
       "subject": "project file"
     },
     {
@@ -1245,6 +1245,206 @@
     {
       "text": "Request for construction drawings, inspection logs, invoices and notices for {project} for {period}.",
       "subject": "records request"
+    },
+    {
+      "text": "Who is paying for the pipe crew on {street}? I want the invoices and the contract.",
+      "subject": "Alder Street bills"
+    },
+    {
+      "text": "My driveway was torn up all summer. Please send the inspection reports and the resident notices about the water main job.",
+      "subject": "driveway damage"
+    },
+    {
+      "text": "Every time they shut the water off nobody warns us. I need copies of the notices sent to homes on {street}.",
+      "subject": ""
+    },
+    {
+      "text": "Please email the change orders and payment records for the water line replacement near my house.",
+      "subject": "water line change orders"
+    },
+    {
+      "text": "How much is the city paying the contractor for the {street} water main? Send the invoices and the bid tab.",
+      "subject": "cost question"
+    },
+    {
+      "text": "I run the bakery on the corner. The crew flooded our sidewalk. Please provide the inspection log and any complaints about the work.",
+      "subject": "sidewalk flooding"
+    },
+    {
+      "text": "Request: all emails, notices and inspection notes about the water pipe project on {street} from {period}.",
+      "subject": "neighbor"
+    },
+    {
+      "text": "Could you tell me what the final cost was for replacing the old main? I would like the invoices and contract.",
+      "subject": "final cost"
+    },
+    {
+      "text": "Under the public records law, please send the construction drawings for the {street} water main.",
+      "subject": "drawing request"
+    },
+    {
+      "text": "I want to see the daily inspection logs for the trench work on {street} for {period}.",
+      "subject": "trench logs"
+    },
+    {
+      "text": "Our water pressure dropped during the project. Please send any complaints, test results and repair orders for the {street} work.",
+      "subject": ""
+    },
+    {
+      "text": "Send me the contract and all payments for the water main replacement. I am a taxpayer and want to check the numbers.",
+      "subject": "taxpayer records"
+    },
+    {
+      "text": "Hello, can I get the notices that were supposed to go to residents before the water was turned off?",
+      "subject": "shutoff notice"
+    },
+    {
+      "text": "I represent a homeowner on {street}. We need the inspection reports, the contractor's schedule and any change orders.",
+      "subject": "homeowner attorney"
+    },
+    {
+      "text": "Please provide the winning bid, the engineer's estimate and every invoice for the pipe replacement job.",
+      "subject": "bid records"
+    },
+    {
+      "text": "Why did the project take so long? Send the schedule updates and the inspection notes for {period}.",
+      "subject": "schedule"
+    },
+    {
+      "text": "I need copies of the road restoration plan, the inspection sign-offs and the invoice for the {street} water main.",
+      "subject": "restoration"
+    },
+    {
+      "text": "All records about the water main work on {street}: drawings, permits, inspection logs and payments. {period}.",
+      "subject": ""
+    },
+    {
+      "text": "Please send the resident notices and the contact list used for the water shutoffs during the {street} job.",
+      "subject": "notice list"
+    },
+    {
+      "text": "Could I get the contract, bond and insurance certificate for the company that replaced the water main?",
+      "subject": "insurance"
+    },
+    {
+      "text": "I want the inspection reports from the days the trench was open without barricades. This is a safety concern.",
+      "subject": "safety"
+    },
+    {
+      "text": "Requesting the bid tabulation, contract award and all invoices tied to the {street} water main project for {period}.",
+      "subject": "award"
+    },
+    {
+      "text": "Please send the emails between public works and the contractor about the water main on {street}.",
+      "subject": "emails"
+    },
+    {
+      "text": "What happened to the tree in front of my house during the pipe work? I need the damage report and any repair invoices.",
+      "subject": "tree damage"
+    },
+    {
+      "text": "Send the water main plans, the as-built drawing and the final inspection for the job on {street}.",
+      "subject": "as-built"
+    },
+    {
+      "text": "I am writing for the neighborhood association. Please send all resident notices and public meeting notes about the water main work.",
+      "subject": "neighborhood"
+    },
+    {
+      "text": "Can you provide the pay applications and the inspector's daily notes for the {street} water main?",
+      "subject": "pay applications"
+    },
+    {
+      "text": "Please release the change order that added three weeks to the water main schedule, plus the backup cost sheet.",
+      "subject": "change order"
+    },
+    {
+      "text": "I need the list of water shutoffs on {street}, the dates and the notices mailed to each address.",
+      "subject": ""
+    },
+    {
+      "text": "Send me the final acceptance letter and the punch list for the water main replacement near {street}.",
+      "subject": "punch list"
+    },
+    {
+      "text": "How many bids came in for the pipe job? Please send the bid summary and the recommendation memo.",
+      "subject": "bids"
+    },
+    {
+      "text": "Please provide the traffic control plan and inspection notes for the water main project on {street} during {period}.",
+      "subject": "traffic"
+    },
+    {
+      "text": "I live at the corner. Send the photos, inspection log and contractor emails about the muddy runoff from the trench.",
+      "subject": "runoff"
+    },
+    {
+      "text": "Please send the contract, the change orders and the invoices for the {street} water main replacement for {period}.",
+      "subject": ""
+    },
+    {
+      "text": "I want the records showing who approved the extra cost on the water main job and when.",
+      "subject": "approval"
+    },
+    {
+      "text": "Could you send the resident notice that said our water would be back on by 5 pm?",
+      "subject": "water notice"
+    },
+    {
+      "text": "Please send the inspector's reports for the water main trench and the street repaving afterward.",
+      "subject": "inspection"
+    },
+    {
+      "text": "I request the public works file for the {street} water main: drawings, notices, logs and payments for {period}.",
+      "subject": "file request"
+    },
+    {
+      "text": "Send all invoices from the pipe contractor and the subcontractors for the {street} job.",
+      "subject": "subcontractors"
+    },
+    {
+      "text": "Can I get the water quality test results from when the main was flushed after the repair?",
+      "subject": "water quality"
+    },
+    {
+      "text": "Please provide the contract and payment records for the water main replacement, and the engineer's monthly reports.",
+      "subject": "monthly reports"
+    },
+    {
+      "text": "I would like the notice letters, the shutoff schedule and the complaint log for the {street} water main work during {period}.",
+      "subject": "shutoff schedule"
+    },
+    {
+      "text": "Please send the construction inspection reports and any stop-work notices for the pipe work on {street}.",
+      "subject": "stop work"
+    },
+    {
+      "text": "Who signed the contract for the water main? I need the signed agreement and the council resolution.",
+      "subject": "signed contract"
+    },
+    {
+      "text": "Send the records of the final walkthrough and the street restoration inspection for the water main job.",
+      "subject": "walkthrough"
+    },
+    {
+      "text": "I need the invoices, change orders, inspection logs and notices for the {street} water project from {period}.",
+      "subject": "full file"
+    },
+    {
+      "text": "Please email me the contract and all payment records for the water main on {street}. I do not need anything else.",
+      "subject": "payments only"
+    },
+    {
+      "text": "Who inspected the pipe joints before the trench was backfilled? Send the inspection reports for {street}.",
+      "subject": "joint inspection"
+    },
+    {
+      "text": "I want the list of properties that lost water service and how long each outage lasted.",
+      "subject": "outage list"
+    },
+    {
+      "text": "Please send any claims filed against the city for damage during the water main construction on {street}.",
+      "subject": "claims"
     }
   ]
 }

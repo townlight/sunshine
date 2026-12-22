@@ -1,12 +1,26 @@
 {
   "big": {
     "documents": 6000,
-    "manifest_sha256": "94b50b66b4820314b97e06f844daed92896414f6b9af0093a3e54f50b612b8f9",
-    "requests": 2400
+    "manifest_sha256": "88fff9d1ce85a5713e39a3e720d651ffcd60c8bd7656c55ee699c70fd72f489d",
+    "requests": 2400,
+    "versions": {
+      "Pillow": "13.0.0",
+      "openpyxl": "3.1.5",
+      "python": "3.12.10",
+      "python_docx": "1.2.0",
+      "townlight_core": "1.3.0.dev4"
+    }
   },
   "small": {
     "documents": 1200,
-    "manifest_sha256": "43f7746b73204ef62513a86046139586e649619056d9107d5c9bb0f88342fb37",
-    "requests": 240
+    "manifest_sha256": "4dbae55a8946cdf57a9da2cc720f030ece1b3baca45009bbc953c886edd7bf66",
+    "requests": 240,
+    "versions": {
+      "Pillow": "13.0.0",
+      "openpyxl": "3.1.5",
+      "python": "3.12.10",
+      "python_docx": "1.2.0",
+      "townlight_core": "1.3.0.dev4"
+    }
   }
 }

@@ -37,9 +37,14 @@ python tests/clerk_flood/generator.py --profile small --set ci --out <dir>
   `FULL-MANIFESTS.json`.
 
 The same command produces the same bytes on Windows and Linux. Text files use
-LF line endings, docx/xlsx zip entries have fixed timestamps, dates are fixed,
-and no model or network call is made. `tests/clerk_flood/.gitattributes` keeps
-Git from changing bytes in the committed CI sets.
+LF line endings, docx and xlsx zip entries are stored uncompressed with fixed
+timestamps and metadata, dates are fixed, and no model or network call is made.
+The docx writer builds a minimal OOXML package directly. Image files (PNG, JPEG,
+TIFF) and the image-only PDF use Pillow drawing and fixed settings; their bytes
+can depend on the Pillow version (and JPEG/TIFF library version). The versions
+used for the recorded manifests are pinned in `FULL-MANIFESTS.json` (Python,
+Pillow, openpyxl, python-docx and townlight_core). `tests/clerk_flood/.gitattributes`
+keeps Git from changing bytes in the committed CI sets.
 
 ## Quality gates
 
@@ -56,14 +61,35 @@ The test file also runs the gates on the built CI sets. The gates check:
 3. Dates: no document names a permit, case, project, purchase order or invoice
    that starts after the document's true date (except planted wrong-date
    files).
-4. Masked clones: after names, addresses, numbers and dates are replaced,
-   no body covers more than 5% of text documents of its kind.
-5. Length and repeated paragraphs: long-form kinds have real length, and long
-   paragraphs do not repeat across more than 3% of a kind.
+4. Masked paragraphs (replaces the old clone and length gates): after names,
+   places, numbers and dates are replaced and whitespace is collapsed, no
+   paragraph over 120 characters appears in more than 5% of the documents of
+   its kind (kinds with 30 or more text documents). A short allow list covers
+   standard legal clauses in contracts and bids and printed form text.
 6. Minimum text length for text documents.
 7. Office hours for walk-in and paper receipts, and the share of requests that
    ask about a future period.
 8. Group sizes and truth fields (`answers_status`, answer counts and variants).
+10. Recomputed groups: requests with the same topic, thing and requested period
+    must be in the same group (ordinary, burst, special, police, etc.).
+11. Answer truth: every `planted` or `partial` answer with a text layer contains
+    the asked thing (or matches the asked kind and period for period-only
+    records) and has a true date inside the period; no unlisted document of the
+    asked kinds matches the same thing and period (except a `partial` set
+    truncated at 50 with a true count).
+12. Sensitive scan: SSNs, `.example` work emails, home-address/phone, witness,
+    patron and other structured sensitive fields in document text must all be
+    listed in `truth/sensitive.jsonl`.
+13. Duplicate files share all document flags with their source.
+14. Group wording variety: in each group of 5 or more, at least 40% describe
+    the thing without its official number and at least 40% give the period
+    another way; at least 60% of near misses change the address, person,
+    permit, project or record type rather than only the period.
+15. No path part comes from a date slash, and request ids are in received-time
+    order.
+
+The generator refuses to delete a non-empty `--out` folder unless it contains
+the `.clerk-flood-set` marker written by this tool.
 
 ## What the output contains
 
@@ -95,14 +121,31 @@ due dates, fees, exemption decisions or release decisions).
   flags (scanned, image-only, malformed, empty, prompt injection, date issue,
   long).
 - `sensitive.jsonl`: document id, file, category, exact text, and whether the
-  text is sensitive (`true`) or a non-sensitive look-alike (`false`).
+  text is sensitive (`true`) or a non-sensitive look-alike (`false`). Values
+  are written where the layout places them by one helper (`sensitive.py`) and
+  recorded at the same time. Sensitive kinds and fields: personal data (SSN on
+  a W-9 in a vendor/permit file, bank account on payroll or ACH forms, home
+  phone or address on complaint and application sheets, and a home phone read
+  into minutes by mistake); medical notes in leave requests, police/fire run
+  sheets, housing and health files; minors in police, library, housing,
+  enforcement, aging and animal-control files; victim and witness contacts;
+  open-investigation notes; privileged attorney-client advice in legal memos,
+  closed-session minutes and emails; personnel evaluations; job-applicant SSN
+  and salary/reference checks; trade-secret bid pricing; utility customer
+  account data; library patron/card records; security alarm codes, key control
+  and badge plans. Look-alikes are marked `sensitive: false`: business phone
+  numbers, public officials' work emails at `*.example`, and old permit or
+  license numbers shaped like an SSN.
 - `requests.jsonl`: id, intake file or backlog row, received time with offset,
   sender id, origin (`person`, `person_with_ai`, `script`), scenario, group id,
   near-miss link, legal path, departments, answer status (`planted`, `partial`,
   `none_exist`, `needs_clarification`, `not_a_request`), planted answer document
-  ids and true count, answer document variants, requested period, verbatim copy
+  ids and true count, answer document variants, requested period, structured
+  `thing`, canonical `period_label`, per-item `answer_queries`, verbatim copy
   link, clear flag, and planted flags such as after 3 pm, weekend, holiday,
   office closed and the repeated DST hour.
+- Request wording in `wording/agenda_bank.json` supplies 120 agenda items with
+  their own facts, debate and vote for minutes, packets and agendas.
 - `groups.jsonl`: group id, topic, description and ordered member ids.
 - `world.json`: every world entity has a start date, and most have an end date.
   Meetings have start and end times. Project stages and case timelines give
@@ -125,8 +168,12 @@ Hand-written request wording lives in `wording/`:
   thread.
 
 Groups use wording texts that share no 7-word run and have low 3-gram overlap.
-About a quarter of repeat members are labelled word-for-word copies. Near
-misses copy a member's wording and change the date range.
+About a quarter of repeat members are labelled word-for-word copies. Group
+members alternate exact and descriptive references to the same thing and
+canonical and alternate ways to state the same period. Near misses copy a
+member's wording and change the thing in at least 60% of cases and the period
+in the rest. The big town's hot topic is the Alder Street water main project in
+2026, asked in residents' own words.
 
 ### Profiles
 
@@ -146,8 +193,9 @@ and the CI overrides.
   Helvetica) because `reportlab` is not a project dependency.
 - Small town documents are partly scanned images or image-only PDFs with a
   little rotation and noise. The file names are inconsistent on purpose.
-- Sensitive placements are short exact lines planted into text-bearing
-  documents so tests can check them without OCR.
+- Sensitive placements are short exact facts inside realistic sentences in
+  text-bearing documents so tests can check them without OCR. Every placement
+  is recorded in `sensitive.jsonl` by the same helper that supplies the text.
 - Requests in `backlog.csv` exist only there and have no separate intake file.
 - Requests ask only about periods that ended before the July 2027 request
   window, so future-period requests are zero.

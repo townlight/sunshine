@@ -90,88 +90,79 @@ def append_long_packet(ctx: dict) -> list[tuple]:
     return blocks
 
 
-def append_long_report(ctx: dict) -> list[tuple]:
-    rng = ctx["rng"]
-    year = ctx["doc_date"].year
-    ent = ctx["ent"]
-    blocks: list[tuple] = [PAGEBREAK(), H("STATISTICAL TABLES")]
-    for section in range(1, 42):
-        rows = [[str(r), choose(rng, ["General fund", "Water", "Cemetery", "Trust", "Highway", "Library"]),
-                 money(rng, 100, 45000), money(rng, 50, 44000)] for r in range(1, 48)]
-        blocks.append(SUB(f"Table {section}: {choose(rng, ['Receipts', 'Expenditures', 'Warrant articles', 'Tax abatements', 'Vital statistics', 'Water accounts', 'Cemetery plots'])}"))
-        blocks.append(TABLE(["Line", "Fund", "Appropriated", "Spent"], rows))
-        blocks.append(P(f"Table {section} covers the fiscal year {year} and is taken from the town accountant's books for {ctx['short']}."))
-    blocks.append(PAGEBREAK())
-    blocks.append(H("DEPARTMENT DETAIL"))
-    for section in range(1, 22):
-        blocks.append(SUB(f"Department note {section}"))
-        for para in range(4):
-            blocks.append(P(
-                f"Note {section}.{para + 1} ({year}): the department reported activity for "
-                f"{choose(rng, ['road maintenance', 'water testing', 'library programs', 'pole inspections', 'culvert cleaning', 'permit reviews', 'septic inspections', 'cemetery care'])} "
-                f"near {choose(rng, ['Quarry Road', 'Mill Street', 'School Street', 'Brookside Drive', 'Water Street'])}. "
-                f"The record for {ent.get('project', 'the town')} is filed with the town clerk in {year}."
-            ))
-    return blocks
-
-
-PAD_CLAUSES = [
-    "the department confirmed that the file was complete before the meeting packet was posted",
-    "staff walked the site with the contractor and noted the access points along the frontage",
-    "the clerk logged the correspondence and forwarded a copy to the department head",
-    "the finance office checked the account coding and found the line item within budget",
-    "the inspector reviewed the correction letter and added a note to the daily log",
-    "the engineer compared the revised sheet with the approved plan and marked the changes",
-    "the board asked for a written update at the next regular session of the body",
-    "a neighbor called the office and asked about the schedule for the paving work",
-    "the committee reviewed the estimate and asked staff to confirm the contingency amount",
-    "the contractor provided an updated insurance certificate and the file was refreshed",
-    "staff checked the parcel record and confirmed the owner of record for the notice",
-    "the clerk read the motion into the record and noted the vote on the roll call sheet",
-    "the water crew checked the valve and recorded the pressure reading on the work order",
-    "the fire marshal reviewed the plan and asked for the address numbers to be posted",
-    "the treasurer reconciled the payment and attached the receipt to the voucher",
-    "the assessor compared the sketch with the permit drawing and updated the card note",
-    "the public works lead confirmed that the signs and cones were set out before the shift",
-    "the library director reported the program attendance and the room use for the month",
-    "the housing specialist verified the income documents and updated the eligibility note",
-    "the town counsel reviewed the notice language and suggested one clarifying sentence",
-    "the election office checked the nomination sheet and confirmed the signature count",
-    "the highway crew filled the shoulder and swept the pavement before reopening the lane",
-    "the building office confirmed that the permit card was posted and visible from the street",
-    "the police records clerk indexed the report and checked the body camera log entry",
+_VARIED_A = [
+    "The inspector checked the posted card against the approved plan set.",
+    "Staff confirmed the fee receipt matches the recorded application.",
+    "The reviewer noted the site plan and the survey agree at the corners.",
+    "The department placed a copy of the notice in the correspondence folder.",
+    "The clerk verified the mailing list and the proof of posting.",
+    "The engineer compared the revised sheet with the stamped drawing.",
+    "The file includes photographs taken during the site visit.",
+    "The contractor submitted the updated insurance certificate for review.",
+    "The board asked for a written update at the next regular session.",
+    "The finance office checked the account coding before approval.",
+    "The assessor compared the sketch with the building plan on file.",
+    "The water crew recorded the pressure reading on the work order.",
+    "The fire marshal asked that address numbers be visible from the road.",
+    "The planner confirmed the setback line on the survey drawing.",
+    "The records clerk indexed the report and the attached exhibits.",
+    "The resident's letter was entered in the correspondence log.",
+    "The highway crew set cones and signs before the lane closure.",
+    "The treasurer matched the payment to the voucher and receipt.",
+    "The file was checked for prior permits and open enforcement cases.",
+    "The department verified the mailing address against the parcel record.",
+    "The engineer marked the revised quantities on the cost sheet.",
+    "The clerk noted the application date and the fee receipt number.",
+    "The inspector photographed the work area before leaving the site.",
+    "The board chair read the motion and asked for a roll call vote.",
+    "The office confirmed the insurance certificate is current.",
+    "The applicant signed the acknowledgment and received a copy.",
+    "The public works crew logged the repair and closed the work order.",
+    "The assessor updated the sketch and filed the change note.",
+    "The finance office checked the invoice against the purchase order.",
+    "The committee reviewed the estimate and the project schedule.",
+    "The resident was sent a written reply with the case reference.",
+    "The records clerk checked the attachment list against the file.",
+    "The planner verified the lot line on the recorded plan.",
+    "The water operator recorded the sample collection time and site.",
+    "The fire officer confirmed the alarm panel was restored to service.",
 ]
-PAD_POOLS = [
-    "the project team", "the committee", "the department", "the clerk's office",
-    "the review group", "the inspection team", "the finance staff", "the public works crew",
-    "the planning office", "the utilities office", "the board", "the records officer",
+_VARIED_B = [
+    "A copy was placed in the project file for later review.",
+    "The entry was initialed by the reviewer and dated in the log.",
+    "Staff marked the item complete and forwarded the record to the clerk.",
+    "The applicant was sent a short written reply about the next step.",
+    "No further comment was received before the file closed.",
+    "The note was added to the chronological record.",
+    "The attachment list was checked against the envelope contents.",
+    "The department confirmed the correction and updated the tracking sheet.",
+    "The chair asked that the correspondence be kept with the minutes.",
+    "The office scanned the signed page into the permanent record.",
+    "The reviewer initialed the change and returned the file to the clerk.",
+    "A copy was emailed to the department head for information.",
+    "The correction was noted in the inspection log and the tracking sheet.",
+    "Staff confirmed no additional comments arrived before the deadline.",
+    "The original was returned to the applicant with the receipt attached.",
+    "The item was continued to the next meeting at the chair's request.",
+    "The department will confirm the date with the contractor in writing.",
+    "The note was placed with the photographs and the survey exhibit.",
+    "The record was reconciled with the monthly register before filing.",
+    "The clerk added the correspondence to the official meeting folder.",
+    "The inspector verified the permit card was posted at the site.",
+    "The treasurer acknowledged receipt and credited the account.",
+    "The board requested a cost update at its next regular session.",
+    "The file was flagged for follow-up after the compliance date.",
+    "The applicant was told to call the office before starting work.",
+    "The survey exhibit was compared with the deed description on file.",
+    "The work order was closed after the crew leader signed the sheet.",
+    "The clerk recorded the vote and the roll call in the journal.",
+    "The department sent the revised notice to the property owner.",
+    "The resident asked for electronic copies and provided an email address.",
 ]
 
 
-def paragraph_chars(blocks: list[tuple]) -> int:
-    total = 0
-    for block in blocks:
-        if block[0] in {"table", "pagebreak", "sig"}:
-            continue
-        total += len(str(block[1]))
-    return total
-
-
-def pad_blocks(ctx: dict, blocks: list[tuple], target: int) -> list[tuple]:
-    """Append varied, value-bearing paragraphs until the body reaches target chars."""
-    ent, rng = ctx["ent"], ctx["rng"]
-    date_text = ctx["date_text"] or ctx["doc_date"].isoformat()
-    ref = (ent.get("number") or ent.get("permit") or ent.get("project_id")
-           or ent.get("memo") or ent.get("road_id") or "the file")
-    project = ent.get("project") or ent.get("name") or "the town work"
-    address = ent.get("address") or ent.get("street") or ent.get("location") or "the property"
-    counter = 0
-    while paragraph_chars(blocks) < target:
-        counter += 1
-        clause = PAD_CLAUSES[rng.randrange(len(PAD_CLAUSES))]
-        pool = PAD_POOLS[rng.randrange(len(PAD_POOLS))]
-        blocks.append(P(
-            f"File note {counter} for {ref} dated {date_text}: {pool} reviewed {project} at {address}. "
-            f"In connection with this record, {clause}. This entry was added to the official file on {date_text}."
-        ))
-    return blocks
+def varied_note(rng) -> str:
+    """Return a short factual note built from real office clauses."""
+    a1, a2 = rng.sample(_VARIED_A, 2)
+    b = _VARIED_B[rng.randrange(len(_VARIED_B))]
+    return a1 + " " + a2 + " " + b

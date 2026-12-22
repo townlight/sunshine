@@ -186,7 +186,7 @@
       "incident": "INC-S-2012-0038",
       "location": "3 Church Street",
       "number": "ACC-S-2012-0019",
-      "officer": "Officer Martha Morse",
+      "officer": "Officer Martha Quillfeather",
       "severity": "no injury",
       "start": "2012-07-26"
     },
@@ -386,7 +386,7 @@
       "incident": "INC-S-2027-0078",
       "location": "18 Ferry Lane",
       "number": "ACC-S-2027-0039",
-      "officer": "Officer Martha Morse",
+      "officer": "Officer Martha Quillfeather",
       "severity": "no injury",
       "start": "2027-04-05"
     },
@@ -536,7 +536,7 @@
       "date": "1999-04-30",
       "end": "1999-04-30",
       "number": "COA-S-1999-001",
-      "participant": "Frank Morse",
+      "participant": "Frank Quillfeather",
       "service": "meal delivery",
       "start": "1999-04-30",
       "year": 1999
@@ -563,7 +563,7 @@
       "date": "2003-10-18",
       "end": "2003-10-18",
       "number": "COA-S-2003-004",
-      "participant": "Gail Emerson",
+      "participant": "Gail Hoggleworth",
       "service": "fuel assistance referral",
       "start": "2003-10-18",
       "year": 2003
@@ -923,7 +923,7 @@
       "incident": "INC-S-2000-0005",
       "location": "77 Brookside Drive",
       "number": "ARR-S-2000-0003",
-      "officer": "Officer Edith Emerson",
+      "officer": "Officer Edith Hoggleworth",
       "start": "2000-07-18"
     },
     {
@@ -1123,7 +1123,7 @@
       "incident": "INC-S-2015-0045",
       "location": "401 Cemetery Road",
       "number": "ARR-S-2015-0023",
-      "officer": "Officer Edith Emerson",
+      "officer": "Officer Edith Hoggleworth",
       "start": "2015-03-03"
     },
     {
@@ -1454,7 +1454,7 @@
       "filed": "2001-01-21",
       "name": "Stonewall Pottery",
       "number": "BUS-S-2001-004",
-      "owner": "Eleanor Emerson",
+      "owner": "Eleanor Foster",
       "start": "2001-01-21",
       "year": 2001
     },
@@ -1465,7 +1465,7 @@
       "filed": "2001-09-13",
       "name": "Ferry Lane Bait & Tackle",
       "number": "BUS-S-2001-005",
-      "owner": "Eleanor Foster",
+      "owner": "Eleanor Hoggleworth",
       "start": "2001-09-13",
       "year": 2001
     },
@@ -1553,7 +1553,7 @@
       "filed": "2006-07-18",
       "name": "Brookside Auto Repair",
       "number": "BUS-S-2006-013",
-      "owner": "Frank Morse",
+      "owner": "Frank Quillfeather",
       "start": "2006-07-18",
       "year": 2006
     },
@@ -1586,7 +1586,7 @@
       "filed": "2008-05-16",
       "name": "Stonewall Pottery",
       "number": "BUS-S-2008-016",
-      "owner": "Gail Emerson",
+      "owner": "Gail Hoggleworth",
       "start": "2008-05-16",
       "year": 2008
     },
@@ -1927,7 +1927,7 @@
       "filed": "2027-04-10",
       "name": "Meadow Lane Florist",
       "number": "BUS-S-2027-047",
-      "owner": "Leonard Morse",
+      "owner": "Leonard Nye",
       "start": "2027-04-10",
       "year": 2027
     },
@@ -1938,7 +1938,7 @@
       "filed": "2027-11-25",
       "name": "Old Turnpike Antiques",
       "number": "BUS-S-2027-048",
-      "owner": "Leonard Nye",
+      "owner": "Leonard Ordway",
       "start": "2027-11-25",
       "year": 2027
     }
@@ -2229,7 +2229,7 @@
     {
       "date": "2003-06-24",
       "end": "2003-06-24",
-      "holder": "Emerson family",
+      "holder": "Hoggleworth family",
       "number": "CEM-S-2003-005",
       "plot": "Section A Lot 5",
       "start": "2003-06-24",
@@ -3309,7 +3309,7 @@
       "dog": "Duke",
       "end": "2000-04-13",
       "number": "DOG-S-2000-003",
-      "owner": "Donald Morse",
+      "owner": "Donald Nye",
       "start": "2000-04-13",
       "status": "renewed",
       "year": 2000
@@ -3321,7 +3321,7 @@
       "dog": "Luna",
       "end": "2000-10-03",
       "number": "DOG-S-2000-004",
-      "owner": "Donald Nye",
+      "owner": "Donald Quillfeather",
       "start": "2000-10-03",
       "status": "current",
       "year": 2000
@@ -3441,7 +3441,7 @@
       "dog": "Luna",
       "end": "2005-08-21",
       "number": "DOG-S-2005-014",
-      "owner": "Eleanor Emerson",
+      "owner": "Eleanor Foster",
       "start": "2005-08-21",
       "status": "expired",
       "year": 2005
@@ -3453,7 +3453,7 @@
       "dog": "Scout",
       "end": "2006-02-04",
       "number": "DOG-S-2006-015",
-      "owner": "Eleanor Foster",
+      "owner": "Eleanor Hoggleworth",
       "start": "2006-02-04",
       "status": "renewed",
       "year": 2006
@@ -3549,7 +3549,7 @@
       "dog": "Duke",
       "end": "2009-12-15",
       "number": "DOG-S-2009-023",
-      "owner": "Frank Morse",
+      "owner": "Frank Quillfeather",
       "start": "2009-12-15",
       "status": "expired",
       "year": 2009
@@ -3585,7 +3585,7 @@
       "dog": "Bella",
       "end": "2011-06-12",
       "number": "DOG-S-2011-026",
-      "owner": "Gail Emerson",
+      "owner": "Gail Hoggleworth",
       "start": "2011-06-12",
       "status": "expired",
       "year": 2011
@@ -3957,7 +3957,7 @@
       "dog": "Rocky",
       "end": "2026-06-19",
       "number": "DOG-S-2026-057",
-      "owner": "Leonard Morse",
+      "owner": "Leonard Nye",
       "start": "2026-06-19",
       "status": "renewed",
       "year": 2026
@@ -3969,7 +3969,7 @@
       "dog": "Daisy",
       "end": "2026-12-23",
       "number": "DOG-S-2026-058",
-      "owner": "Leonard Nye",
+      "owner": "Leonard Ordway",
       "start": "2026-12-23",
       "status": "current",
       "year": 2026
@@ -3981,7 +3981,7 @@
       "dog": "Max",
       "end": "2027-06-02",
       "number": "DOG-S-2027-059",
-      "owner": "Leonard Ordway",
+      "owner": "Leonard Quillfeather",
       "start": "2027-06-02",
       "status": "expired",
       "year": 2027
@@ -5329,7 +5329,7 @@
       "end": "2000-07-18",
       "location": "77 Brookside Drive",
       "number": "INC-S-2000-0005",
-      "officer": "Officer Edith Emerson",
+      "officer": "Officer Edith Hoggleworth",
       "start": "2000-07-18",
       "status": "open",
       "type": "Alarm activation"
@@ -5659,7 +5659,7 @@
       "end": "2012-07-26",
       "location": "3 Church Street",
       "number": "INC-S-2012-0038",
-      "officer": "Officer Martha Morse",
+      "officer": "Officer Martha Quillfeather",
       "start": "2012-07-26",
       "status": "cleared",
       "type": "Assist fire department"
@@ -5729,7 +5729,7 @@
       "end": "2015-03-03",
       "location": "401 Cemetery Road",
       "number": "INC-S-2015-0045",
-      "officer": "Officer Edith Emerson",
+      "officer": "Officer Edith Hoggleworth",
       "start": "2015-03-03",
       "status": "open",
       "type": "Alarm activation"
@@ -6059,7 +6059,7 @@
       "end": "2027-04-05",
       "location": "18 Ferry Lane",
       "number": "INC-S-2027-0078",
-      "officer": "Officer Martha Morse",
+      "officer": "Officer Martha Quillfeather",
       "start": "2027-04-05",
       "status": "cleared",
       "type": "Assist fire department"
@@ -10216,7 +10216,7 @@
     "Barlow",
     "Corbin",
     "Daley",
-    "Emerson",
+    "Hoggleworth",
     "Foster",
     "Gorman",
     "Haskell",
@@ -10249,7 +10249,7 @@
     "Jewett",
     "Kendall",
     "Lombard",
-    "Morse",
+    "Quillfeather",
     "Nye",
     "Ordway"
   ],
@@ -10332,15 +10332,15 @@
     },
     {
       "card": "LIB-1016",
-      "name": "Leonard Morse"
-    },
-    {
-      "card": "LIB-1017",
       "name": "Leonard Nye"
     },
     {
-      "card": "LIB-1018",
+      "card": "LIB-1017",
       "name": "Leonard Ordway"
+    },
+    {
+      "card": "LIB-1018",
+      "name": "Leonard Quillfeather"
     },
     {
       "card": "LIB-1019",
@@ -10360,7 +10360,7 @@
     },
     {
       "card": "LIB-1023",
-      "name": "Mabel Emerson"
+      "name": "Mabel Foster"
     }
   ],
   "liquor_licenses": [
@@ -11676,8 +11676,8 @@
     "Clara Farnsworth",
     "Clara Gould",
     "Donald Lombard",
-    "Donald Morse",
     "Donald Nye",
+    "Donald Quillfeather",
     "Doris Fenn",
     "Douglas Vose",
     "Douglas Whitcomb",
@@ -11687,8 +11687,8 @@
     "Edith Farnsworth",
     "Eileen Marsh",
     "Eleanor Daley",
-    "Eleanor Emerson",
     "Eleanor Foster",
+    "Eleanor Hoggleworth",
     "Eli Tanner",
     "Floyd Kimball",
     "Floyd Ladd",
@@ -11696,10 +11696,10 @@
     "Frank Kendall",
     "Frank Lombard",
     "Frank Mercer",
-    "Frank Morse",
+    "Frank Quillfeather",
     "Gail Corbin",
     "Gail Daley",
-    "Gail Emerson",
+    "Gail Hoggleworth",
     "Gordon Hale",
     "Grace Richards",
     "Grace Sanborn",
@@ -11730,16 +11730,16 @@
     "Katherine Farnsworth",
     "Katherine Gould",
     "Katherine Hastings",
-    "Leonard Morse",
     "Leonard Nye",
     "Leonard Ordway",
+    "Leonard Quillfeather",
     "Lloyd Merrill",
     "Lloyd Norton",
     "Lloyd Osgood",
     "Lynne Sato",
-    "Mabel Emerson",
     "Mabel Foster",
     "Mabel Gorman",
+    "Mabel Hoggleworth",
     "Marta Quinn",
     "Martha Thayer",
     "Martha Underhill",
@@ -14441,16 +14441,16 @@
       "type": "reporter"
     },
     {
-      "email": "leonard.morse@example.net",
+      "email": "leonard.quillfeather@example.net",
       "id": "SND-S-0012",
-      "name": "Leonard Morse",
+      "name": "Leonard Quillfeather",
       "phone": "413-555-0180",
       "type": "attorney"
     },
     {
-      "email": "mabel.emerson@example.com",
+      "email": "mabel.hoggleworth@example.com",
       "id": "SND-S-0013",
-      "name": "Mabel Emerson",
+      "name": "Mabel Hoggleworth",
       "phone": "413-555-0177",
       "type": "reporter"
     },
@@ -14840,16 +14840,16 @@
       "type": "resident"
     },
     {
-      "email": "donald.morse@example.net",
+      "email": "donald.quillfeather@example.net",
       "id": "SND-S-0069",
-      "name": "Donald Morse",
+      "name": "Donald Quillfeather",
       "phone": "413-555-0130",
       "type": "resident"
     },
     {
-      "email": "eleanor.emerson@example.com",
+      "email": "eleanor.hoggleworth@example.com",
       "id": "SND-S-0070",
-      "name": "Eleanor Emerson",
+      "name": "Eleanor Hoggleworth",
       "phone": "413-555-0126",
       "type": "reporter"
     },
@@ -16333,7 +16333,7 @@
     },
     {
       "address": "12 Quarry Road",
-      "applicant": "Donald Nye",
+      "applicant": "Donald Quillfeather",
       "date": "2012-06-17",
       "end": "2012-06-17",
       "number": "ZBA-S-2012-019",
@@ -16443,7 +16443,7 @@
     },
     {
       "address": "401 Cemetery Road",
-      "applicant": "Eleanor Emerson",
+      "applicant": "Eleanor Foster",
       "date": "2019-10-24",
       "end": "2019-10-24",
       "number": "ZBA-S-2019-029",

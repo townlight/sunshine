@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) The CivicSuite Authors
-"""Layouts for agendas, minutes, packets, ordinances, resolutions and warrants."""
+"""Layouts for minutes, ordinances, resolutions and warrants."""
 
 from __future__ import annotations
 
@@ -17,15 +17,9 @@ from docbuild import (
     money,
     signature_block,
 )
-from layout_common import (
-    append_long_packet,
-    clerk_name,
-    head,
-    meeting_people,
-    pad_blocks,
-)
+from layout_common import clerk_name, head, meeting_people, varied_note
+from layouts_meeting import _action, _item_pair, _items, _phrase
 from prose import (
-    AGENDA_ACTIONS,
     MEETING_ATTEND,
     MEETING_OPENERS,
     MOTION_PHRASES,
@@ -33,136 +27,6 @@ from prose import (
     PUBLIC_REPLIES,
     pick,
 )
-from stories import story_items
-
-
-def _items(ctx: dict, limit: int = 4) -> list[dict]:
-    return story_items(ctx["world"], ctx["doc_date"], ctx["rng"], limit=limit)
-
-
-def _action(ctx: dict, item: dict) -> str:
-    ent = ctx["ent"]
-    vals = {
-        "project": item.get("refs", {}).get("project", ent.get("project", "the project")),
-        "permit": item.get("refs", {}).get("permit", ent.get("permit", "the permit")),
-        "address": item.get("refs", {}).get("address", ent.get("address", "the property")),
-        "case": item.get("refs", {}).get("case", ent.get("case", "the case")),
-        "invoice": item.get("refs", {}).get("invoice", ent.get("invoice", "the invoice")),
-        "vendor": item.get("refs", {}).get("vendor", ent.get("vendor", "the vendor")),
-        "change_no": str(ctx["rng"].randrange(1, 6)),
-    }
-    return choose(ctx["rng"], AGENDA_ACTIONS).format(**vals)
-
-
-def build_agenda(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
-    kind = ctx["kind"]
-    is_council = kind == "council_agenda"
-    is_select = kind == "selectboard_agenda"
-    body_name = "City Council" if is_council else ("Selectboard" if is_select else ent["board"])
-    title = ("City Council Regular Meeting Agenda" if is_council
-             else ("Selectboard Meeting Agenda" if is_select else ent["board"] + " Meeting Agenda"))
-    ctx["refs"].update({"project": ent.get("project", ""), "address": ent.get("address", ""),
-                        "permit": ent.get("permit", ""), "vendor": ent.get("vendor", "")})
-    blocks = head(ctx, title, "Agenda")
-    items = _items(ctx, limit=6)
-    _present, _absent, chair, members = meeting_people(ctx)
-    meet = ent.get("meeting", {})
-    date_text = ctx["date_text"] or ent.get("meeting_date", "")
-    intro = (f"Notice is hereby given that the {body_name} will meet at {ctx['town']} "
-             f"{'Council Chambers' if is_council else ent.get('room', 'Town Hall')} on {date_text}. "
-             f"Presiding officer: {chair}. Members: {members}.")
-    if v == 1:
-        blocks.append(H("Notice of Meeting"))
-        blocks.append(P(intro + f" The clerk has posted this agenda and a copy is available at the {ctx['dept']['name']} office."))
-        blocks.append(P(f"Meeting start: {meet.get('start', date_text)}. Estimated end: {meet.get('end', date_text)}. "
-                        f"Written comment may be sent to {ctx['dept'].get('email', '')} before noon on the meeting date."))
-        blocks.append(H("Agenda Items"))
-        for i, item in enumerate(items, 1):
-            blocks.append(N(f"{item['title']} - {item['detail']}"))
-        blocks.append(N(f"Public comment, three minutes per speaker, limited to matters within the body's jurisdiction on {date_text}."))
-        blocks.append(N(f"Consent agenda: approval of the minutes of the prior meeting and receipt of the correspondence log for {ctx['short']}."))
-        blocks.append(N(f"Adjournment. Times are estimated and items may be taken out of order by order of {chair}."))
-    elif v == 2:
-        blocks.append(H("Meeting Items"))
-        blocks.append(P(intro + " The table below lists the order of business for the posted meeting."))
-        rows = [[str(i), item["title"], item.get("refs", {}).get("address", ent.get("address", "")),
-                 choose(rng, [chair, ent.get("staff_name", "Staff"), clerk_name(ctx)])]
-                for i, item in enumerate(items, 1)]
-        rows.append([str(len(rows) + 1), "Public comment", "Open microphone", chair])
-        rows.append([str(len(rows) + 1), "Adjournment", "Motion to adjourn", chair])
-        blocks.append(TABLE(["No.", "Item", "Location / reference", "Presented by"], rows))
-        blocks.append(P(f"This agenda was posted at {ctx['town']} offices and on the town website on {date_text}. "
-                        f"Accommodation requests should be made two business days in advance at {ctx['dept'].get('phone', '')}."))
-        blocks.append(P(f"Members of the public may comment on each item when recognized by the chair, {chair}. "
-                        f"Copies of the packet are available for inspection in the {ctx['dept']['name']} office."))
-    elif v == 3:
-        blocks.append(H("Notice of Meeting"))
-        blocks.append(P(intro))
-        blocks.append(P(f"The principal matters scheduled for {date_text} include {items[0]['title']} and {items[1]['title'] if len(items) > 1 else 'general business'}."))
-        for item in items:
-            blocks.append(B(f"{item['title']} - {item['detail']}"))
-        blocks.append(B("Public comment, three minutes per speaker"))
-        blocks.append(B("Consent agenda and approval of prior minutes"))
-        blocks.append(B("Executive session notice, if needed, under the open meeting law"))
-        blocks.append(B("Adjournment"))
-        blocks.append(TABLE(["Action item", "Reference", "Contact"], [
-            [items[0]["title"], items[0].get("refs", {}).get("project", ent.get("project", "")), ctx["dept"].get("email", "")],
-            [items[1]["title"] if len(items) > 1 else "Department reports", items[1].get("refs", {}).get("permit", ent.get("permit", "")) if len(items) > 1 else "", ctx["dept"].get("phone", "")],
-        ]))
-        blocks.append(P(f"The {body_name} meets in public and keeps a record of its votes. Anyone needing an interpreter should call the office before {date_text}."))
-    elif v == 4:
-        blocks.append(H("Call to Order and Scheduled Business"))
-        blocks.append(P(f"{chair} will call the meeting to order on {date_text}. Roll call will be taken for {members}. "
-                        f"The clerk will note any member attending by remote means under the adopted policy."))
-        for i, item in enumerate(items, 1):
-            blocks.append(H(f"Item {i}. {item['title']}"))
-            blocks.append(P(f"{item['detail']} Staff will present the scope, schedule and cost information for the item on {date_text}."))
-            blocks.append(P(f"Action requested: the body may {_action(ctx, item)}. Background materials for this item are in the packet tab for {ctx['short']}."))
-        blocks.append(H("Public Comment"))
-        blocks.append(P(f"Members of the public may speak on any matter within the body's jurisdiction on {date_text}. "
-                        f"Please state your name and address for the record. Comments are generally limited to three minutes."))
-        blocks.append(P(f"Agenda prepared by {clerk_name(ctx)}, {ctx['dept']['name']}. Posted {date_text}."))
-    elif v == 5:
-        blocks.append(H("Pursuant to Open Meeting Notice"))
-        blocks.append(P(f"Meeting date: {date_text}. Location: {ctx['town']} {ent.get('room', 'offices')}. Presiding: {chair}. Members: {members}."))
-        blocks.append(SUB("Consent Agenda"))
-        blocks.append(B(f"Approval of prior meeting minutes for {ctx['short']}"))
-        blocks.append(B(f"Acceptance of the bid summary for {ent.get('project', 'the project')}"))
-        blocks.append(B(f"Receipt of the correspondence log dated {date_text}"))
-        blocks.append(SUB("Public Hearings"))
-        for item in items[:2]:
-            blocks.append(P(f"Hearing on {item['title']}: {item['detail']}"))
-        blocks.append(SUB("New Business"))
-        for item in items[2:]:
-            blocks.append(B(item["title"] + " - " + item["detail"]))
-        blocks.append(B(f"Contract discussion with {ent.get('vendor', 'the vendor')} about {ent.get('project', 'the project')}"))
-        blocks.append(B(f"Records retention schedule update for {ctx['short']}"))
-        blocks.append(SUB("Announcements"))
-        blocks.append(P(f"The next regular meeting date will be announced at adjournment on {date_text}. "
-                        f"Agenda questions may go to {ctx['dept'].get('email', '')}."))
-    else:
-        blocks.append(SUB("REVISED AGENDA"))
-        blocks.append(P(f"Revision posted on {date_text} for the {body_name} meeting. The order of items has changed. "
-                        f"Total estimated time: {choose(rng, ['45 minutes', '1 hour', '1 hour 30 minutes', '2 hours', '2 hours 30 minutes'])}."))
-        rows = [["6:00", "Call to order and roll call", chair]]
-        clock = 6
-        for item in items[:4]:
-            rows.append([f"{clock}:15", item["title"], item["detail"][:70]])
-            clock += 1
-        rows.append([f"{clock}:15", "Public comment", "3 minutes each"])
-        rows.append([f"{clock}:35", "Consent agenda", "Minutes and correspondence"])
-        rows.append([f"{clock}:50", "Adjournment", ""])
-        blocks.append(TABLE(["Time", "Item", "Notes"], rows))
-        blocks.append(P(f"Posted by {clerk_name(ctx)}, {ctx['dept']['name']}. Persons needing an interpreter should call {ctx['dept'].get('phone', '')} before the meeting on {date_text}."))
-        blocks.append(P(f"Any resident may ask to be heard on an item listed for {date_text}; the chair, {chair}, will recognize speakers in order."))
-    if ctx["profile"]["key"] == "small" and kind == "selectboard_agenda":
-        pad_blocks(ctx, blocks, 6400)
-    elif ctx["profile"]["key"] == "big":
-        pad_blocks(ctx, blocks, 3000)
-    blocks.append(META(f"DEPT {ctx['dept'].get('id', '')} | {ent.get('project', '')}"))
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    return title, blocks
 
 
 def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
@@ -194,13 +58,20 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
                    or refs.get("invoice") or refs.get("address") or ent.get("address", "the property"))
         out = []
         out.append(P(
-            f"Item {idx}: {item['title']}. {item['detail']} The file reference for this matter is {ref_val}, "
-            f"and the clerk confirmed that the materials were included in the packet posted for the meeting of {date_text}."
+            f"Item {idx}: {item['title']}. {item.get('detail', '')} {_phrase(rng, [
+                'The clerk confirmed the materials were included in the posted packet.',
+                'Staff summarized the file and answered questions from the members.',
+                'The body reviewed the written report and the attached exhibits.',
+                'The department head presented the schedule and the cost estimate.',
+                'The members discussed the request and asked for the supporting figures.',
+            ])} {item.get('debate', '')}"
         ))
         out.append(P(
-            f"Staff reviewed the history of {ref_val} on {date_text} and answered questions from {chair} and the other members about cost, "
-            f"schedule and the effect on residents near {ent.get('street', 'the project area')}. "
-            f"The body asked that any change be brought back in writing at a future meeting."
+            f"{_phrase(rng, ['Staff reviewed the history of', 'The body examined the record for', 'The department walked through the file for', 'Members considered the background on'])} {ref_val} "
+            f"for {item['title'].lower()} "
+            f"{_phrase(rng, ['and answered questions about cost, schedule and local effects', 'and explained the next steps in the schedule', 'and reviewed the notices sent to residents', 'and discussed the effect on nearby streets'])}. "
+            f"{_phrase(rng, ['The body asked that any change be brought back in writing.', 'No member objected to the proposed order of action.', 'The chair called for a motion after the discussion closed.', 'Staff agreed to provide a written update at the next meeting.'])} "
+            + varied_note(rng)
         ))
         return out
 
@@ -212,7 +83,8 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         action = f"{choose(rng, action_words)} the item on {item['title'].lower()}"
         return P(choose(rng, MOTION_PHRASES).format(
             mover=mover, seconder=seconder, vote=vote, action=action
-        ) + f" The vote was recorded on {date_text}.")
+        ) + f" {_phrase(rng, ['The vote was recorded on the roll call sheet.', 'The clerk entered the result in the minutes.', 'The motion carried and the clerk noted the vote.', 'The action was recorded for the file.'])}"
+          + f" {item.get('debate', '')[:90]}")
 
     def comment_block(num: int) -> list[tuple]:
         out = []
@@ -223,9 +95,14 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
                 project=ent.get("project", item.get("refs", {}).get("project", "the project")),
                 address=ent.get("address", "the property"),
                 case=ent.get("case", "the pending case"),
-            )
+            ) + " " + _phrase(rng, [
+                f"The comment related to the agenda item '{item['title']}'.",
+                f"Staff responded with the status of the item '{item['title']}'.",
+                f"The chair asked how the item '{item['title']}' would affect the neighborhood.",
+                f"The body noted the comment on the item '{item['title']}' for the file.",
+            ])
             reply = choose(rng, PUBLIC_REPLIES)
-            out.append(P(f"{text} {reply} The exchange was recorded in the minutes for {date_text}."))
+            out.append(P(f"{text} {reply} {_phrase(rng, ['The exchange was recorded in the minutes.', 'The clerk noted the speaker and the subject.', 'The comment is summarized in the record.', 'The chair thanked the speaker and moved on.'])}"))
         return out
 
     if v == 1:
@@ -233,7 +110,10 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(choose(rng, MEETING_OPENERS).format(time=time_open, chair=chair, room=ent.get("room", "meeting room")) + " " +
                         choose(rng, MEETING_ATTEND).format(attendees=attendees, absent=", ".join(absent)) + f" Meeting date: {date_text}."))
         blocks.append(H("Approval of Minutes"))
-        blocks.append(P(f"On a motion duly made and seconded, the minutes of the prior meeting were approved as written for the record dated {date_text}."))
+        blocks.append(P(f"On a motion duly made and seconded, the minutes of the prior meeting were approved as written for the record dated {date_text}. "
+                        + _phrase(rng, ["No corrections were offered.", "The clerk noted one spelling correction.", "The body accepted the record as circulated.", "The vote was unanimous.", "The chair asked that the roll call be corrected.", "A member asked for a name to be spelled out in the record."])
+                        + " " + _phrase(rng, ["The clerk entered the approval in the journal.", "A copy was placed with the meeting file.", "The record was signed by the presiding officer.", "The body moved to the next agenda item."])
+                        + " " + varied_note(rng)))
         for idx, item in enumerate(items, 1):
             blocks.append(H(f"Discussion: {item['title']}"))
             blocks.extend(background(item, idx))
@@ -242,8 +122,10 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.extend(comment_block(3))
         blocks.append(H("Other Business and Adjournment"))
         blocks.append(P(f"The body reviewed the correspondence log and routine department reports for {ctx['short']} on {date_text}. "
-                        f"No additional action was taken on the outstanding items from {ent.get('street', 'the project area')}."))
-        blocks.append(P(f"There being no further business, the meeting was adjourned at {choose(rng, ['7:48 p.m.', '8:12 p.m.', '8:35 p.m.', '9:04 p.m.'])}. Minutes prepared by {clerk_name(ctx)}."))
+                        f"{_phrase(rng, ['No additional action was taken on the outstanding items.', 'Staff will follow up on the remaining questions in writing.', 'The clerk filed the reports with the meeting record.', 'Members asked for copies of the latest correspondence.'])} "
+                        + _phrase(rng, ["The next regular meeting date was noted.", "Committee assignments remain unchanged.", "The body received the monthly department summaries.", "No new business was added to the agenda."])))
+        blocks.append(P(f"There being no further business, the meeting was adjourned at {choose(rng, ['7:48 p.m.', '8:12 p.m.', '8:35 p.m.', '9:04 p.m.'])}. Minutes prepared by {clerk_name(ctx)}. "
+                        + _phrase(rng, [f"The record covers {items[-1]['title'].lower()} and the other business.", f"The last item discussed was {items[-1]['title'].lower()}.", f"The clerk closed the file for {items[-1]['title'].lower()}.", f"A copy will be posted after approval; the final item was {items[-1]['title'].lower()}."])))
     elif v == 2:
         blocks.append(P(f"Meeting date: {date_text}. Presiding: {chair}. Location: {ctx['town']} {ent.get('room', 'meeting room')}."))
         blocks.append(P(choose(rng, MEETING_ATTEND).format(attendees=attendees, absent=", ".join(absent))))
@@ -260,7 +142,8 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(H("Public Comment and Reports"))
         blocks.extend(comment_block(2))
         blocks.append(P(f"The clerk, {clerk_name(ctx)}, read the notice of the next meeting for {ctx['short']} and confirmed that the record of {date_text} was complete. "
-                        f"Members present: {attendees}. The meeting adjourned at {choose(rng, ['8:05 p.m.', '8:22 p.m.', '8:55 p.m.', '9:18 p.m.'])}."))
+                        f"Members present: {attendees}. The meeting adjourned at {choose(rng, ['8:05 p.m.', '8:22 p.m.', '8:55 p.m.', '9:18 p.m.'])}. "
+                        + _phrase(rng, ["The clerk will post the draft minutes after review.", "No further business came before the body.", "The record was signed by the presiding officer.", "The correspondence log was filed with the minutes."]) + " " + _item_pair(items) + " " + varied_note(rng)))
     elif v == 3:
         blocks.append(P(f"The {body_name} met on {date_text} at the {ctx['town']} offices. {choose(rng, MEETING_OPENERS).format(time=time_open, chair=chair, room=ent.get('room', 'meeting room'))} "
                         f"{choose(rng, MEETING_ATTEND).format(attendees=attendees, absent=', '.join(absent))}"))
@@ -270,8 +153,10 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
             blocks.extend(background(item, idx)[:1])
             blocks.append(motion(item, idx))
         blocks.extend(comment_block(3))
-        blocks.append(P(f"The body asked staff to confirm the next steps on {items[0]['title']} before the meeting of {ctx['short']} scheduled later in the month."))
-        blocks.append(P(f"The meeting adjourned at {choose(rng, ['7:55 p.m.', '8:14 p.m.', '8:40 p.m.', '9:02 p.m.'])}. Minutes recorded by {clerk_name(ctx)} on {date_text}."))
+        blocks.append(P(f"The body asked staff to confirm the next steps on {items[0]['title']} before the meeting of {ctx['short']} scheduled later in the month. "
+                        + _phrase(rng, ["Staff agreed to send a written update.", "The chair asked for the timeline in the next packet.", "Members requested a copy of the revised schedule.", "The clerk noted the follow-up for the file."]) + " " + _item_pair(items) + " " + varied_note(rng)))
+        blocks.append(P(f"The meeting adjourned at {choose(rng, ['7:55 p.m.', '8:14 p.m.', '8:40 p.m.', '9:02 p.m.'])}. Minutes recorded by {clerk_name(ctx)} on {date_text}. "
+                        + _item_pair(items) + " " + _phrase(rng, ["The record was reviewed before posting.", "A copy was sent to the department head.", "The draft was placed with the meeting file.", "The clerk corrected the roll call entry."]) + " " + varied_note(rng)))
     elif v == 4:
         blocks.append(H("Roll Call"))
         blocks.append(P(choose(rng, MEETING_OPENERS).format(time=time_open, chair=chair, room=ent.get("room", "meeting room")) + " " +
@@ -280,16 +165,19 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.extend(comment_block(2))
         blocks.append(H("Old Business"))
         blocks.append(P(f"The {body_name} returned to {ent.get('project', items[0]['title'])} on {ent.get('street', 'the project street')}. "
-                        f"The engineer's estimate and bid documents were placed on file, and the clerk noted that {ent.get('vendor', 'the vendor')} had submitted the low bid. "
-                        f"Discussion on {date_text} covered the schedule and the impact on parking near {ent.get('address', 'the site')}."))
+                        f"{_phrase(rng, ['The engineer placed the estimate and bid documents on file.', 'Staff summarized the bid tabulation and the engineer estimate.', 'The clerk read the bid opening summary into the record.', 'The department reviewed the construction schedule and the cost sheet.'])} "
+                        f"{_phrase(rng, ['The body discussed parking and access near the site.', 'Members asked about the effect on nearby driveways.', 'Staff answered questions about the project schedule.', 'The chair asked for a written update on the work.'])} "
+                        + _item_pair(items) + " " + varied_note(rng)))
         blocks.append(motion(items[0], 1))
         blocks.append(H("New Business"))
         for idx, item in enumerate(items[1:], 2):
             blocks.extend(background(item, idx))
             blocks.append(motion(item, idx))
         blocks.append(H("Next Meeting"))
-        blocks.append(P(f"The next meeting date was set at adjournment on {date_text}. The clerk will post the agenda for {ctx['short']} at the town office and online."))
-        blocks.append(P(f"Meeting adjourned at {choose(rng, ['8:18 p.m.', '8:47 p.m.', '9:10 p.m.'])}. Minutes prepared by {clerk_name(ctx)}, {ctx['dept']['name']}."))
+        blocks.append(P(f"The next meeting date was set at adjournment on {date_text}. The clerk will post the agenda for {ctx['short']} at the town office and online. "
+                        + _item_pair(items) + " " + _phrase(rng, ["Members were asked to submit agenda items by the prior Friday.", "The clerk will email the packet to members.", "The next meeting will be held in the same room.", "Notice will be posted at least forty-eight hours ahead."]) + " " + varied_note(rng)))
+        blocks.append(P(f"Meeting adjourned at {choose(rng, ['8:18 p.m.', '8:47 p.m.', '9:10 p.m.'])}. Minutes prepared by {clerk_name(ctx)}, {ctx['dept']['name']}. "
+                        + _phrase(rng, ["The draft will be presented for approval.", "The clerk will correct the attendance record.", "A copy was sent to the board chair.", "The file is held with the meeting packet."])))
     elif v == 5:
         blocks.append(SUB("Record of Proceedings"))
         blocks.append(META(f"Presiding: {chair}  |  Clerk: {clerk_name(ctx)}  |  Members: {attendees}  |  Date: {date_text}"))
@@ -300,12 +188,19 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
                          choose(rng, [f"{len(present)}-0", "Unanimous", f"{max(1, len(present) - 1)}-1", "No action"])])
         rows.append(["8:10", "Adjournment", "Motion carried", "Unanimous"])
         blocks.append(TABLE(["Time", "Subject", "Result", "Vote"], rows))
-        blocks.append(P(f"Staff from {ctx['dept']['name']} presented the status of {ent.get('project', items[0]['title'])} and answered questions about {ent.get('address', 'the property')} on {date_text}."))
+        blocks.append(P(f"Staff from {ctx['dept']['name']} presented the status of {ent.get('project', items[0]['title'])} and answered questions about {ent.get('address', 'the property')} on {date_text}. "
+                        + _phrase(rng, ["The body reviewed the schedule and the cost estimate.", "Members asked about the remaining work items.", "The department answered questions about the permit file.", "The chair noted the next report date."]) + " " + _phrase(rng, [
+                            f"The report concerned {items[0]['title'].lower()}.",
+                            f"Members asked about {items[0]['title'].lower()}.",
+                            f"The clerk noted {items[0]['title'].lower()} in the record.",
+                            f"The presentation covered {items[0]['title'].lower()}.",
+                        ]) + " " + varied_note(rng)))
         for idx, item in enumerate(items[:3], 1):
             blocks.extend(background(item, idx))
             blocks.append(motion(item, idx))
         blocks.extend(comment_block(2))
-        blocks.append(P(f"The meeting record for {date_text} was approved as read. Adjournment at {choose(rng, ['8:10 p.m.', '8:34 p.m.', '8:58 p.m.'])}."))
+        blocks.append(P(f"The meeting record for {date_text} was approved as read. Adjournment at {choose(rng, ['8:10 p.m.', '8:34 p.m.', '8:58 p.m.'])}. "
+                        + _item_pair(items) + " " + _phrase(rng, ["The clerk filed the signed record.", "No corrections were requested.", "The body thanked the staff for the reports.", "A copy will be posted for the public."]) + " " + varied_note(rng)))
     else:
         blocks.append(H("Summary"))
         blocks.append(B(f"Date: {date_text or 'undated'}"))
@@ -314,106 +209,15 @@ def build_minutes(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(B(f"Absent: {', '.join(absent)}"))
         blocks.append(H("Decisions"))
         for idx, item in enumerate(items, 1):
-            blocks.append(P(f"{idx}. {item['title']}: {item['detail']} The body voted on {date_text} to {_action(ctx, item)}."))
+            blocks.append(P(f"{idx}. {item['title']}: {item['detail']} The body voted on {date_text} to {item.get('action', _action(ctx, item))}."))
         blocks.append(H("Other Business"))
-        blocks.append(P(f"Met with {ent.get('vendor', 'the contractor')} about costs for {ent.get('project', 'the project')}. "
-                        f"The body asked for a written quote at the next meeting and referred the file for {ent.get('address', 'the site')} to staff."))
+        blocks.append(P(f"{_phrase(rng, ['Met with', 'The body heard from', 'Staff updated the body on', 'The chair asked staff to follow up with'])} {ent.get('vendor', 'the contractor')} about costs for {ent.get('project', 'the project')}. "
+                        f"{_phrase(rng, ['The body asked for a written quote at the next meeting.', 'Members referred the cost question to staff.', 'The department agreed to provide revised figures.', 'The chair requested a copy of the quote for the file.'])} "
+                        f"{_phrase(rng, ['The matter was entered in the record.', 'The clerk noted the follow-up item.', 'A copy was placed in the project file.', 'The body will revisit the cost estimate.'])}"))
         blocks.extend(comment_block(2))
-        blocks.append(P(f"Meeting adjourned at {choose(rng, ['8:08 p.m.', '8:30 p.m.', '9:05 p.m.'])}. Minutes prepared by {clerk_name(ctx)} on {date_text}."))
-    pad_blocks(ctx, blocks, 6400)
+        blocks.append(P(f"Meeting adjourned at {choose(rng, ['8:08 p.m.', '8:30 p.m.', '9:05 p.m.'])}. Minutes prepared by {clerk_name(ctx)} on {date_text}. "
+                        + _phrase(rng, ["The record was filed after review.", "The clerk will send the draft to the members.", "The roll call was checked against the attendance sheet.", "No further business was raised."])))
     blocks.append(SIG([f"Minutes prepared by {clerk_name(ctx)}, {ctx['dept']['name']}", ctx["town"]]))
-    return title, blocks
-
-
-def build_packet(ctx: dict) -> tuple[str, list[tuple]]:
-    ent, rng, v = ctx["ent"], ctx["rng"], ctx["variant"]
-    is_council = ctx["kind"] == "council_packet"
-    body_name = "City Council" if is_council else ent["board"]
-    title = f"{body_name} Meeting Packet"
-    ctx["refs"].update({"project": ent.get("project", ""), "address": ent.get("address", ""),
-                        "permit": ent.get("permit", ""), "vendor": ent.get("vendor", "")})
-    blocks = head(ctx, title, "PACKET")
-    items = _items(ctx, limit=4)
-    _present, absent, chair, members = meeting_people(ctx)
-    date_text = ctx["date_text"] or ent.get("meeting_date", "")
-    blocks.append(P(f"Packet for the {body_name} meeting of {date_text} at the {ctx['town']} {ent.get('room', 'meeting room')}. "
-                    f"Prepared by the {ctx['dept']['name']} for the members and the public record."))
-    blocks.append(H("Item 1: Call to Order and Roll Call"))
-    blocks.append(P(f"Presiding officer for the {body_name} meeting of {date_text}: {chair}. Members: {members}. Absent: {', '.join(absent)}. "
-                    f"The clerk will note any remote attendance under the policy adopted for {ctx['short']} on {date_text}."))
-    blocks.append(H("Item 2: Minutes Approval"))
-    if v == 1:
-        blocks.append(P(f"The draft minutes of the previous meeting are appended for approval on {date_text}. Staff recommends approval as written."))
-        blocks.append(TABLE(["Motion", "Recommended", "Note"], [["Approve minutes", "Yes", "No changes requested"]]))
-    elif v == 2:
-        blocks.append(P(f"Minutes were distributed in advance for the meeting of {date_text}. Two corrections were received from the clerk and are noted on the attachment sheet."))
-    elif v == 3:
-        blocks.append(P(f"No corrections were received before the packet deadline for {date_text}. The clerk will read the summary of actions at the meeting."))
-    elif v == 4:
-        blocks.append(P(f"Draft minutes follow for the session of {date_text}. Approval is requested subject to any floor amendments offered at the table."))
-    elif v == 5:
-        blocks.append(P(f"Minutes are presented for the record only on {date_text}. No action is scheduled and the clerk will file the signed copy after the meeting."))
-    else:
-        blocks.append(P(f"Approval of the prior minutes is on the consent agenda for {date_text}, together with the correspondence log."))
-    for idx, item in enumerate(items, 3):
-        blocks.append(H(f"Item {idx}: {item['title']}"))
-        detail = item["detail"]
-        if v in (1, 6):
-            blocks.append(P(f"Background: {detail} The project file for {ent.get('project', item['title'])} on {ent.get('street', 'the project street')} "
-                            f"includes the design notes, the cost sheet and the correspondence from {ent.get('vendor', 'the contractor')}."))
-            blocks.append(TABLE(["Element", "Detail"], [
-                ["Item", item["title"]],
-                ["Location", ent.get("address", ent.get("street", ""))],
-                ["Reference", ent.get("permit", ent.get("project_id", ent.get("case", "")))],
-                ["Contractor contact", ent.get("vendor", "")],
-                ["Estimate", money(rng, 45000, 850000)],
-            ]))
-            blocks.append(P(f"Fiscal note for {date_text}: funds are available in the adopted capital fund for {item['title']}. "
-                            f"No additional appropriation is requested at this meeting; the finance office will encumber the amount after the vote."))
-        elif v == 2:
-            blocks.append(P(f"The engineer's report for {item['title']} is summarized below for the meeting of {date_text}. "
-                            f"A resident near {ent.get('address', 'the site')} submitted a comment about access during construction and the comment is attached."))
-            blocks.append(B(f"Scope: {detail}"))
-            blocks.append(B("Schedule: construction start in the fall and substantial completion in the spring, weather permitting"))
-            blocks.append(B(f"Cost: see the attached engineer's estimate for {ent.get('project', item['title'])}"))
-            blocks.append(B(f"Correspondence: email from {ent.get('vendor', 'the contractor')} dated before {date_text}"))
-            blocks.append(P(f"Staff recommends that the body receive the report on {date_text} and approve the advertisement for bids."))
-            blocks.append(P(f"The bid documents will be posted after the vote and a copy will be placed in the office file for {ctx['short']}."))
-        elif v == 3:
-            blocks.append(P(f"Staff requests approval of a resolution authorizing {item['title']} on {date_text}. "
-                            f"The full cost estimate and bid summary are included as attachments to this packet."))
-            blocks.append(P(f"The low bidder for {ent.get('project', item['title'])} is expected to be {ent.get('vendor', 'the vendor')}, "
-                            f"subject to confirmation of the bid bond and insurance certificate."))
-            blocks.append(SUB("Attachments"))
-            blocks.append(N("Engineer's cost estimate and quantity sheet"))
-            blocks.append(N("Bid tabulation and addenda acknowledgments"))
-            blocks.append(N("Site photographs and location map"))
-            blocks.append(N("Public comment summary and correspondence log"))
-        elif v == 4:
-            blocks.append(P(f"This item asks the body on {date_text} to review the proposed change order for {item['title']}. "
-                            f"The change adds utility relocation near {ent.get('address', 'the site')} and extends the schedule by three weeks."))
-            blocks.append(TABLE(["Change", "Cost", "Schedule", "Reference"], [
-                ["Utility relocation near " + ent.get("street", "the project"), money(rng, 8000, 45000), "+2 weeks", ent.get("permit", "PRJ")],
-                ["Traffic control and signs", money(rng, 1500, 12000), "+1 week", ent.get("project_id", "PRJ")],
-                ["Erosion control and restoration", money(rng, 900, 9500), "+3 days", ent.get("address", "site")],
-            ]))
-            blocks.append(P(f"Staff recommends approval of the change order on {date_text} and transfer of the contingency amount within the adopted budget."))
-        else:
-            blocks.append(P(f"A presentation on {item['title']} will be given on {date_text}. {detail}"))
-            blocks.append(P(f"The packet tab includes the previous minutes, the financial summary and the letter from {ent.get('vendor', 'the contractor')} about material pricing. "
-                            f"Questions may be directed to {ctx['dept'].get('email', '')}."))
-        if len(blocks) > 0:
-            blocks.append(P(f"Staff contact for Item {idx} on {date_text}: {ent.get('staff_name', ctx['dept'].get('officer', 'staff'))}, {ctx['dept']['name']}. "
-                            f"Written comments received before the meeting will be added to the packet supplement."))
-    blocks.append(H("Appendix: Correspondence and Public Comment"))
-    for i in range(1, 5):
-        blocks.append(P(f"Letter {i} for the packet of {date_text}: a resident near {ent.get('address', 'the site')} wrote about "
-                        f"{choose(rng, ['parking', 'driveway access', 'school traffic', 'drainage', 'noise', 'trees'])} during {ent.get('project', 'the project')}. "
-                        f"{choose(rng, PUBLIC_REPLIES)}"))
-    pad_blocks(ctx, blocks, 6400)
-    blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    if ctx["is_long"]:
-        blocks.extend(append_long_packet(ctx))
     return title, blocks
 
 
@@ -434,8 +238,13 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
             blocks.append(H("Be It Ordained"))
             blocks.append(P(f"The governing body of the {ctx['town']} ordains: Section 1. {subject}. "
                             f"This ordinance was introduced on {ent['introduced']} by {sponsor} and referred to the clerk for publication."))
-            blocks.append(P("Section 2. The effective date of this ordinance is the first day of the month following adoption and publication, "
-                            "unless a later date is stated in the motion adopted by the governing body."))
+            blocks.append(P(_phrase(rng, [
+                "Section 2. The effective date of this ordinance is the first day of the month following adoption and publication, unless a later date is stated in the motion adopted by the governing body.",
+                "Section 2. This ordinance takes effect on the first day of the next month after adoption and publication, or on the later date set by the governing body.",
+                "Section 2. The ordinance shall become effective thirty days after adoption and publication unless the adopting motion states another date.",
+                "Section 2. The clerk shall publish notice of adoption and the ordinance becomes effective on the date stated in the motion.",
+                "Section 2. Unless a later date is approved, this ordinance is effective on the first day of the month following publication.",
+            ])))
             blocks.append(P("Section 3. All prior ordinances or parts of ordinances in conflict are repealed to the extent of the conflict."))
             blocks.append(P(f"Section 4. The clerk shall keep the signed copy in the ordinance book for {ctx['short']} and shall send a copy to each department named in the ordinance."))
             blocks.append(SIG([f"Introduced by {sponsor}", f"Clerk: {clerk_name(ctx)}", f"Introduced: {ent['introduced']}"]))
@@ -446,19 +255,46 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
                 ["3", "Standards and fee schedule", "Adopted"],
                 ["4", "Enforcement and appeals", "Adopted"],
                 ["5", "Effective date", "Adopted"],
+                ["Title", subject, "Recorded"],
+                ["Note", varied_note(rng), "Filed"],
             ]))
-            blocks.append(P(f"The ordinance was introduced on {ent['introduced']} by {sponsor}. A public hearing was held before adoption and no written objection was received after notice was posted."))
-            blocks.append(P(f"Summary: {subject}. The clerk certified the text on {date_text} and the summary was published in the local newspaper of record for {ctx['short']}."))
+            blocks.append(P(f"The ordinance was introduced on {ent['introduced']} by {sponsor}. "
+                            + _phrase(rng, ["A public hearing was held before adoption and no written objection was received after notice was posted.",
+                                            "Notice was published and the hearing drew one comment about the fee schedule.",
+                                            "The clerk posted the draft and the hearing was held at the regular session.",
+                                            "No petition was filed against the ordinance before the vote.",
+                                            "The body held the required hearing and closed the public comment period."]) + " " + varied_note(rng)))
+            blocks.append(P(f"Summary: {subject}. "
+                            + _phrase(rng, ["The clerk certified the text and the summary was published in the local newspaper of record.",
+                                            "The adopted text was filed in the ordinance book and sent for publication.",
+                                            "A certified copy was posted at the clerk's office and the town website.",
+                                            "The clerk recorded the adoption and forwarded the text to the newspaper.",
+                                            "The summary appeared in the newspaper of record after certification."])))
             blocks.append(P(f"Fiscal impact: {choose(rng, ['minimal', 'estimated at ' + money(rng, 500, 25000) + ' per year', 'no new staff required'])}. "
-                            "The finance office reviewed the estimate before the first reading."))
+                            + _phrase(rng, ["The finance office reviewed the estimate before the first reading.",
+                                            "Staff confirmed the cost can be absorbed in the current budget.",
+                                            "The treasurer noted no new appropriation is needed this year.",
+                                            "The department will report any added cost at the next budget review.",
+                                            "The fiscal note was placed in the ordinance file."])))
         elif v == 3:
             blocks.append(SUB("Staff Summary"))
-            blocks.append(P(f"This ordinance updates town rules for {ctx['short']}. Sponsor: {sponsor}. The clerk has certified the text and the summary will be published in the local newspaper."))
+            blocks.append(P(f"This ordinance updates rules for {ctx['short']}. Sponsor: {sponsor}. "
+                            + _phrase(rng, ["The clerk has certified the text and the summary will be published.",
+                                            "A fair summary was prepared for the newspaper of record.",
+                                            "The adopted text is on file for public inspection.",
+                                            "Notice of adoption will be posted within ten days.",
+                                            "The clerk mailed a copy to each department named in the text."])))
             blocks.append(P(f"Fiscal impact: {choose(rng, ['minimal', 'estimated at ' + money(rng, 500, 25000) + ' per year', 'no new staff required'])}. "
                             f"The ordinance was assigned number {number} on {date_text}."))
             blocks.append(SUB("Text"))
             blocks.append(P(f"Section 1 of Ordinance No. {number.split('-')[-1]} ({date_text}): {subject}. The governing body finds that the change serves the public health, safety and welfare of the residents of {ctx['town']}."))
-            blocks.append(P("Section 2. This ordinance takes effect as provided by law. The clerk shall publish notice of adoption within ten days."))
+            blocks.append(P(_phrase(rng, [
+                "Section 2. This ordinance takes effect as provided by law. The clerk shall publish notice of adoption within ten days.",
+                "Section 2. The ordinance becomes effective according to law after publication; the clerk will post notice of adoption within ten days.",
+                "Section 2. The effective date follows state law. Notice of adoption shall be published by the clerk within ten days.",
+                "Section 2. This ordinance shall take effect upon adoption and publication as required by law; the clerk will give notice within ten days.",
+                "Section 2. The clerk shall publish the notice of adoption within ten days, and the ordinance takes effect as provided by law.",
+            ]) + " " + varied_note(rng)))
             blocks.append(P(f"Section 3. The several departments shall carry out the ordinance under the direction of the {choose(rng, ['city manager', 'governing body'])}."))
         elif v == 4:
             blocks.append(P(f"A public hearing was opened on {date_text}. {choose(rng, ['No members of the public offered testimony.', 'Two residents spoke in favor and one asked about the fee.', 'The owner of the property affected asked for a delay and the body took the comment under advisement.'])} The hearing was closed."))
@@ -480,7 +316,6 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
             blocks.append(N(f"Effective date: upon adoption and publication; recorded on {date_text}."))
             blocks.append(P(f"Sponsor: {sponsor}. Clerk: {clerk_name(ctx)}. Any resident may request a copy of the draft before the hearing."))
         blocks.append(META(f"Record reference: {number}"))
-        pad_blocks(ctx, blocks, 3200)
         return title, blocks
     number = ent["resolution"]
     project = ent["project"]
@@ -489,9 +324,25 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
     blocks = head(ctx, title, number)
     if v == 1:
         blocks.append(H("Resolution"))
-        blocks.append(P(f"WHEREAS, the {ctx['town']} has determined that {project} serves the public interest; and"))
-        blocks.append(P(f"WHEREAS, the governing body desires to authorize the project and related actions; NOW THEREFORE BE IT RESOLVED that the {ctx['town']} authorizes {project} as described in the attached materials. Adopted under Resolution {number} dated {date_text or ent.get('date', '')}."))
-        blocks.append(P(f"The resolution was adopted on {date_text or ent.get('date', '')} and the clerk was directed to send a certified copy to the finance office."))
+        blocks.append(P(f"WHEREAS, the {ctx['town']} has determined that {project} serves the public interest; and " + _phrase(rng, [
+            "the department has prepared the plans and cost estimate for review.",
+            "the project is included in the adopted capital program.",
+            "the governing body finds that the work is necessary for public safety.",
+            "staff recommends that the work proceed under the adopted budget.",
+        ]) + " " + varied_note(rng)))
+        blocks.append(P(f"WHEREAS, the governing body desires to authorize the project and related actions; NOW THEREFORE BE IT RESOLVED that the {ctx['town']} authorizes {project} as described in the attached materials. "
+                        + _phrase(rng, [
+                            f"Adopted under Resolution {number} dated {date_text or ent.get('date', '')}.",
+                            f"Resolution {number} was adopted on {date_text or ent.get('date', '')}.",
+                            f"This action is recorded as Resolution {number}, dated {date_text or ent.get('date', '')}.",
+                            f"Recorded on {date_text or ent.get('date', '')} under Resolution {number}.",
+                        ]) + " " + varied_note(rng)))
+        blocks.append(P(f"The resolution was adopted on {date_text or ent.get('date', '')} and "
+                        + _phrase(rng, ["the clerk was directed to send a certified copy to the finance office.",
+                                        "the clerk filed the signed copy with the project record.",
+                                        "staff was authorized to take the next step described in the resolution.",
+                                        "the finance office was notified of the action.",
+                                        "a copy was placed in the project file for review."])))
         blocks.append(SIG([f"Adopted by the governing body on {date_text or 'the recorded date'}", f"Attest: {clerk_name(ctx)}"]))
     elif v == 2:
         blocks.append(TABLE(["Field", "Value"], [
@@ -503,15 +354,33 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
     elif v == 3:
         blocks.append(P(f"Motion: Approve Resolution {number.split('-')[-1]} authorizing {project}. Vote: {choose(rng, ['6-0', '5-0', '4-0', '3-0', 'unanimous'])}. Motion carried."))
         blocks.append(P(f"The clerk will forward a certified copy to the finance office and the project file for {project} on {date_text or ent.get('date', '')}."))
-        blocks.append(P(f"Staff noted that the resolution does not change the scope of work approved in the budget for {project} and that the contract remains subject to review."))
+        blocks.append(P(_phrase(rng, [
+            f"Staff noted that the resolution does not change the scope of work approved in the budget for {project} and that the contract remains subject to review.",
+            f"The resolution confirms the budget authority for {project} without adding new funds.",
+            f"Members were advised that the contract for {project} still requires legal review.",
+            f"The clerk recorded that the action leaves the adopted scope for {project} unchanged.",
+            f"Staff explained that the vote authorizes {project} within the existing appropriation.",
+            f"No new appropriation was requested for {project}; the contract file remains open for review.",
+        ]) + " " + _phrase(rng, ["The project manager will report back on the schedule.", "A copy of the vote was sent to the finance office.", "The next step is the notice to proceed.", "The file was forwarded to procurement."])))
     elif v == 4:
         blocks.append(SUB("Summary"))
         blocks.append(P(f"The resolution authorizes staff to proceed with {project}. It does not appropriate new funds beyond the adopted budget."))
         blocks.append(P(f"A copy of the resolution and the staff report are attached to the project record for {project}. The action was recorded on {date_text or ent.get('date', '')}."))
     elif v == 5:
         blocks.append(H("Certification"))
-        blocks.append(P(f"I certify that the foregoing resolution number {number} was adopted by the governing body on {date_text or ent.get('date', 'the recorded date')} and that the vote was recorded in the minutes."))
-        blocks.append(P(f"The resolution concerns {project}. The clerk's file for {ctx['short']} contains the signed copy and the notice sent to the project manager."))
+        blocks.append(P(_phrase(rng, [
+            f"I certify that the foregoing resolution number {number} was adopted by the governing body on {date_text or ent.get('date', 'the recorded date')} and that the vote was recorded in the minutes.",
+            f"I certify that Resolution {number} passed the governing body on {date_text or ent.get('date', 'the recorded date')} and the roll call is entered in the minutes.",
+            f"This certifies that the body adopted Resolution {number} on {date_text or ent.get('date', 'the recorded date')}; the minutes record the vote.",
+            f"Clerk's certification: Resolution {number} was adopted on {date_text or ent.get('date', 'the recorded date')} as shown in the official minutes.",
+        ]) + " " + varied_note(rng)))
+        blocks.append(P(_phrase(rng, [
+            f"The resolution concerns {project}. The clerk's file for {ctx['short']} contains the signed copy and the notice sent to the project manager.",
+            f"This action relates to {project}; the signed resolution and the manager's notice are kept in the clerk's file for {ctx['short']}.",
+            f"The clerk filed the certified copy for {project} and sent notice to the project manager for {ctx['short']}.",
+            f"The signed resolution for {project} is held with the notice sent to the project manager and the clerk's file.",
+            f"For {project}, the clerk's file for {ctx['short']} includes this resolution, the signed copy and the notice to the manager.",
+        ]) + " " + varied_note(rng)))
         blocks.append(SIG([f"{clerk_name(ctx)}, Clerk", ctx["town"]]))
     else:
         blocks.append(P(f"The governing body considered Resolution {number.split('-')[-1]} regarding {ent['title'].lower()} on {date_text or ent.get('date', '')}."))
@@ -519,8 +388,7 @@ def build_ordinance(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(B("Funding source: adopted budget"))
         blocks.append(B("Action requested: adoption"))
         blocks.append(B(f"Reference: {number}"))
-        blocks.append(P(f"Resolution adopted. The clerk will file the signed copy with the project record for {project}."))
-    pad_blocks(ctx, blocks, 3600)
+        blocks.append(P(f"Resolution adopted. The clerk will file the signed copy with the project record for {project}. " + varied_note(rng)))
     return title, blocks
 
 
@@ -585,6 +453,5 @@ def build_warrant(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"Related files: project {ent.get('project', 'road work')} and property at {ent.get('address', 'the town parcel')}. "
                         f"Voters may ask the clerk for a copy of any article before the meeting on {date_text}."))
         blocks.append(META("Posted by the Selectboard and attested by the Town Clerk."))
-    pad_blocks(ctx, blocks, 6400)
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks

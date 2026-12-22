@@ -85,12 +85,14 @@ def normalize_zip_bytes(data: bytes) -> bytes:
     with zipfile.ZipFile(io.BytesIO(data), "r") as zin:
         names = zin.namelist()
         contents = [zin.read(name) for name in names]
-    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as zout:
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_STORED) as zout:
         for name, content in zip(names, contents):
             info = zipfile.ZipInfo(name, date_time=FIXED_ZIP_TIME)
-            info.compress_type = zipfile.ZIP_DEFLATED
+            info.compress_type = zipfile.ZIP_STORED
             info.external_attr = 0o600 << 16
             info.create_system = 0
+            info.create_version = 20
+            info.extract_version = 20
             zout.writestr(info, content)
     return out.getvalue()
 
@@ -102,7 +104,9 @@ def normalize_zip_file(path: Path) -> None:
 def manifest_text(root: Path) -> tuple[str, str]:
     """Return (manifest text, sha256 of manifest text) for every file under root."""
     entries = []
-    for path in sorted(p for p in root.rglob("*") if p.is_file()):
+    files = [p for p in root.rglob("*") if p.is_file()]
+    files.sort(key=lambda p: p.relative_to(root).as_posix())
+    for path in files:
         rel = path.relative_to(root).as_posix()
         if rel == "MANIFEST.sha256":
             continue

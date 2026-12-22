@@ -11,7 +11,7 @@ endobj
 << /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> /Contents 4 0 R >>
 endobj
 4 0 obj
-<< /Length 1713 >>
+<< /Length 1703 >>
 stream
 BT
 /F2 15.0 Tf 1 0 0 1 54 742.0 Tm (Invoice INV-C1-2026-0001) Tj
@@ -24,13 +24,13 @@ BT
 /F1 10.0 Tf 1 0 0 1 54 620.3 Tm (Email: bids@northgateasphalt.example) Tj
 /F1 10.0 Tf 1 0 0 1 54 606.9 Tm (Phone: 970-555-0127) Tj
 /F2 9.5 Tf 1 0 0 1 54 589.5 Tm (Description | Amount) Tj
-/F1 9.5 Tf 1 0 0 1 54 577.0 Tm (Engineering review and construction inspection hours for Juniper Way Street Reconstruction | $525.00) Tj
-/F1 9.5 Tf 1 0 0 1 54 564.5 Tm (Temporary fencing and silt fence | $4,525.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 577.0 Tm (Engineering review and construction inspection hours for Juniper Way Street Reconstruction | $16,675.00) Tj
+/F1 9.5 Tf 1 0 0 1 54 564.5 Tm (Traffic control signs and barricades | $400.00) Tj
 /F1 9.5 Tf 1 0 0 1 54 552.0 Tm (Tax | $0.00) Tj
 /F1 9.5 Tf 1 0 0 1 54 539.5 Tm (Total due | $17,575.00) Tj
 /F1 10.0 Tf 1 0 0 1 54 523.0 Tm (Please reference invoice INV-C1-2026-0001 and PO PO-C1-2026-0001 issued on 2026-05-08. Payment) Tj
-/F1 10.0 Tf 1 0 0 1 54 509.6 Tm (terms are net 30. The vendor requests a remittance advice with the payment so the account can be) Tj
-/F1 10.0 Tf 1 0 0 1 54 496.2 Tm (credited correctly.) Tj
+/F1 10.0 Tf 1 0 0 1 54 509.6 Tm (terms are net 30. A revised invoice replaces the earlier copy because the sales tax line was) Tj
+/F1 10.0 Tf 1 0 0 1 54 496.2 Tm (removed.) Tj
 /F1 10.0 Tf 1 0 0 1 54 478.8 Tm (Respectfully submitted,) Tj
 /F1 10.0 Tf 1 0 0 1 54 452.0 Tm (Trevor Ashby) Tj
 /F1 10.0 Tf 1 0 0 1 54 438.6 Tm (Finance Officer) Tj
@@ -56,10 +56,10 @@ xref
 0000000127 00000 n 
 0000000184 00000 n 
 0000000320 00000 n 
-0000002084 00000 n 
-0000002181 00000 n 
+0000002074 00000 n 
+0000002171 00000 n 
 trailer
 << /Size 7 /Root 1 0 R >>
 startxref
-2283
+2273
 %%EOF

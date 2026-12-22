@@ -15,7 +15,7 @@ from docbuild import (
     choose,
     signature_block,
 )
-from layout_common import head, pad_blocks
+from layout_common import head, varied_note
 from prose import (
     FIRE_CONDITIONS,
     HOUSING_NOTES,
@@ -24,6 +24,11 @@ from prose import (
     LIBRARY_NOTES,
     pick_many,
 )
+
+
+def _p(rng, options: list[str]) -> str:
+    return options[rng.randrange(len(options))]
+
 
 FIRE_NOTES = [
     "The owner was advised to replace the smoke alarm batteries and to keep the driveway clear for the engine.",
@@ -56,7 +61,7 @@ HOUSING_EXTRA = [
 LIBRARY_EXTRA = [
     "The children's room hosted the story hour and the librarian recorded the attendance on the program sheet.",
     "The book sale raised funds for new shelving and the treasurer will report at the next trustee meeting.",
-    "The interlibrary loan request was filled and the patron picked up the item at the front desk.",
+    "The interlibrary loan request was filled and the borrower picked up the item at the front desk.",
     "The trustee packet included the hours report and the request to add a Saturday craft session.",
     "The local history talk used maps from the historical commission and drew questions about the old mill.",
     "The library added large print titles and the catalog records were updated before the report.",
@@ -124,10 +129,12 @@ def build_fire(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"The incident was closed after the scene was released to the owner or occupant. {notes[1]}"))
         blocks.append(META(f"Report {ent['number']} | {ctx['town']} Fire Department | {date_text}"))
     elif v == 5:
+        unit = _p(rng, ["Engine 1", "Engine 2", "Ladder 1", "Rescue 1", "Tanker 4"])
+        start_h = rng.randrange(0, 22)
         blocks.append(TABLE(["Time", "Unit", "Action"], [
-            [choose(rng, ["06:12", "10:45", "15:28"]), "Engine 1", "Dispatched"],
-            [choose(rng, ["06:16", "10:50", "15:33"]), "Engine 1", "On scene"],
-            [choose(rng, ["06:40", "11:15", "16:05"]), "Engine 1", "Returned to service"],
+            [f"{start_h:02d}:{rng.randrange(60):02d}", unit, _p(rng, ["Dispatched", "Alarm received", "Response started", "Tone out"])],
+            [f"{start_h:02d}:{rng.randrange(60):02d}", unit, _p(rng, ["On scene", "Arrived", "Staged at hydrant", "Entered structure"])],
+            [f"{start_h + 1:02d}:{rng.randrange(60):02d}", unit, _p(rng, ["Returned to service", "Cleared scene", "Released", "Back in quarters"])],
         ]))
         blocks.append(P(f"Location: {ent['location']}. Incident: {ent['type']}. Reference {ent['number']}, dated {date_text}. {cond[0]}"))
         blocks.append(P(f"Fireground note: {cond[1]} {notes[0]} {notes[1]}"))
@@ -151,10 +158,16 @@ def build_housing(ctx: dict) -> tuple[str, list[tuple]]:
             ["File", ent["number"]], ["Applicant", ent["applicant"]], ["Property", ent["address"]],
             ["Program", ent["program"]], ["Status", ent["status"]], ["Year", str(ent["year"])],
         ]))
-        blocks.append(P(f"This file is confidential. It contains application details, income documentation and inspection records for the household. Record date: {date_text}."))
+        blocks.append(P(_p(rng, [
+            f"This file is confidential. It contains application details, income documentation and inspection records for the household. Record date: {date_text}.",
+            f"The housing file holds eligibility papers, income verification and inspection notes for the household. Date: {date_text}.",
+            f"Confidential program record for {ent['number']}: application data, income documents and property inspection results dated {date_text}.",
+            f"Household documents in this file include the application, verified income and inspection notes. Record date: {date_text}.",
+            f"This folder contains protected household information and inspection records for the {ent['program']} file dated {date_text}.",
+        ])))
         blocks.append(P(f"File note for {ent['number']} dated {date_text}: {notes[0]} {notes[1]}"))
     elif v == 2:
-        blocks.append(P(f"Application for the {ent['program']} program for the property at {ent['address']}. Applicant: {ent['applicant']}. File {ent['number']}. Date: {date_text}."))
+        blocks.append(P(f"Application for the {ent['program']} program for the property at {ent['address']}. Applicant: {ent['applicant']}. File {ent['number']}. Date: {date_text}. " + varied_note(rng)))
         blocks.append(P(f"The application for {ent['number']} was reviewed for eligibility on {date_text}. Supporting documents were verified and the file was updated with the current status. {notes[0]}"))
         blocks.append(P(f"Household information in file {ent['number']} dated {date_text} is protected and is released only as allowed by program rules and law. {notes[1]} {notes[2]}"))
     elif v == 3:
@@ -164,7 +177,13 @@ def build_housing(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"Inspection notes and income verification are kept in the confidential section of the file. {notes[0]} {notes[1]}"))
     elif v == 4:
         blocks.append(SUB("Program Review"))
-        blocks.append(P(f"Staff reviewed the {ent['program']} application for {ent['address']} on {date_text}. The applicant provided the required documentation. A site visit was completed and photos were added to the file."))
+        blocks.append(P(_p(rng, [
+            f"Staff reviewed the {ent['program']} application for {ent['address']} on {date_text}. The applicant provided the required documentation. A site visit was completed and photos were added to the file.",
+            f"On {date_text} the housing specialist checked the {ent['program']} file for {ent['address']}. The needed documents were received and inspection photos are in the folder.",
+            f"The {ent['program']} request for {ent['address']} was evaluated on {date_text}; supporting papers were verified and a site visit was documented.",
+            f"Staff completed the eligibility review for {ent['address']} on {date_text}, confirmed the required records and added inspection photos to the {ent['program']} file.",
+            f"A site visit and document review for the {ent['program']} application at {ent['address']} were completed on {date_text}.",
+        ]) + " " + _p(rng, ["The applicant was notified of the next step by mail.", "A copy of the inspection note was placed in the file.", "The specialist recorded the visit in the program log.", "The housing office updated the tracking sheet."]) + " " + varied_note(rng)))
         blocks.append(P(f"Current status: {ent['status']}. Year: {ent['year']}. {notes[0]} {notes[1]} {notes[2]}"))
     elif v == 5:
         blocks.append(TABLE(["Date", "Action", "By"], [
@@ -174,7 +193,12 @@ def build_housing(ctx: dict) -> tuple[str, list[tuple]]:
         ]))
         blocks.append(P(f"Applicant {ent['applicant']}; property {ent['address']}; file {ent['number']}. {notes[0]} {notes[1]}"))
     else:
-        blocks.append(P(f"Housing file summary: {ent['number']} concerns {ent['address']} under the {ent['program']} program. Applicant {ent['applicant']}. Status: {ent['status']}. Date: {date_text}."))
+        blocks.append(P(_p(rng, [
+            f"Housing file summary: {ent['number']} concerns {ent['address']} under the {ent['program']} program. Applicant {ent['applicant']}. Status: {ent['status']}. Date: {date_text}.",
+            f"This summary covers {ent['number']} for {ent['address']} in the {ent['program']} program. Applicant {ent['applicant']}; status {ent['status']}; dated {date_text}.",
+            f"File {ent['number']} under the {ent['program']} program relates to {ent['address']}. Applicant {ent['applicant']}; current status {ent['status']}; date {date_text}.",
+            f"Program summary for {ent['address']}: file {ent['number']}, {ent['program']}, applicant {ent['applicant']}, status {ent['status']}, dated {date_text}.",
+        ]) + " " + varied_note(rng)))
         blocks.append(P(f"Contact the housing office for questions about this file. {notes[0]} {notes[1]} {notes[2]}"))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
     return title, blocks
@@ -210,11 +234,11 @@ def build_library(ctx: dict) -> tuple[str, list[tuple]]:
         rows = [("Record", ent["number"]), ("Participant", ent["participant"]),
                 ("Service", ent["service"]), ("Year", str(ent["year"]))]
     else:
-        rows = [("Event", ent["event"]), ("Patron card", ent["card"]), ("Patron", ent["patron"]),
-                ("Year", str(ent["year"])), ("Location", ent["address"])]
+        rows = [("Event", ent["event"]), ("Year", str(ent["year"])),
+                ("Location", ent["address"]), ("Program", "Library program record")]
     if v == 1:
         blocks.append(TABLE(["Field", "Value"], [[k, val] for k, val in rows]))
-        blocks.append(P(f"This record is part of the department file on {date_text}. Patron and participant details are confidential where required by library policy or law."))
+        blocks.append(P(f"This record is part of the department file on {date_text}. Library user and participant details are confidential where required by library policy or law."))
         blocks.append(P(f"File note for {ref} dated {date_text}: {notes[0]} {notes[1]}"))
     elif v == 2:
         blocks.append(P(f"Record dated {date_text}: " + ", ".join(f"{k}: {val}" for k, val in rows) + "."))
@@ -225,7 +249,7 @@ def build_library(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"Supporting materials are kept in the department file. Record date: {date_text}. {notes[0]} {notes[1]} {notes[2]}"))
     elif v == 4:
         blocks.append(SUB("Program Note"))
-        blocks.append(P(f"At the {rows[0][1]} event on {date_text}, staff recorded attendance and program notes. A patron asked about {choose(rng, ['book availability', 'meeting room use', 'historic maps', 'cemetery plot records', 'transportation', 'large print books'])} and was given assistance."))
+        blocks.append(P(f"At the {rows[0][1]} event on {date_text}, staff recorded attendance and program notes. A visitor asked about {choose(rng, ['book availability', 'meeting room use', 'historic maps', 'cemetery plot records', 'transportation', 'large print books'])} and was given assistance."))
         blocks.append(P(f"Program records are used for planning and reporting. {notes[0]} {notes[1]} {rows[1][1]}"))
     elif v == 5:
         blocks.append(TABLE(["Date", "Item", "Note"], [
@@ -270,7 +294,10 @@ def build_legal(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"Analysis: {fill(sections[0])} {fill(sections[1])} {fill(tones[0])} (Memo {ent['memo']}, {date_text}.)"))
         blocks.append(P(f"Further analysis for {case_ref} dated {date_text}: {fill(sections[2])} {fill(sections[3])} {fill(tones[1])}"))
         blocks.append(P(f"Conclusion: {fill(sections[4])} {fill(tones[2])} This advice is provided to the {authority} on {date_text}."))
-        blocks.append(P("This memorandum is attorney work product and is protected by attorney-client privilege. Do not distribute outside the governing body."))
+        from sensitive import record_sensitive
+        blocks.append(P(record_sensitive(
+            ctx, "attorney_client",
+            "Privileged attorney-client advice: do not distribute outside the governing body.")))
     elif v == 2:
         blocks.append(P(f"Memorandum on {subject} dated {date_text}. This office was asked to review {case_ref} involving {addr}."))
         blocks.append(P(f"The relevant statute and local bylaw were reviewed for {ctx['short']}. The {authority} may {action} only after the notice and hearing steps in the adopted procedure are complete. "
@@ -310,5 +337,4 @@ def build_legal(ctx: dict) -> tuple[str, list[tuple]]:
         blocks.append(P(f"Further review for {addr} dated {date_text}: {fill(sections[3])} {fill(sections[4])} {fill(tones[1])} {fill(tones[2])}"))
         blocks.append(P(f"Prepared by {ctx['dept']['officer']}, {ctx['dept']['name']}, on {date_text}."))
     blocks.append(SIG(signature_block(ctx["profile"], ctx["dept"], rng)))
-    pad_blocks(ctx, blocks, 3400)
     return title, blocks
