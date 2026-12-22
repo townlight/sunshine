@@ -1,0 +1,85 @@
+# The request pile
+
+Status: being built. Nothing here is in a release yet.
+
+## The problem
+
+Clerks get more open-records requests than they can read. Many come from
+automated tools. A village may have one part-time clerk. A town of 100,000 may
+have one clerk and a few assistants. Both need the same first help: get every
+request into one list, see what is due first, handle repeats once, and see
+early which requests cannot be answered as written.
+
+## What this piece does
+
+1. Reads requests from email messages, a read-only mailbox, or a list (CSV, XLSX).
+2. Counts a due date for each request and lists what is due first.
+3. Suggests which requests belong together.
+4. Suggests which requests are too vague, and which ask for records this town
+   does not keep.
+
+## What it never does
+
+- It sends nothing. An import creates no notification of any kind.
+- It decides nothing. Piles and marks are suggestions with a reason. A person
+  confirms or dismisses each one. The request status never changes by itself.
+- It drops nothing. Rows read = requests added + rows shown with a problem.
+- It needs no AI model. The same input always gives the same result.
+- It treats request text as untrusted data, never as an instruction.
+- It never moves, marks, answers or deletes mail.
+
+Drafting answers, group approval, reuse of released records and a public
+website are not part of this piece.
+
+## Due dates
+
+`date_received` holds when the request arrived. A rule file holds the law, with
+a link. The town picks its rule once.
+
+| Rule | Law | Days | Day 1 | Also |
+|---|---|---|---|---|
+| `co_cora` | C.R.S. 24-72-203(3)(b) | 3 working days (the law presumes this is reasonable) | first working day after receipt (C.R.S. 2-4-108(1)) | may be extended by at most 7 working days, only for listed reasons, with a written finding inside the 3 days |
+| `co_criminal_justice` | C.R.S. 24-72-303(3) | 3 working days, to set a time to inspect records in use or in storage | first working day after receipt | no extension in that section |
+| `ma_public_records` | M.G.L. c. 66 s. 10; 950 CMR 32.03(3), 32.06(2) | 10 business days | first business day after the receipt date; a request that arrives on a Saturday, Sunday, legal holiday, or a day the office is unexpectedly closed is received on the next business day | outside limit 25 business days when the town answered in writing within 10; later only by agreement or a supervisor's extension |
+
+Where the law is silent, the default is the EARLIER date, because a town that
+answers early breaks no law. Two town settings can make it later:
+
+- `after_hours_cutoff` (default none): a request after this local time counts as
+  received on the next working day.
+- `count_only_open_weekdays` (default off): skip the weekdays on which the office
+  is never open. The Massachusetts definition of a business day leaves out only
+  weekends, legal holidays and unexpected closings.
+
+Closed dates (snow day, power cut) are a list the clerk edits. Legal holidays
+come from C.R.S. 24-11-101 and M.G.L. c. 4 s. 7 cl. 18: one that falls on a
+Sunday moves to Monday; neither text moves a Saturday holiday.
+
+A counted date is stored in `statutory_deadline`, with the words of the count in
+`deadline_basis`. `deadline_reviewed_at` stays empty until a person checks it.
+
+## Piles
+
+Two different things, never mixed on the screen:
+
+- **Same request**: the same records, the same thing, the same period. One search
+  answers all of them.
+- **Same subject**: the same thing, but a different ask or period.
+
+Joining two different requests is the costly error, because someone then gets a
+wrong answer. When in doubt, the software does not join them.
+
+## Marks
+
+- **Too vague**: the text names no record, thing or period that a clerk can search.
+- **We do not keep this**: the ask matches the town's own list of records it does
+  not keep. The town writes that list, with who does keep them. The software
+  cannot know that a record does not exist. Only a search shows that.
+- **A person must read this**: a scan, or a file with no readable text.
+
+## Where it lives
+
+`backend/townlight_records/request_pile/`, served under `/desktop/v1/request-pile`
+with the same access check as the other native Records routes. The Windows app is
+the first screen. The list has its own paged query and does not load the full
+Records state.
