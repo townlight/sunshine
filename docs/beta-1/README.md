@@ -7,6 +7,6 @@ That copy is no longer kept here, so there is only one current copy.
 - Townlight Records product page: https://townlight.github.io/products/records/
 - Townlight Records API reference: https://townlight.github.io/api/records.html
 - All Townlight manuals and downloads: https://townlight.github.io/
-- Current Windows release: https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.13.0.1
+- Current Windows release: https://github.com/townlight/townlight/releases/tag/townlight-windows-v1.13.0.2
 
 The old copy is still in this repository's history, at commit 06e410c4254f323c1780826ac00335e914fe91e1, in docs/beta-1/.

@@ -1,7 +1,7 @@
 # Townlight Records — specification and current source map
 
 Townlight Beta 1 component (Apache-2.0 for code, CC BY 4.0 for documents): `townlight-records` 1.8.3, principal import
-`townlight_records`, paired with `townlight-core` 1.3.0.dev4. Townlight for Windows 1.13.0.1 is the current signed public beta. [Acceptance and limits](https://github.com/townlight/townlight/releases/download/townlight-windows-v1.13.0.1/ACCEPTANCE-Windows-1.13.0.1.md). Townlight for Windows 1.13.0.1 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1 and 1.12.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. Standalone deployment remains separate.
+`townlight_records`, paired with `townlight-core` 1.3.0.dev4. Townlight for Windows 1.13.0.2 is the current signed public beta. [Acceptance and limits](https://github.com/townlight/townlight/releases/download/townlight-windows-v1.13.0.2/ACCEPTANCE-Windows-1.13.0.2.md). Townlight for Windows 1.13.0.2 was tested on the exact signed installer: a fresh installation and upgrades from 1.10.0.1, 1.11.0.1, 1.12.0.1 and 1.13.0.1 passed, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. Standalone deployment remains separate.
 
 The [complete retained design specification](history/pre-naming-2026-11/docs/UNIFIED-SPEC.md)
 preserves its original text, identities, phase labels and dated release/test
