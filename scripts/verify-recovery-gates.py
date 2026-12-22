@@ -128,7 +128,7 @@ def main() -> int:
                     "Apache-2.0", "Acceptance and limits",
                 ),
                 (
-                    "Windows 1.13.0.1", "townlight-records", "1.8.3",
+                    "Windows 1.13.0.2", "townlight-records", "1.8.3",
                     "Apache-2.0", "Acceptance and limits",
                 ),
             )
@@ -200,12 +200,12 @@ def main() -> int:
                     ),
                     (
                         (
-                            "Windows 1.13.0.1", "townlight-records", "1.8.3",
+                            "Windows 1.13.0.2", "townlight-records", "1.8.3",
                             "Apache-2.0", "Acceptance and limits",
                         ),
                         (
-                            "townlight-windows-v1.13.0.1",
-                            "ACCEPTANCE-Windows-1.13.0.1.md",
+                            "townlight-windows-v1.13.0.2",
+                            "ACCEPTANCE-Windows-1.13.0.2.md",
                         ),
                     ),
                 )
