@@ -228,8 +228,8 @@ def main() -> int:
     package_json = read_text("frontend/package.json")
     if '"test:e2e"' not in package_json:
         fail("frontend/package.json: missing test:e2e script", failures)
-    if '"node": ">=20"' not in package_json:
-        fail("frontend/package.json: missing explicit Node >=20 engine", failures)
+    if '"node": "^20.19.0 || >=22.12.0"' not in package_json:
+        fail("frontend/package.json: missing explicit Node ^20.19.0 || >=22.12.0 engine", failures)
 
     verify_release = read_text("scripts/verify-release.sh")
     for token in [
