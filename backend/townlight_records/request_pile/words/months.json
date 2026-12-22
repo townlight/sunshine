@@ -1,0 +1,48 @@
+{
+  "months": {
+    "january": 1, "february": 2, "march": 3, "april": 4, "may": 5, "june": 6,
+    "july": 7, "august": 8, "september": 9, "october": 10, "november": 11, "december": 12,
+    "jan": 1, "feb": 2, "mar": 3, "apr": 4, "jun": 6, "jul": 7, "aug": 8,
+    "sep": 9, "sept": 9, "oct": 10, "nov": 11, "dec": 12,
+    "enero": 1, "febrero": 2, "marzo": 3, "abril": 4, "mayo": 5, "junio": 6,
+    "julio": 7, "agosto": 8, "septiembre": 9, "setiembre": 9, "octubre": 10,
+    "noviembre": 11, "diciembre": 12,
+    "ene": 1, "abr": 4, "ago": 8, "dic": 12
+  },
+  "ambiguous_month_words": ["may", "march"],
+  "seasons": {
+    "spring": [3, 1, 5, 31], "primavera": [3, 1, 5, 31],
+    "summer": [6, 1, 8, 31], "verano": [6, 1, 8, 31],
+    "fall": [9, 1, 11, 30], "autumn": [9, 1, 11, 30], "otono": [9, 1, 11, 30],
+    "winter": [12, 1, 2, 28], "invierno": [12, 1, 2, 28]
+  },
+  "range_words": ["through", "thru", "to", "until", "a", "al", "hasta"],
+  "from_words": ["from", "since", "desde"],
+  "through_words": ["through", "thru", "until", "hasta"],
+  "ordinal_words": {
+    "first": 1, "1st": 1, "primer": 1, "primero": 1, "primera": 1, "primeros": 1,
+    "second": 2, "2nd": 2, "segundo": 2, "segunda": 2, "segundos": 2,
+    "third": 3, "3rd": 3, "tercer": 3, "tercero": 3, "tercera": 3,
+    "fourth": 4, "4th": 4, "cuarto": 4, "cuarta": 4,
+    "last": -1, "final": -1, "ultimo": -1, "ultima": -1, "ultimos": -1, "ultimas": -1
+  },
+  "half_words": ["half", "halves", "semester", "semesters", "semestre", "semestres"],
+  "quarter_words": ["quarter", "quarters", "trimestre", "trimestres"],
+  "month_words": ["month", "months", "mes", "meses"],
+  "year_words": ["year", "years", "calendar year", "ano", "anos", "anio", "anios"],
+  "week_words": ["week", "weeks", "semana", "semanas"],
+  "day_words": ["day", "days", "dia", "dias"],
+  "count_words": {
+    "one": 1, "un": 1, "uno": 1, "una": 1,
+    "two": 2, "dos": 2, "couple": 2, "par": 2,
+    "three": 3, "tres": 3, "few": 3,
+    "four": 4, "cuatro": 4,
+    "five": 5, "cinco": 5,
+    "six": 6, "seis": 6,
+    "seven": 7, "siete": 7,
+    "eight": 8, "ocho": 8,
+    "nine": 9, "nueve": 9,
+    "ten": 10, "diez": 10,
+    "twelve": 12, "doce": 12
+  }
+}

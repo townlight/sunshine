@@ -1,0 +1,644 @@
+{
+  "record_kinds": {
+    "police log": [
+      "police log",
+      "police logs",
+      "police log entries",
+      "log entries",
+      "registro policial",
+      "registros policiales"
+    ],
+    "call sheet": [
+      "call sheet",
+      "call sheets",
+      "hoja de llamadas",
+      "hojas de llamadas"
+    ],
+    "officer note": [
+      "officer note",
+      "officer notes",
+      "notas de oficial",
+      "notas del oficial"
+    ],
+    "dispatch log": [
+      "dispatch log",
+      "dispatch logs"
+    ],
+    "incident report": [
+      "incident report",
+      "incident reports",
+      "informe de incidente"
+    ],
+    "arrest record": [
+      "arrest record",
+      "arrest records",
+      "registro de arresto"
+    ],
+    "police report": [
+      "police report",
+      "police reports",
+      "informe policial"
+    ],
+    "911 call log": [
+      "911 call log",
+      "911 call logs",
+      "911 log",
+      "911 logs"
+    ],
+    "email": [
+      "email",
+      "emails",
+      "e mail",
+      "correo electronico",
+      "correos electronicos"
+    ],
+    "correspondence": [
+      "correspondence",
+      "correspondencia"
+    ],
+    "letter": [
+      "letters"
+    ],
+    "memo": [
+      "memo",
+      "memos",
+      "memorandum",
+      "memorandums",
+      "town counsel memo",
+      "town counsel memos",
+      "counsel memo",
+      "counsel memos",
+      "legal memo",
+      "legal memos"
+    ],
+    "invoice": [
+      "invoice",
+      "invoices",
+      "factura",
+      "facturas"
+    ],
+    "purchase order": [
+      "purchase order",
+      "purchase orders",
+      "po",
+      "pos",
+      "orden de compra",
+      "ordenes de compra"
+    ],
+    "warrant approval": [
+      "warrant approval",
+      "warrant approvals",
+      "aprobacion de orden",
+      "aprobaciones de orden"
+    ],
+    "payment": [
+      "payment",
+      "payments",
+      "payment record",
+      "payment records",
+      "pago",
+      "pagos"
+    ],
+    "check register": [
+      "check register",
+      "check registers"
+    ],
+    "ledger": [
+      "ledger",
+      "ledgers",
+      "libro mayor"
+    ],
+    "budget": [
+      "budget",
+      "budgets",
+      "presupuesto",
+      "presupuestos"
+    ],
+    "financial report": [
+      "financial report",
+      "financial reports",
+      "finance report",
+      "finance reports",
+      "informe financiero"
+    ],
+    "tax bill": [
+      "tax bill",
+      "tax bills"
+    ],
+    "contract": [
+      "contract",
+      "contracts",
+      "contrato",
+      "contratos"
+    ],
+    "bid": [
+      "bid",
+      "bids",
+      "bid document",
+      "bid documents",
+      "bid package",
+      "bid packages",
+      "licitacion",
+      "licitaciones",
+      "oferta",
+      "ofertas"
+    ],
+    "plan": [
+      "plan",
+      "plans",
+      "plano",
+      "planos"
+    ],
+    "design plan": [
+      "design plan",
+      "design plans",
+      "plan de diseno",
+      "planes de diseno",
+      "planos de diseno"
+    ],
+    "sketch": [
+      "sketch",
+      "sketches",
+      "croquis"
+    ],
+    "drawing": [
+      "drawing",
+      "drawings",
+      "blueprint",
+      "blueprints"
+    ],
+    "site plan": [
+      "site plan",
+      "site plans",
+      "plano del sitio"
+    ],
+    "subdivision plan": [
+      "subdivision plan",
+      "subdivision plans"
+    ],
+    "traffic plan": [
+      "traffic plan",
+      "traffic plans"
+    ],
+    "report": [
+      "report",
+      "reports",
+      "informe",
+      "informes"
+    ],
+    "annual town report": [
+      "annual town report",
+      "annual town reports",
+      "town report",
+      "town reports",
+      "annual report",
+      "annual reports",
+      "informe anual"
+    ],
+    "department report": [
+      "department report",
+      "department reports"
+    ],
+    "minutes": [
+      "minutes",
+      "minute",
+      "actas",
+      "acta",
+      "minutas"
+    ],
+    "agenda": [
+      "agenda",
+      "agendas",
+      "orden del dia",
+      "ordenes del dia"
+    ],
+    "packet": [
+      "packet",
+      "packets",
+      "meeting packet",
+      "meeting packets",
+      "paquete",
+      "paquetes"
+    ],
+    "warrant": [
+      "warrant",
+      "warrants",
+      "mandamiento",
+      "mandamientos"
+    ],
+    "town meeting warrant": [
+      "town meeting warrant",
+      "town meeting warrants",
+      "annual town meeting warrant",
+      "annual town meeting warrants",
+      "special town meeting warrant",
+      "special town meeting warrants"
+    ],
+    "permit": [
+      "permit",
+      "permits",
+      "permiso",
+      "permisos"
+    ],
+    "building permit": [
+      "building permit",
+      "building permits",
+      "permiso de construccion"
+    ],
+    "wiring permit": [
+      "wiring permit",
+      "wiring permits",
+      "permiso de cableado"
+    ],
+    "plumbing permit": [
+      "plumbing permit",
+      "plumbing permits",
+      "permiso de plomeria"
+    ],
+    "electrical permit": [
+      "electrical permit",
+      "electrical permits",
+      "permiso electrico"
+    ],
+    "septic permit": [
+      "septic permit",
+      "septic permits"
+    ],
+    "demolition permit": [
+      "demolition permit",
+      "demolition permits"
+    ],
+    "fire permit": [
+      "fire permit",
+      "fire permits"
+    ],
+    "construction record": [
+      "construction record",
+      "construction records",
+      "construccion",
+      "registros de construccion"
+    ],
+    "permit file": [
+      "permit file",
+      "permit files",
+      "expediente de permiso"
+    ],
+    "permit application": [
+      "permit application",
+      "permit applications",
+      "solicitud de permiso"
+    ],
+    "application": [
+      "application",
+      "applications",
+      "solicitud",
+      "solicitudes"
+    ],
+    "inspection": [
+      "inspection",
+      "inspections",
+      "inspeccion",
+      "inspecciones"
+    ],
+    "inspection card": [
+      "inspection card",
+      "inspection cards",
+      "tarjeta de inspeccion"
+    ],
+    "inspection report": [
+      "inspection report",
+      "inspection reports",
+      "informe de inspeccion"
+    ],
+    "inspection note": [
+      "inspection note",
+      "inspection notes",
+      "notas de inspeccion"
+    ],
+    "inspection record": [
+      "inspection record",
+      "inspection records",
+      "registro de inspeccion"
+    ],
+    "sign-off": [
+      "sign off",
+      "sign offs",
+      "signoff",
+      "signoffs",
+      "firma de aprobacion"
+    ],
+    "approval": [
+      "approval",
+      "approvals",
+      "approval letter",
+      "approval letters",
+      "aprobacion",
+      "aprobaciones"
+    ],
+    "certificate of occupancy": [
+      "certificate of occupancy",
+      "certificados de ocupacion",
+      "certificado de ocupacion"
+    ],
+    "property card": [
+      "property card",
+      "property cards",
+      "assessor property card",
+      "assessor property cards",
+      "ficha de propiedad"
+    ],
+    "abatement record": [
+      "abatement record",
+      "abatement records",
+      "abatement history",
+      "abatements",
+      "exencion",
+      "exenciones"
+    ],
+    "assessment record": [
+      "assessment record",
+      "assessment records",
+      "registro de evaluacion"
+    ],
+    "tax record": [
+      "tax record",
+      "tax records"
+    ],
+    "deed": [
+      "deed",
+      "deeds",
+      "escritura",
+      "escrituras"
+    ],
+    "parcel record": [
+      "parcel record",
+      "parcel records"
+    ],
+    "survey": [
+      "survey",
+      "surveys",
+      "agrimensura"
+    ],
+    "septic record": [
+      "septic record",
+      "septic records",
+      "registro septico",
+      "registros septicos"
+    ],
+    "septic inspection report": [
+      "septic inspection report",
+      "septic inspection reports"
+    ],
+    "septic design plan": [
+      "septic design plan",
+      "septic design plans",
+      "septic plan",
+      "septic plans",
+      "plan de diseno septico"
+    ],
+    "title 5 report": [
+      "title 5 report",
+      "title 5 reports",
+      "title v report",
+      "title v reports"
+    ],
+    "health inspection report": [
+      "health inspection report",
+      "health inspection reports"
+    ],
+    "health complaint": [
+      "health complaint",
+      "health complaints"
+    ],
+    "nuisance complaint": [
+      "nuisance complaint",
+      "nuisance complaints"
+    ],
+    "complaint": [
+      "complaint",
+      "complaints",
+      "queja",
+      "quejas"
+    ],
+    "violation notice": [
+      "violation notice",
+      "violation notices",
+      "aviso de infraccion"
+    ],
+    "zoning application": [
+      "zoning application",
+      "zoning applications"
+    ],
+    "zba application": [
+      "zba application",
+      "zba applications"
+    ],
+    "hearing notice": [
+      "hearing notice",
+      "hearing notices"
+    ],
+    "notice": [
+      "notices"
+    ],
+    "decision": [
+      "decision",
+      "decisions",
+      "decisiones"
+    ],
+    "order": [
+      "orders",
+      "ordenes"
+    ],
+    "conservation order": [
+      "conservation order",
+      "conservation orders"
+    ],
+    "conservation filing": [
+      "conservation filing",
+      "conservation filings"
+    ],
+    "site visit": [
+      "site visit",
+      "site visits"
+    ],
+    "filing": [
+      "filing",
+      "filings"
+    ],
+    "business certificate": [
+      "business certificate",
+      "business certificates",
+      "certificado de negocio"
+    ],
+    "dba filing": [
+      "dba filing",
+      "dba filings",
+      "dba"
+    ],
+    "dog license": [
+      "dog license",
+      "dog licenses",
+      "dog licence",
+      "dog licences",
+      "dog license application",
+      "dog license applications",
+      "licencia de perro",
+      "licencias de perro"
+    ],
+    "kennel permit": [
+      "kennel permit",
+      "kennel permits",
+      "permiso de perrera"
+    ],
+    "kennel inspection": [
+      "kennel inspection",
+      "kennel inspections"
+    ],
+    "license record": [
+      "license record",
+      "license records",
+      "licensing record",
+      "registro de licencia"
+    ],
+    "license": [
+      "license",
+      "licenses",
+      "licence",
+      "licences",
+      "licencia",
+      "licencias"
+    ],
+    "renewal": [
+      "renewal",
+      "renewals",
+      "renovacion",
+      "renovaciones"
+    ],
+    "animal control call log": [
+      "animal control call log",
+      "animal control call logs",
+      "animal control log",
+      "registro de llamadas de control animal"
+    ],
+    "water test result": [
+      "water test result",
+      "water test results",
+      "water testing result",
+      "water testing results",
+      "water department test results",
+      "water test",
+      "water tests",
+      "resultado de prueba de agua"
+    ],
+    "meter reading": [
+      "meter reading",
+      "meter readings",
+      "lectura de medidor"
+    ],
+    "service record": [
+      "service record",
+      "service records",
+      "registro de servicio"
+    ],
+    "cemetery plot record": [
+      "cemetery plot record",
+      "cemetery plot records",
+      "plot record",
+      "plot records",
+      "registro de parcela de cementerio"
+    ],
+    "burial permit": [
+      "burial permit",
+      "burial permits",
+      "permiso de entierro"
+    ],
+    "election result": [
+      "election result",
+      "election results",
+      "resultado electoral"
+    ],
+    "election notice": [
+      "election notice",
+      "election notices"
+    ],
+    "voter list": [
+      "voter list",
+      "voter lists"
+    ],
+    "program record": [
+      "program record",
+      "program records"
+    ],
+    "project file": [
+      "project file",
+      "project files",
+      "project record",
+      "project records",
+      "expediente de proyecto"
+    ],
+    "student record": [
+      "student record",
+      "student records",
+      "expediente estudiantil"
+    ],
+    "school record": [
+      "school record",
+      "school records",
+      "registros escolares"
+    ],
+    "court record": [
+      "court record",
+      "court records",
+      "probate record",
+      "probate records",
+      "registros judiciales"
+    ],
+    "criminal history": [
+      "criminal history",
+      "criminal history record",
+      "criminal history records",
+      "antecedentes penales"
+    ],
+    "birth certificate": [
+      "birth certificate",
+      "birth certificates"
+    ],
+    "marriage certificate": [
+      "marriage certificate",
+      "marriage certificates"
+    ],
+    "death certificate": [
+      "death certificate",
+      "death certificates"
+    ],
+    "medical record": [
+      "medical record",
+      "medical records"
+    ],
+    "health record": [
+      "health record",
+      "health records"
+    ],
+    "resident notice": [
+      "resident notice",
+      "resident notices"
+    ]
+  },
+  "permit_modifiers": [
+    "building",
+    "wiring",
+    "plumbing",
+    "electrical",
+    "septic",
+    "demolition",
+    "fire",
+    "solar",
+    "mechanical"
+  ],
+  "permit_heads": [
+    "permit",
+    "permits",
+    "permiso",
+    "permisos"
+  ]
+}

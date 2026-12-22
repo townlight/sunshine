@@ -1,0 +1,15 @@
+{
+  "project_words": [
+    "project", "projects", "replacement", "replacements", "repair", "repairs",
+    "resurfacing", "guardrail", "guardrails", "culvert", "culverts", "drainage",
+    "roof", "roofs", "removal", "lining", "paving", "renovation", "renovations",
+    "installation", "reconstruction", "upgrade", "upgrades", "expansion",
+    "demolition", "painting", "lighting", "sidewalk", "sidewalks", "sewer",
+    "remodel", "rebuilding", "widening", "extension",
+    "proyecto", "proyectos", "reparacion", "reparaciones", "reemplazo",
+    "construccion", "pavimentacion", "drenaje", "alcantarillado", "techo",
+    "rampa", "remodelacion", "instalacion", "demolicion", "iluminacion",
+    "acera", "ampliacion"
+  ],
+  "connectors": ["of", "de", "del", "and", "y"]
+}

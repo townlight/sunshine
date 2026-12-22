@@ -1,0 +1,26 @@
+{
+  "street_types": {
+    "street": ["street", "st", "str", "calle"],
+    "road": ["road", "rd", "carretera", "camino"],
+    "lane": ["lane", "ln", "callejon"],
+    "drive": ["drive", "dr", "paseo"],
+    "avenue": ["avenue", "ave", "av", "avenida"],
+    "boulevard": ["boulevard", "blvd", "bulevar"],
+    "court": ["court", "ct"],
+    "circle": ["circle", "cir"],
+    "way": ["way", "wy"],
+    "place": ["place", "pl", "plaza"],
+    "terrace": ["terrace", "ter"],
+    "highway": ["highway", "hwy", "autopista"],
+    "parkway": ["parkway", "pkwy"],
+    "trail": ["trail", "tr"],
+    "path": ["path"],
+    "loop": ["loop"],
+    "turnpike": ["turnpike"],
+    "route": ["route", "ruta"],
+    "square": ["square", "sq"],
+    "crossing": ["crossing"]
+  },
+  "type_first_words": ["calle", "avenida", "camino", "carretera", "paseo", "plaza"],
+  "street_prepositions": ["on", "along", "near", "at", "off"]
+}
