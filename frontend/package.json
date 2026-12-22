@@ -54,6 +54,9 @@
     "npm": ">=10"
   },
   "overrides": {
+    "jsdom": {
+      "parse5": "8.1.1"
+    },
     "@redocly/openapi-core": {
       "minimatch": "11.0.13"
     }
