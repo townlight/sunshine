@@ -55,6 +55,9 @@ _TOO_LARGE_TEXT = "This message is too large to read. Open it in your mail progr
 _NO_MESSAGE_TEXT = (
     "The mail server did not send this message. Open it in your mail program."
 )
+_SETTINGS_CHANGED_MESSAGE = (
+    "The settings were changed while the mailbox was being read. Read the mailbox again."
+)
 _CHANGED_MESSAGE = (
     "The mailbox login was changed while the mailbox was being read. Read the mailbox "
     "again."
@@ -462,6 +465,9 @@ async def read_mailbox(
     )
     if not still_same:
         raise MailboxError(_CHANGED_MESSAGE)
+    if effective_timezone(settings) != parsed.timezone:
+        # The read mark did not move, so the next read offers the same mail.
+        raise MailboxError(_SETTINGS_CHANGED_MESSAGE)
     now = datetime.now(UTC)
     settings.mailbox_last_read_at = now
     settings.mailbox_last_problem = None

@@ -212,7 +212,7 @@ def load_rules(rules_dir: Path | None = None) -> dict[str, DeadlineRule]:
     for path in files:
         try:
             raw = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
+        except (OSError, ValueError, RecursionError) as exc:
             raise RuleError(f"{path.name}: cannot read the rule JSON: {exc}") from exc
         rule = _parse_rule(path, raw)
         if rule.rule_id in rules:

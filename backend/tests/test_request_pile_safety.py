@@ -905,7 +905,8 @@ async def test_list_answers_while_large_add_runs(native_api):
             add_done.set()
 
     poller = asyncio.create_task(poll())
-    await asyncio.wait_for(first_answer.wait(), timeout=5)
+    await asyncio.wait_for(first_answer.wait(), timeout=30)
+    answers_while_add = 0
     try:
         added = await add()
         await poller

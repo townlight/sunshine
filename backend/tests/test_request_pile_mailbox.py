@@ -1111,3 +1111,28 @@ async def test_mailbox_parses_before_pile_lock_and_off_event_loop(native_api, mo
             select(RequestImportRow).where(RequestImportRow.import_id == import_row.id)
         )).scalars().all()
         assert len(rows) == 1 and rows[0].state == "ready"
+
+
+@pytest.mark.asyncio
+async def test_mailbox_read_stops_when_the_time_zone_changes(native_api, monkeypatch):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    raw = _eml("Ada Quill", "ada@example.com", "Mon, 23 Aug 2027 00:30:00 -0000",
+               "<zone-test@example.com>", "Alder Street", "Please send the 2015 road plan.")
+    zones = iter(["America/New_York", "America/Denver"])
+    monkeypatch.setattr(mailbox, "effective_timezone", lambda settings: next(zones))
+    monkeypatch.setattr(mailbox, "_read_sync", lambda *args, **kwargs: {
+        "messages": [("ada.eml", raw)], "problems": [],
+        "checksums": [hashlib.sha256(raw).hexdigest()],
+        "last_uid": 1, "uidvalidity": 111, "remaining": 0, "skipped": 0,
+    })
+    async with session_factory() as session:
+        settings = await get_settings_row(session)
+        with pytest.raises(mailbox.MailboxError, match="settings were changed"):
+            await mailbox.read_mailbox(
+                session, settings, actor=SimpleNamespace(id=None, department_id=None),
+                native_role="records-staff",
+            )
+        assert settings.mailbox_last_uid is None
+        assert await session.scalar(select(func.count()).select_from(RequestImportRow)) == 0

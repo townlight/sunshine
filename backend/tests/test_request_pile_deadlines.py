@@ -136,6 +136,8 @@ def test_every_bad_rule_file_raises_rule_error(tmp_path):
     bad_files = [
         ("encoding", b'{"id": "\xff\xfe"}'),
         ("bad_json", b"{not json"),
+        ("huge_number", b'{"days": ' + b"9" * 5000 + b"}"),
+        ("deep_nesting", b"[" * 200000),
         ("list_top_level", b"[1, 2, 3]"),
         ("string_top_level", b'"just a string"'),
         ("missing_key", json.dumps({"id": "co_test"}).encode("utf-8")),
