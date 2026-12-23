@@ -140,7 +140,7 @@ def test_csv_title_line_semicolon_bom_contact_and_dates():
     assert rows[4].guessed is False
 
 
-def test_csv_unreadable_date_is_a_problem_and_mapping_can_change():
+def test_csv_unreadable_date_is_a_notice_and_mapping_can_change():
     data = (
         b"Date,Name,Request,Where\n"
         b"13/13/2027,Ann,Ask one,x\n"
@@ -149,7 +149,8 @@ def test_csv_unreadable_date_is_a_problem_and_mapping_can_change():
     reading = read_file("list.csv", data, timezone=NY)
     rows = reading.rows
     assert rows[0].received_at is None
-    assert rows[0].problem
+    assert rows[0].problem is None
+    assert rows[0].notice and "date" in rows[0].notice.lower()
     assert rows[1].problem == "This row has no request text."
 
     mapped = read_file(
@@ -270,3 +271,30 @@ def test_example_folder_reads_every_file():
     assert problems == 74
     assert needs_reading == 20
     assert total == 166 + problems
+
+
+def test_unreadable_date_is_a_notice_and_does_not_block_the_row():
+    reading = read_file(
+        "list.csv",
+        b"Date Received,Name,Request\nnot a date,Ada Quill,Send the plan.\n",
+        timezone=NY,
+    )
+    row = reading.rows[0]
+    assert row.problem is None
+    assert row.notice
+    assert row.request_text == "Send the plan."
+
+
+def test_unpack_files_accepts_only_name_and_bytes_pairs(tmp_path):
+    from townlight_records.request_pile.importing import _unpack_files
+
+    path = tmp_path / "note.eml"
+    path.write_bytes(b"hello")
+    for bad in ([str(path)], [("note.eml", str(path))], [{"name": "a", "data": b"x"}], "note.eml"):
+        try:
+            _unpack_files(bad)
+        except (ValueError, TypeError):
+            pass
+        else:
+            raise AssertionError(f"should have refused {bad!r}")
+    assert _unpack_files([("note.eml", b"hello")]) == [("note.eml", b"hello")]

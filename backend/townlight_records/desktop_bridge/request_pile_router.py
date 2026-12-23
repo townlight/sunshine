@@ -1,0 +1,297 @@
+"""Native routes for the request pile, base /desktop/v1/request-pile."""
+
+from __future__ import annotations
+
+import uuid
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from townlight_records.database import get_async_session
+from townlight_records.models.user import User
+from townlight_records.request_pile import service
+from townlight_records.request_pile.importing import TooLargeError, get_import
+from townlight_records.request_pile.mailbox import MailboxError
+from townlight_records.request_pile.queries import request_detail, request_original
+from townlight_records.request_pile.schemas import (
+    AddIn,
+    DueDateIn,
+    ImportIn,
+    MailboxIn,
+    MarkDecideIn,
+    PileDecideIn,
+    SettingsIn,
+)
+
+router = APIRouter(prefix="/request-pile", tags=["request-pile"])
+
+
+async def pile_user(
+    request: Request,
+    session: AsyncSession = Depends(get_async_session),
+    proof: str | None = Header(default=None, alias="X-Townlight-Session"),
+) -> User:
+    from townlight_records.auth.native_identity import mapped_native_actor
+
+    return await mapped_native_actor(request, session, proof, "townlight_records")
+
+
+async def _commit_call(session: AsyncSession, awaitable):
+    try:
+        result = await awaitable
+        await session.commit()
+        return result
+    except service.NotFoundError as error:
+        await session.rollback()
+        raise HTTPException(404, str(error)) from None
+    except LookupError as error:
+        await session.rollback()
+        raise HTTPException(404, str(error)) from None
+    except service.ConflictError as error:
+        await session.rollback()
+        raise HTTPException(409, str(error)) from None
+    except TooLargeError as error:
+        await session.rollback()
+        raise HTTPException(413, str(error)) from None
+    except (ValueError, TypeError) as error:
+        await session.rollback()
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/settings")
+async def get_settings(
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    settings = await service.get_settings_row(session)
+    result = service.settings_read(settings)
+    await session.commit()
+    return result
+
+
+@router.put("/settings")
+async def put_settings(
+    data: SettingsIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, service.update_settings(session, data, actor=actor,
+                                        native_role="records-staff")
+    )
+
+
+@router.put("/mailbox")
+async def put_mailbox(
+    data: MailboxIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, service.save_mailbox(session, data, actor=actor, native_role="records-staff")
+    )
+
+
+@router.delete("/mailbox")
+async def delete_mailbox(
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, service.forget_mailbox(session, actor=actor, native_role="records-staff")
+    )
+
+
+@router.post("/imports")
+async def post_import(
+    data: ImportIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.create_import(
+            session, files=data.files, mapping=data.mapping, actor=actor,
+            native_role="records-staff",
+        ),
+    )
+
+
+@router.post("/imports/mailbox")
+async def post_mailbox_import(
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await service.read_mailbox(
+            session, actor=actor, native_role="records-staff"
+        )
+        await session.commit()
+        return result
+    except MailboxError as error:
+        await session.commit()
+        raise HTTPException(422, str(error)) from None
+    except service.NotFoundError as error:
+        await session.rollback()
+        raise HTTPException(404, str(error)) from None
+    except service.ConflictError as error:
+        await session.rollback()
+        raise HTTPException(409, str(error)) from None
+    except TooLargeError as error:
+        await session.rollback()
+        raise HTTPException(413, str(error)) from None
+    except (ValueError, TypeError) as error:
+        await session.rollback()
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/imports/{import_id}")
+async def get_import_route(
+    import_id: uuid.UUID,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(100, ge=1, le=1000),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await get_import(session, import_id, offset=offset, limit=limit)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    await session.commit()
+    return result
+
+
+@router.post("/imports/{import_id}/add")
+async def post_import_add(
+    import_id: uuid.UUID,
+    data: AddIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.add_import_with_suggestions(
+            session, import_id, actor=actor, native_role="records-staff",
+            leave_out=data.leave_out,
+        ),
+    )
+
+
+@router.post("/imports/{import_id}/discard")
+async def post_import_discard(
+    import_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.discard_import(session, import_id, actor=actor, native_role="records-staff"),
+    )
+
+
+@router.get("/requests")
+async def get_requests(
+    view: str = Query("due"),
+    search: str | None = Query(default=None, max_length=500),
+    offset: int = Query(0, ge=0),
+    limit: int = Query(50, ge=1, le=100),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await service.list_request_items(
+            session, view=view, search=search, offset=offset, limit=limit
+        )
+    except (ValueError, TypeError) as error:
+        raise HTTPException(422, str(error)) from None
+    await session.commit()
+    return result
+
+
+@router.get("/requests/{request_id}")
+async def get_request(
+    request_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await request_detail(session, request_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    await session.commit()
+    return result
+
+
+@router.get("/requests/{request_id}/original")
+async def get_request_original(
+    request_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await request_original(session, request_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    await session.commit()
+    return result
+
+
+@router.post("/requests/{request_id}/due-date")
+async def post_due_date(
+    request_id: uuid.UUID,
+    data: DueDateIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.set_due_date(
+            session, request_id, data.due_on, data.version, actor=actor,
+            native_role="records-staff",
+        ),
+    )
+
+
+@router.get("/piles/{pile_id}")
+async def get_pile_route(
+    pile_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    try:
+        result = await service.get_pile(session, pile_id)
+    except LookupError as error:
+        raise HTTPException(404, str(error)) from None
+    await session.commit()
+    return result
+
+
+@router.post("/piles/{pile_id}/decide")
+async def post_pile_decide(
+    pile_id: uuid.UUID,
+    data: PileDecideIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.decide_pile(
+            session, pile_id, data.decision, data.remove, data.version,
+            actor=actor, native_role="records-staff",
+        ),
+    )
+
+
+@router.post("/marks/{mark_id}/decide")
+async def post_mark_decide(
+    mark_id: uuid.UUID,
+    data: MarkDecideIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.decide_mark(
+            session, mark_id, data.decision, actor=actor, native_role="records-staff"
+        ),
+    )

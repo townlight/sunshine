@@ -13,6 +13,7 @@ from townlight_records.auth.desktop_session import validate_native_public_proof
 from townlight_records.database import get_async_session
 from townlight_records.desktop_bridge.projection import records_state, request_view
 from townlight_records.desktop_bridge.records import apply_command
+from townlight_records.desktop_bridge.request_pile_router import router as request_pile_router
 from townlight_records.desktop_bridge.schemas import (
     ArtifactPlan,
     AttachDocument,
@@ -40,6 +41,7 @@ from townlight_records.requests.workflow import RecordsActor
 router = APIRouter(prefix="/desktop/v1", tags=["native-desktop"])
 
 router.include_router(station_router)
+router.include_router(request_pile_router)
 
 
 class MeetingsSearch(BaseModel):

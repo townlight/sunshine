@@ -1,5 +1,4 @@
 """Read request files into rows. No database, no network, no AI model."""
-
 import csv
 import hashlib
 import io
@@ -64,6 +63,7 @@ class ReadRow:
     attachment_names: list[str] = field(default_factory=list)
     source_hash: str = ""
     problem: str | None = None
+    notice: str | None = None
     needs_reading: bool = False
     guessed: bool = False
     no_time: bool = False
@@ -169,8 +169,8 @@ def parse_date_text(raw: str | None, *, timezone: str,
 def _parse_cell(raw_cell, *, timezone: str) -> tuple[ParsedDate, str]:
     tz = _zone(timezone)
     if isinstance(raw_cell, datetime):
-        value = raw_cell if raw_cell.tzinfo else raw_cell.replace(tzinfo=tz).astimezone(tz)
-        return ParsedDate(value=value, no_time=False), raw_cell.isoformat(sep=" ")
+        return ParsedDate(value=raw_cell if raw_cell.tzinfo else raw_cell.replace(tzinfo=tz).astimezone(tz),
+                          no_time=False), raw_cell.isoformat(sep=" ")
     if isinstance(raw_cell, date):
         value = datetime(raw_cell.year, raw_cell.month, raw_cell.day, 12, 0, tzinfo=tz)
         return ParsedDate(value=value, no_time=True), raw_cell.isoformat()
@@ -182,22 +182,21 @@ def _problem_row(position: int, problem: str, data: bytes, *,
                   needs_reading=needs_reading, original_bytes=data if needs_reading else None)
     row.source_hash = _row_hash(data, row)
     return row
+def _cut_notice(text: str) -> str | None:
+    t = (text or "").rstrip()
+    return "The request text looks cut off." if len(t) >= 30 and t[-1].isalnum() else None
+def _join_notice(a: str | None, b: str | None) -> str | None:
+    return f"{a} {b}" if a and b else (a or b)
 def _failed(name: str, data: bytes, message: str) -> FileReading:
-    row = _problem_row(1, message, data)
-    return FileReading(name=name, rows=[row], problem=row.problem)
+    return FileReading(name=name, rows=[_problem_row(1, message, data)], problem=message)
 def _row_hash(data: bytes, row: ReadRow) -> str:
-    parts = [
-        row.sender_name or "", row.sender_email or "", row.sender_phone or "",
-        row.received_at.isoformat() if row.received_at else "", row.received_text or "",
-        row.request_text, row.message_id or "", row.problem or "", str(row.position),
-    ]
+    parts = [row.sender_name or "", row.sender_email or "", row.sender_phone or "",
+             row.received_at.isoformat() if row.received_at else "", row.received_text or "",
+             row.request_text, row.message_id or "", row.problem or "", str(row.position)]
     digest = hashlib.sha256(data).digest()
     return hashlib.sha256(digest + "\x1f".join(parts).encode("utf-8", "surrogatepass")).hexdigest()
 def _clean_text(value: str | None) -> str | None:
-    if value is None:
-        return None
-    text = value.replace("\x00", "").strip()
-    return text or None
+    return None if value is None else (value.replace("\x00", "").strip() or None)
 def _decode(data: bytes) -> str:
     for encoding in ("utf-8-sig", "cp1252", "latin-1"):
         try:
@@ -330,15 +329,18 @@ def _read_eml(name: str, data: bytes, timezone: str) -> FileReading:
     )
     if not body:
         if any(is_scan for _, is_scan in attachments):
-            row.needs_reading = True
-            row.original_bytes = data
+            row.needs_reading, row.original_bytes = True, data
         else:
             row.problem = "This email has no text in the message body."
+    else:
+        row.notice = _join_notice(row.notice, _cut_notice(body))
+        if received_at is None:
+            row.notice = _join_notice(row.notice, "The received date is missing.")
     row.source_hash = _row_hash(data, row)
     return FileReading(name=name, rows=[row])
 def _normalize_header(cell) -> str:
-    text = ("" if cell is None else str(cell)).replace("\ufeff", "").strip().lower()
-    text = re.sub(r"[_\-/]+", " ", text)
+    raw = ("" if cell is None else str(cell)).replace("\ufeff", "").strip().lower()
+    text = re.sub(r"[_\-/]+", " ", raw)
     return re.sub(r"\s+", " ", text).strip(" :*")
 def _match_field(header: str) -> str | None:
     if not header:
@@ -398,9 +400,7 @@ def _cell(row: list, index: int | None) -> str:
     if index is None or index >= len(row) or row[index] is None:
         return ""
     value = row[index]
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    return str(value)
+    return str(int(value)) if isinstance(value, float) and value.is_integer() else str(value)
 def _split_contact(contact: str) -> tuple[str | None, str | None]:
     email_match = re.search(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+", contact)
     phone_match = re.search(r"\+?[\d(][\d\s().-]{6,}\d", contact)
@@ -464,13 +464,14 @@ def _tabular_rows(name: str, source_rows: list[list], data: bytes, *, timezone: 
             message_id=_clean_text(_cell(row, columns.get("message_id"))),
         )
         if parsed.error or parsed.needs_year:
-            read_row.problem = parsed.error or f'The received date has no year: "{raw}".'
+            read_row.notice = parsed.error or f'The received date has no year: "{raw}".'
         else:
-            read_row.received_at = parsed.value
-            read_row.guessed = parsed.guessed
-            read_row.no_time = parsed.no_time
+            read_row.received_at, read_row.guessed, read_row.no_time = (
+                parsed.value, parsed.guessed, parsed.no_time)
         if not request_value.strip():
-            read_row.problem = read_row.problem or "This row has no request text."
+            read_row.problem = "This row has no request text."
+        else:
+            read_row.notice = _join_notice(read_row.notice, _cut_notice(request_value))
         read_row.source_hash = _row_hash(data, read_row)
         rows.append(read_row)
     if not rows:
@@ -562,14 +563,17 @@ def _read_txt(name: str, data: bytes, timezone: str, default_year: int | None) -
     if date_raw:
         parsed = parse_date_text(date_raw, timezone=timezone, fallback_year=default_year)
         if parsed.error:
-            row.problem = parsed.error
+            row.notice = parsed.error
         else:
-            row.received_at = parsed.value
-            row.guessed = parsed.guessed
-            row.no_time = parsed.no_time
+            row.received_at, row.guessed, row.no_time = (
+                parsed.value, parsed.guessed, parsed.no_time)
             row.received_source = "Date line"
+    elif not values.get("date"):
+        row.notice = "The received date is missing."
     if not body:
-        row.problem = row.problem or "This file has no request text."
+        row.problem = "This file has no request text."
+    else:
+        row.notice = _join_notice(row.notice, _cut_notice(body))
     row.source_hash = _row_hash(data, row)
     return FileReading(name=name, rows=[row])
 def read_file(name: str, data: bytes, *, timezone: str = "UTC",
@@ -581,19 +585,15 @@ def read_file(name: str, data: bytes, *, timezone: str = "UTC",
     if len(data) > MAX_FILE_BYTES:
         return _failed(name, data, "This file is larger than 16 MiB.")
     suffix = Path(name).suffix.lower()
-    if suffix == ".eml":
-        return _read_eml(display_name, data, timezone)
-    if suffix == ".csv":
-        return _read_csv(display_name, data, timezone, default_year, mapping)
-    if suffix == ".xlsx":
-        return _read_xlsx(display_name, data, timezone, default_year, mapping)
-    if suffix == ".txt":
-        return _read_txt(display_name, data, timezone, default_year)
+    readers = {".eml": lambda: _read_eml(display_name, data, timezone),
+               ".csv": lambda: _read_csv(display_name, data, timezone, default_year, mapping),
+               ".xlsx": lambda: _read_xlsx(display_name, data, timezone, default_year, mapping),
+               ".txt": lambda: _read_txt(display_name, data, timezone, default_year)}
+    if suffix in readers:
+        return readers[suffix]()
     if suffix in READ_AS_SCAN:
         row = ReadRow(position=1, needs_reading=True, original_bytes=data, request_text="")
         row.source_hash = _row_hash(data, row)
         return FileReading(name=display_name, rows=[row])
-    return _failed(
-        display_name, data,
-        "This file type cannot be read. Use .eml, .csv, .xlsx, .txt, .pdf, or a picture.",
-    )
+    return _failed(display_name, data,
+        "This file type cannot be read. Use .eml, .csv, .xlsx, .txt, .pdf, or a picture.")

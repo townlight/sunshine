@@ -68,9 +68,10 @@ async def test_preview_and_add_creates_requests_without_notifications(client):
             session, import_row.id, actor=actor, native_role="records clerk"
         )
         await session.commit()
-        assert len(result.added_request_ids) == 4
+        assert len(result.added) == 4
         assert result.counts == {
-            "total": 4, "ready": 0, "problem": 0, "already_here": 0, "added": 4, "left_out": 0,
+            "rows": 4, "ready": 0, "problem": 0, "needs_reading": 0,
+            "already_here": 0, "added": 4, "left_out": 0,
         }
 
     async with session_factory() as session:
@@ -110,7 +111,8 @@ async def test_preview_and_add_creates_requests_without_notifications(client):
             )
         )
         assert nul_row.request_id == missing.id
-        assert "NUL" in (nul_row.problem or "")
+        assert nul_row.problem is None
+        assert "NUL" in (nul_row.notice or "")
         audits = (await session.execute(
             select(AuditLog).where(AuditLog.action == "create-records-request")
         )).scalars().all()
@@ -140,17 +142,17 @@ async def test_second_add_duplicate_message_id_and_same_text_two_people(client):
         result_one = await add_import(session, first.id, actor=actor, native_role="clerk")
         await session.commit()
         repeat = await add_import(session, first.id, actor=actor, native_role="clerk")
-        assert repeat.added_request_ids == result_one.added_request_ids
+        assert repeat.added == result_one.added
         assert repeat.counts == result_one.counts
 
         result_two = await add_import(session, duplicate_id.id, actor=actor, native_role="clerk")
         await session.commit()
-        assert result_two.added_request_ids == []
+        assert result_two.added == []
         assert result_two.counts["already_here"] == 1
 
         result_three = await add_import(session, same_text.id, actor=actor, native_role="clerk")
         await session.commit()
-        assert len(result_three.added_request_ids) == 2
+        assert len(result_three.added) == 2
 
         again = await preview_import(session, [("first.eml", EML)], actor=actor,
                                      settings=SETTINGS)
@@ -178,17 +180,18 @@ async def test_example_folder_rows_equal_requests_plus_problems(client):
         actor = await _actor(session)
         import_row = await preview_import(session, files, actor=actor, settings=SETTINGS)
         await session.commit()
-        assert import_row.counts["total"] == 240
+        assert import_row.counts["rows"] == 240
         assert import_row.counts["problem"] == 74
         assert import_row.counts["ready"] == 166
+        assert import_row.counts["needs_reading"] == 20
         assert import_row.counts["already_here"] == 0
 
         result = await add_import(session, import_row.id, actor=actor, native_role="clerk")
         await session.commit()
-        assert len(result.added_request_ids) == 166
+        assert len(result.added) == 166
         assert result.counts["added"] == 166
         assert result.counts["problem"] == 74
-        assert result.counts["total"] == result.counts["added"] + result.counts["problem"]
+        assert result.counts["rows"] == result.counts["added"] + result.counts["problem"]
 
     async with session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 166
@@ -233,8 +236,8 @@ async def test_concurrent_add_adds_nothing_twice(client):
             return result
 
     first, second = await asyncio.gather(run_add(), run_add())
-    assert len(first.added_request_ids) == 2
-    assert set(first.added_request_ids) == set(second.added_request_ids)
+    assert len(first.added) == 2
+    assert set(first.added) == set(second.added)
     assert first.counts["added"] == second.counts["added"] == 2
     async with session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 2
@@ -284,6 +287,63 @@ async def test_rollback_when_one_insert_fails(client, monkeypatch):
             select(RequestImportRow.state).where(RequestImportRow.import_id == import_id)
         )).scalars().all()
         assert states == ["ready", "ready", "ready"]
+
+
+async def test_long_contact_values_and_unreadable_date_rows_are_still_added(client):
+    long_email = ("a" * 340) + "@example.org"
+    long_phone = "+1 " + ("5" * 70)
+    csv_data = (
+        "Date Received,Name,Email,Phone,Request\n"
+        f"2027-07-05,Ada Quill,{long_email},,Send the plan.\n"
+        f"2027-07-06,Ben Quill,,{long_phone},Send the budget.\n"
+        "not a date,Cal Quill,,,Send the minutes.\n"
+    ).encode()
+    async with session_factory() as session:
+        actor = await _actor(session)
+        import_row = await preview_import(
+            session, [("list.csv", csv_data)], actor=actor, settings=SETTINGS
+        )
+        await session.commit()
+        assert import_row.counts["rows"] == 3
+        assert import_row.counts["ready"] == 3
+        assert import_row.counts["problem"] == 0
+
+        rows = (await session.execute(
+            select(RequestImportRow)
+            .where(RequestImportRow.import_id == import_row.id)
+            .order_by(RequestImportRow.position)
+        )).scalars().all()
+        assert rows[2].state == "ready"
+        assert rows[2].problem is None
+        assert "date" in (rows[2].notice or "").lower()
+        result = await add_import(session, import_row.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(result.added) == 3
+        assert result.problems == []
+        assert result.counts["added"] == 3
+
+    async with session_factory() as session:
+        requests = (await session.execute(
+            select(RecordsRequest).order_by(RecordsRequest.requester_name)
+        )).scalars().all()
+        by_name = {req.requester_name: req for req in requests}
+        ada = by_name["Ada Quill"]
+        assert ada.requester_email is None
+        assert ada.requester_contact == long_email
+        ben = by_name["Ben Quill"]
+        assert ben.requester_phone is None
+        assert ben.requester_contact == long_phone
+        cal = by_name["Cal Quill"]
+        assert cal.requester_contact == ""
+        email_row = await session.scalar(
+            select(RequestImportRow).where(RequestImportRow.request_id == ada.id)
+        )
+        assert "email" in (email_row.notice or "").lower()
+        phone_row = await session.scalar(
+            select(RequestImportRow).where(RequestImportRow.request_id == ben.id)
+        )
+        assert "phone" in (phone_row.notice or "").lower()
+        assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0
 
 
 def _run_alembic(*args: str) -> None:

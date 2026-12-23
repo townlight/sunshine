@@ -4,55 +4,50 @@ Nothing here sends a message: no NotificationLog row is created. The caller
 owns the database transaction.
 """
 
+import base64
+import hashlib
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Sequence, select
+from sqlalchemy import Sequence, func, or_, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_pile import RequestImport, RequestImportRow
 from townlight_records.models.request_workflow import RequestPublicStatus, RequestTimeline
+from townlight_records.request_pile.deadlines import load_rules
 from townlight_records.request_pile.readers import FileReading, read_file
+
+MAX_IMPORT_FILES = 200
+MAX_IMPORT_BYTES = 24 * 1024 * 1024
+class TooLargeError(ValueError):
+    """The import is over the size or file-count limit."""
+
+
+_CHUNK = 500
+_RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
+_EMAIL_LIMIT = 320
+_PHONE_LIMIT = 50
+_LIST_FIELDS = (
+    "sender_name", "sender_email", "sender_phone", "received_text",
+    "request_text", "message_id", "problem", "notice",
+)
 
 
 @dataclass(frozen=True)
 class AddResult:
     import_id: uuid.UUID
-    added_request_ids: list[uuid.UUID] = field(default_factory=list)
+    added: list[uuid.UUID] = field(default_factory=list)
     request_id_by_row: dict[uuid.UUID, uuid.UUID] = field(default_factory=dict)
-    left_out_row_ids: list[uuid.UUID] = field(default_factory=list)
-    already_here_row_ids: list[uuid.UUID] = field(default_factory=list)
-    problem_row_ids: list[uuid.UUID] = field(default_factory=list)
+    left_out: list[uuid.UUID] = field(default_factory=list)
+    already_here: list[uuid.UUID] = field(default_factory=list)
+    problems: list[uuid.UUID] = field(default_factory=list)
     counts: dict = field(default_factory=dict)
 
-    @property
-    def added(self) -> list[uuid.UUID]:
-        return self.added_request_ids
-
-    @property
-    def requests(self) -> list[uuid.UUID]:
-        return self.added_request_ids
-
-    @property
-    def added_count(self) -> int:
-        return len(self.added_request_ids)
-
-    @property
-    def left_out(self) -> list[uuid.UUID]:
-        return self.left_out_row_ids
-
-    @property
-    def already_here(self) -> list[uuid.UUID]:
-        return self.already_here_row_ids
-
-    @property
-    def problems(self) -> list[uuid.UUID]:
-        return self.problem_row_ids
 
 def _setting(settings, key: str, default=None):
     if settings is None:
@@ -61,37 +56,47 @@ def _setting(settings, key: str, default=None):
         return settings.get(key, default)
     return getattr(settings, key, default)
 
+
 def _actor_user(actor):
     return actor.user if hasattr(actor, "user") else actor
 
+
+def effective_timezone(settings) -> str:
+    """Town time zone. Use the rule's state zone when none was set."""
+    zone = str(_setting(settings, "timezone", None) or "").strip()
+    rule_id = str(_setting(settings, "rule_id", None) or "").strip()
+    if zone and not (zone == "UTC" and rule_id):
+        return zone
+    if rule_id:
+        try:
+            rule = load_rules().get(rule_id)
+        except Exception:  # noqa: BLE001
+            rule = None
+        if rule is not None and rule.state in _RULE_ZONES:
+            return _RULE_ZONES[rule.state]
+    return "UTC"
+
+
 def _unpack_files(files) -> list[tuple[str, bytes]]:
+    """Accept only (name, bytes) pairs. Never open a path."""
     if files is None:
         return []
-    if isinstance(files, dict):
-        items = list(files.items())
-    elif (isinstance(files, tuple) and len(files) == 2
-          and isinstance(files[1], (bytes, bytearray))) or isinstance(files, (str, Path)):
-        items = [files]
-    else:
+    if isinstance(files, (str, bytes, bytearray, dict, Path)):
+        raise TypeError("Files must be given as (file name, bytes) pairs.")
+    try:
         items = list(files)
+    except TypeError:
+        raise TypeError("Files must be given as (file name, bytes) pairs.") from None
     unpacked: list[tuple[str, bytes]] = []
     for item in items:
-        if isinstance(item, (str, Path)):
-            path = Path(item)
-            unpacked.append((path.name, path.read_bytes()))
-        elif isinstance(item, dict):
-            name = item.get("name") or item.get("filename") or "file"
-            data = item.get("data", item.get("content", b""))
-            unpacked.append((str(name), bytes(data)))
-        elif isinstance(item, (tuple, list)) and len(item) >= 2:
-            unpacked.append((str(item[0]), bytes(item[1])))
-        else:
-            name = getattr(item, "name", None) or getattr(item, "filename", "file")
-            data = getattr(item, "data", None)
-            if data is None:
-                data = getattr(item, "content", b"")
-            unpacked.append((str(name), bytes(data)))
+        if not isinstance(item, (tuple, list)) or len(item) != 2:
+            raise TypeError("Files must be given as (file name, bytes) pairs.")
+        name, data = item
+        if not isinstance(name, str) or not isinstance(data, (bytes, bytearray)):
+            raise TypeError("Files must be given as (file name, bytes) pairs.")
+        unpacked.append((name, bytes(data)))
     return unpacked
+
 
 def _submitted_via(row: RequestImportRow, source_kind: str) -> str:
     if source_kind == "mailbox":
@@ -101,30 +106,99 @@ def _submitted_via(row: RequestImportRow, source_kind: str) -> str:
         return "Imported from email"
     return "Imported from a list"
 
+
 def _strip_nul(value: str | None) -> tuple[str | None, bool]:
     if value is None or "\x00" not in value:
         return value, False
     return value.replace("\x00", ""), True
 
 
-def _count_rows(rows: list[RequestImportRow]) -> dict:
+def _join_text(existing: str | None, extra: str | None) -> str | None:
+    if not extra:
+        return existing
+    return f"{existing} {extra}" if existing else extra
+
+
+def _chunks(values: list, size: int = _CHUNK):
+    for index in range(0, len(values), size):
+        yield values[index:index + size]
+
+
+async def _known_added(
+    session: AsyncSession, hashes: Iterable[str], message_ids: Iterable[str]
+) -> tuple[set[str], set[str]]:
+    hash_list = sorted({value for value in hashes if value})
+    id_list = sorted({value for value in message_ids if value})
+    known_hashes: set[str] = set()
+    known_ids: set[str] = set()
+    for index in range(0, max(len(hash_list), len(id_list)), _CHUNK):
+        hash_chunk = hash_list[index:index + _CHUNK]
+        id_chunk = id_list[index:index + _CHUNK]
+        conditions = []
+        if hash_chunk:
+            conditions.append(RequestImportRow.source_hash.in_(hash_chunk))
+        if id_chunk:
+            conditions.append(RequestImportRow.message_id.in_(id_chunk))
+        if not conditions:
+            continue
+        found = await session.execute(
+            select(RequestImportRow.source_hash, RequestImportRow.message_id).where(
+                RequestImportRow.state == "added", or_(*conditions)
+            )
+        )
+        for source_hash, message_id in found.all():
+            if source_hash:
+                known_hashes.add(source_hash)
+            if message_id:
+                known_ids.add(message_id)
+    return known_hashes, known_ids
+
+
+def _row_counts(rows: list[RequestImportRow]) -> dict:
     counts = {
-        "total": len(rows), "ready": 0, "problem": 0, "already_here": 0,
-        "added": 0, "left_out": 0,
+        "rows": len(rows), "ready": 0, "problem": 0, "needs_reading": 0,
+        "already_here": 0, "added": 0, "left_out": 0,
     }
     for row in rows:
         if row.state in counts:
             counts[row.state] += 1
+        if row.needs_reading:
+            counts["needs_reading"] += 1
     return counts
 
-async def preview_import(session: AsyncSession, files, *, actor, settings) -> RequestImport:
+
+async def _replace_old_previews(
+    session: AsyncSession, actor_user, source_kind: str, source_name: str,
+    mapping: dict | None,
+) -> None:
+    statement = select(RequestImport).where(
+        RequestImport.state == "preview",
+        RequestImport.source_kind == source_kind,
+        RequestImport.source_name == source_name,
+    )
+    actor_id = getattr(actor_user, "id", None)
+    if actor_id is None:
+        statement = statement.where(RequestImport.created_by.is_(None))
+    else:
+        statement = statement.where(RequestImport.created_by == actor_id)
+    for old in (await session.execute(statement)).scalars().all():
+        if (old.mapping or None) != (mapping or None):
+            old.state = "discarded"
+
+
+async def preview_import(
+    session: AsyncSession, files, *, actor, settings, mapping: dict | None = None,
+    source_kind: str = "files", source_name: str | None = None,
+) -> RequestImport:
     """Read files into a saved preview. Makes no records request."""
     items = _unpack_files(files)
-    timezone = str(_setting(settings, "timezone", None) or "UTC")
+    timezone = effective_timezone(settings)
     default_year = _setting(settings, "default_year", None)
-    mapping = _setting(settings, "mapping", None) or None
+    if mapping is None:
+        mapping = _setting(settings, "mapping", None) or None
     names = [name for name, _ in items]
-    source_name = names[0] if len(names) == 1 else f"{len(names)} files"
+    if source_name is None:
+        source_name = names[0] if len(names) == 1 else f"{len(names)} files"
     actor_user = _actor_user(actor)
 
     readings: list[tuple[str, FileReading]] = []
@@ -140,59 +214,51 @@ async def preview_import(session: AsyncSession, files, *, actor, settings) -> Re
             reading = FileReading(name=name, rows=[row], problem=row.problem)
         readings.append((name, reading))
 
-    hashes = [row.source_hash for _, reading in readings for row in reading.rows]
-    message_ids = [
-        row.message_id for _, reading in readings
-        for row in reading.rows if row.message_id
-    ]
-    added_hashes: set[str] = set()
-    added_message_ids: set[str] = set()
-    if hashes:
-        added_hashes = set((await session.execute(
-            select(RequestImportRow.source_hash).where(
-                RequestImportRow.state == "added", RequestImportRow.source_hash.in_(hashes)
-            )
-        )).scalars().all())
-    if message_ids:
-        added_message_ids = set((await session.execute(
-            select(RequestImportRow.message_id).where(
-                RequestImportRow.state == "added",
-                RequestImportRow.message_id.in_(message_ids),
-            )
-        )).scalars().all())
+    detected_mapping = None
+    columns: list[str] = []
+    for _, reading in readings:
+        if reading.mapping and detected_mapping is None:
+            detected_mapping = dict(reading.mapping)
+        for header in (reading.mapping or {}).values():
+            if header and header not in columns:
+                columns.append(str(header))
 
+    all_rows = [row for _, reading in readings for row in reading.rows]
+    known_hashes, known_ids = await _known_added(
+        session,
+        (row.source_hash for row in all_rows),
+        (row.message_id for row in all_rows if row.message_id),
+    )
+    await _replace_old_previews(session, actor_user, source_kind, source_name, detected_mapping)
     import_row = RequestImport(
-        source_kind="files", source_name=source_name, state="preview", counts={},
-        created_by=getattr(actor_user, "id", None),
+        source_kind=source_kind if source_kind in ("files", "mailbox") else "files",
+        source_name=source_name, state="preview", counts={}, mapping=detected_mapping,
+        columns=columns, created_by=getattr(actor_user, "id", None),
     )
     session.add(import_row)
     await session.flush()
 
     seen_hashes: set[str] = set()
-    seen_message_ids: set[str] = set()
+    seen_ids: set[str] = set()
     position = 0
-    counts = {
-        "total": 0, "ready": 0, "problem": 0, "already_here": 0, "added": 0, "left_out": 0,
-    }
     for name, reading in readings:
         for row in reading.rows:
             position += 1
             if row.problem:
                 state = "problem"
-            elif (row.source_hash in added_hashes or row.source_hash in seen_hashes
-                  or (row.message_id and (row.message_id in added_message_ids
-                                          or row.message_id in seen_message_ids))):
+            elif (row.source_hash in known_hashes or row.source_hash in seen_hashes
+                  or (row.message_id and (row.message_id in known_ids
+                                          or row.message_id in seen_ids))):
                 state = "already_here"
             else:
                 state = "ready"
             seen_hashes.add(row.source_hash)
             if row.message_id:
-                seen_message_ids.add(row.message_id)
+                seen_ids.add(row.message_id)
             original = row.original_bytes if row.needs_reading else None
             cleaned: dict[str, str | None] = {}
             had_nul = False
-            for field_name in ("sender_name", "sender_email", "sender_phone",
-                               "received_text", "request_text", "message_id", "problem"):
+            for field_name in _LIST_FIELDS:
                 cleaned[field_name], stripped = _strip_nul(getattr(row, field_name))
                 had_nul = had_nul or stripped
             attachment_names = []
@@ -200,10 +266,11 @@ async def preview_import(session: AsyncSession, files, *, actor, settings) -> Re
                 clean_name, stripped = _strip_nul(attachment_name)
                 had_nul = had_nul or stripped
                 attachment_names.append(clean_name or "")
-            problem = cleaned["problem"]
+            notice = cleaned["notice"]
             if had_nul:
-                note = "A NUL character was removed from the text."
-                problem = f"{problem} {note}" if problem else note
+                notice = _join_text(notice, "A NUL character was removed from the text.")
+            if row.received_at is None and not row.problem and not notice:
+                notice = "The received date could not be read. The import time will be used."
             stored = RequestImportRow(
                 import_id=import_row.id,
                 position=position,
@@ -212,58 +279,75 @@ async def preview_import(session: AsyncSession, files, *, actor, settings) -> Re
                 sender_email=cleaned["sender_email"],
                 sender_phone=cleaned["sender_phone"],
                 received_at=row.received_at,
+                date_guessed=row.guessed,
+                date_no_time=row.no_time,
                 received_text=cleaned["received_text"],
                 request_text=cleaned["request_text"] or "",
                 message_id=cleaned["message_id"],
                 attachment_names=attachment_names,
                 source_hash=row.source_hash,
                 needs_reading=row.needs_reading,
-                problem=problem,
+                problem=cleaned["problem"],
+                notice=notice,
                 state=state,
                 original_bytes=original,
             )
             session.add(stored)
-            counts["total"] += 1
-            counts[state] += 1
-    import_row.counts = counts
+    await session.flush()
+    stored_rows = list((await session.execute(
+        select(RequestImportRow).where(RequestImportRow.import_id == import_row.id)
+    )).scalars().all())
+    import_row.counts = _row_counts(stored_rows)
     await session.flush()
     return import_row
 
-async def _already_added(session: AsyncSession, row: RequestImportRow) -> bool:
-    statement = select(RequestImportRow.id).where(
-        RequestImportRow.state == "added",
-        RequestImportRow.source_hash == row.source_hash,
-        RequestImportRow.id != row.id,
-    ).limit(1)
-    if await session.scalar(statement):
-        return True
-    if row.message_id:
-        statement = select(RequestImportRow.id).where(
-            RequestImportRow.state == "added",
-            RequestImportRow.message_id == row.message_id,
-            RequestImportRow.id != row.id,
-        ).limit(1)
-        if await session.scalar(statement):
-            return True
-    return False
+
+async def _tracking_numbers(session: AsyncSession, count: int) -> list[int]:
+    if count <= 0:
+        return []
+    result = await session.execute(
+        text("SELECT nextval('records_public_tracking_seq') FROM generate_series(1, :n)"),
+        {"n": count},
+    )
+    return [int(value) for value in result.scalars().all()]
+
 
 async def _create_request_for_row(
     session: AsyncSession, import_row: RequestImport, row: RequestImportRow, *,
-    actor, native_role: str,
+    actor, native_role: str, tracking_number: int | None = None,
 ) -> RecordsRequest:
     actor_user = _actor_user(actor)
     now = datetime.now(UTC)
     if "\x00" in row.request_text:
         row.request_text = row.request_text.replace("\x00", "")
-        note = "A NUL character was removed from the text."
-        row.problem = f"{row.problem} {note}" if row.problem else note
+        row.notice = _join_text(row.notice, "A NUL character was removed from the text.")
+
+    email = row.sender_email
+    phone = row.sender_phone
+    requester_email = email
+    requester_phone = phone
+    contact = email or phone or ""
+    if email and len(email) > _EMAIL_LIMIT:
+        requester_email = None
+        contact = email
+        row.notice = _join_text(
+            row.notice,
+            "The email address is longer than 320 characters and was kept in the contact field.",
+        )
+    if phone and len(phone) > _PHONE_LIMIT:
+        requester_phone = None
+        contact = f"{email}; {phone}" if email else phone
+        row.notice = _join_text(
+            row.notice,
+            "The phone number is longer than 50 characters and was kept in the contact field.",
+        )
 
     date_was_readable = row.received_at is not None
     request = RecordsRequest(
         requester_name=row.sender_name or "Name not given",
-        requester_email=row.sender_email,
-        requester_phone=row.sender_phone,
-        requester_contact=row.sender_email or row.sender_phone or "",
+        requester_email=requester_email,
+        requester_phone=requester_phone,
+        requester_contact=contact,
         description=row.request_text,
         date_received=row.received_at or now,
         statutory_deadline=None,
@@ -276,7 +360,10 @@ async def _create_request_for_row(
     session.add(request)
     await session.flush()
 
-    number = await session.scalar(select(Sequence("records_public_tracking_seq").next_value()))
+    if tracking_number is None:
+        number = await session.scalar(select(Sequence("records_public_tracking_seq").next_value()))
+    else:
+        number = tracking_number
     tracking = f"REQ-{number:04d}"
     request.desktop_id = f"records-{request.id}"
     request.public_tracking_number = tracking
@@ -314,6 +401,7 @@ async def _create_request_for_row(
     await session.flush()
     return request
 
+
 def _build_result(import_row: RequestImport, rows: list[RequestImportRow]) -> AddResult:
     added_ids: list[uuid.UUID] = []
     by_row: dict[uuid.UUID, uuid.UUID] = {}
@@ -331,10 +419,11 @@ def _build_result(import_row: RequestImport, rows: list[RequestImportRow]) -> Ad
         elif row.state == "problem":
             problems.append(row.id)
     return AddResult(
-        import_id=import_row.id, added_request_ids=added_ids, request_id_by_row=by_row,
-        left_out_row_ids=left_out, already_here_row_ids=already_here,
-        problem_row_ids=problems, counts=_count_rows(rows),
+        import_id=import_row.id, added=added_ids, request_id_by_row=by_row,
+        left_out=left_out, already_here=already_here, problems=problems,
+        counts=_row_counts(rows),
     )
+
 
 async def add_import(
     session: AsyncSession, import_id: uuid.UUID, *, actor, native_role: str,
@@ -357,22 +446,110 @@ async def add_import(
         raise ValueError("This preview was discarded. Make a new preview to add it.")
     leave_out_ids = set(leave_out or ())
 
+    candidates: list[RequestImportRow] = []
     for row in rows:
         if row.state in ("problem", "already_here", "left_out", "added"):
             continue
         if row.id in leave_out_ids:
             row.state = "left_out"
             continue
-        if await _already_added(session, row):
+        candidates.append(row)
+
+    known_hashes, known_ids = await _known_added(
+        session,
+        (row.source_hash for row in candidates),
+        (row.message_id for row in candidates if row.message_id),
+    )
+    to_create: list[RequestImportRow] = []
+    for row in candidates:
+        if (row.source_hash in known_hashes
+                or (row.message_id and row.message_id in known_ids)):
             row.state = "already_here"
             continue
+        known_hashes.add(row.source_hash)
+        if row.message_id:
+            known_ids.add(row.message_id)
+        to_create.append(row)
+
+    numbers = await _tracking_numbers(session, len(to_create))
+    for row, number in zip(to_create, numbers):
         await _create_request_for_row(
-            session, import_row, row, actor=actor, native_role=native_role
+            session, import_row, row, actor=actor, native_role=native_role,
+            tracking_number=number,
         )
 
     import_row.state = "added"
     import_row.added_at = datetime.now(UTC)
-    counts = _count_rows(rows)
-    import_row.counts = counts
+    await session.flush()
+    import_row.counts = _row_counts(rows)
     await session.flush()
     return _build_result(import_row, rows)
+
+
+async def import_read(
+    session: AsyncSession, import_row: RequestImport, *, offset: int = 0, limit: int = 100
+) -> dict:
+    """One page of an import preview with counts, mapping and columns."""
+    rows = list((await session.execute(
+        select(RequestImportRow).where(RequestImportRow.import_id == import_row.id)
+        .order_by(RequestImportRow.position, RequestImportRow.id)
+        .offset(offset).limit(limit)
+    )).scalars().all())
+    totals = (await session.execute(
+        select(
+            func.count(),
+            func.count().filter(RequestImportRow.state == "ready"),
+            func.count().filter(RequestImportRow.state == "problem"),
+            func.count().filter(RequestImportRow.state == "already_here"),
+            func.count().filter(RequestImportRow.needs_reading.is_(True)),
+        ).where(RequestImportRow.import_id == import_row.id)
+    )).one()
+    counts = {
+        "rows": int(totals[0] or 0), "ready": int(totals[1] or 0),
+        "problem": int(totals[2] or 0), "already_here": int(totals[3] or 0),
+        "needs_reading": int(totals[4] or 0),
+    }
+    return {
+        "id": str(import_row.id), "source_kind": import_row.source_kind,
+        "source_name": import_row.source_name or "", "state": import_row.state,
+        "counts": counts, "mapping": import_row.mapping,
+        "columns": list(import_row.columns or []), "total": counts["rows"],
+        "rows": [{
+            "id": str(row.id), "position": row.position, "sender": row.sender_name,
+            "contact": row.sender_email or row.sender_phone or "",
+            "received_at": row.received_at.isoformat() if row.received_at else None,
+            "received_guessed": bool(row.date_guessed),
+            "text_start": (row.request_text or "")[:240], "state": row.state,
+            "needs_reading": bool(row.needs_reading), "problem": row.problem,
+            "notice": row.notice, "attachment_names": list(row.attachment_names or []),
+        } for row in rows],
+    }
+
+
+async def get_import(
+    session: AsyncSession, import_id: uuid.UUID, *, offset: int = 0, limit: int = 100
+) -> dict:
+    import_row = await session.get(RequestImport, import_id)
+    if import_row is None:
+        raise LookupError("This import was not found.")
+    return await import_read(session, import_row, offset=offset, limit=limit)
+
+
+def decode_import_files(files) -> list[tuple[str, bytes]]:
+    """Check size, base64 and sha256 for the files sent by the screen."""
+    if len(files) > MAX_IMPORT_FILES:
+        raise TooLargeError("Add at most 200 files in one import.")
+    unpacked: list[tuple[str, bytes]] = []
+    total = 0
+    for item in files:
+        try:
+            data = base64.b64decode(item.content_base64, validate=True)
+        except Exception:  # noqa: BLE001
+            raise ValueError("One file is not valid base64 data.") from None
+        total += len(data)
+        if total > MAX_IMPORT_BYTES:
+            raise TooLargeError("The files are larger than 24 MiB in one import.")
+        if hashlib.sha256(data).hexdigest().lower() != str(item.sha256).strip().lower():
+            raise ValueError("A file did not match its checksum. Read the file again.")
+        unpacked.append((item.file_name, data))
+    return unpacked

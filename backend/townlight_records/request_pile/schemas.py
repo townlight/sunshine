@@ -1,0 +1,94 @@
+"""Request bodies for the request pile routes (base /desktop/v1/request-pile)."""
+
+from __future__ import annotations
+
+import uuid
+from datetime import time
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+class _Strict(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class ImportFileIn(_Strict):
+    file_name: str = Field(min_length=1, max_length=500)
+    sha256: str
+    content_base64: str
+
+
+class ImportIn(_Strict):
+    files: list[ImportFileIn]
+    mapping: dict[str, str | int | None] | None = None
+
+
+class AddIn(_Strict):
+    leave_out: list[uuid.UUID] = Field(default_factory=list)
+
+
+class DueDateIn(_Strict):
+    due_on: str | None = None
+    version: int
+
+
+class PileDecideIn(_Strict):
+    decision: Literal["confirm", "dismiss"]
+    remove: list[uuid.UUID] = Field(default_factory=list)
+    version: int
+
+
+class MarkDecideIn(_Strict):
+    decision: Literal["confirm", "dismiss"]
+
+
+class NotKeptIn(_Strict):
+    label: str
+    phrases: list[str] = Field(default_factory=list)
+    kept_by: str = ""
+
+
+class SettingsIn(_Strict):
+    version: int
+    rule_id: str | None = None
+    timezone: str | None = None
+    after_hours_cutoff: str | None = None
+    count_only_open_weekdays: bool | None = None
+    open_weekdays: list[int] | None = None
+    closed_dates: list[str] | None = None
+    not_kept: list[NotKeptIn] | None = None
+
+
+class MailboxIn(_Strict):
+    host: str = Field(min_length=1, max_length=255)
+    port: int = Field(ge=1, le=65535)
+    username: str = Field(min_length=1, max_length=320)
+    folder: str = Field(min_length=1, max_length=255)
+    password: str | None = None
+
+
+def parse_hhmm(text: str) -> time:
+    parts = text.strip().split(":")
+    if len(parts) != 2 or not all(part.isdigit() for part in parts):
+        raise ValueError("Enter the after-hours time as HH:MM, or leave it empty.")
+    hour, minute = int(parts[0]), int(parts[1])
+    if not (0 <= hour <= 23 and 0 <= minute <= 59):
+        raise ValueError("Enter the after-hours time as HH:MM, or leave it empty.")
+    return time(hour, minute)
+
+
+def normalize_not_kept(lines) -> list[dict]:
+    result = []
+    for line in lines:
+        if hasattr(line, "model_dump"):
+            line = line.model_dump()
+        if not isinstance(line, dict):
+            raise TypeError("Each records we do not keep line needs a name and phrases.")
+        label = str(line.get("label") or "").strip()
+        phrases = [str(p).strip() for p in (line.get("phrases") or []) if str(p).strip()]
+        kept_by = str(line.get("kept_by") or "").strip()
+        if not label or not phrases:
+            raise ValueError("Each records we do not keep line needs a name and phrases.")
+        result.append({"label": label, "phrases": phrases, "kept_by": kept_by})
+    return result

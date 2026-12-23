@@ -4,6 +4,7 @@ import uuid
 from datetime import datetime, time
 
 from sqlalchemy import (
+    BigInteger,
     Boolean,
     CheckConstraint,
     DateTime,
@@ -53,6 +54,8 @@ class RequestImport(Base):
     source_name: Mapped[str] = mapped_column(Text, nullable=False, default="")
     state: Mapped[str] = mapped_column(String(20), nullable=False, default="preview")
     counts: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
+    mapping: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    columns: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -72,6 +75,7 @@ class RequestImportRow(Base):
         ),
         Index("ix_request_import_rows_import_position", "import_id", "position"),
         Index("ix_request_import_rows_state", "state"),
+        Index("ix_request_import_rows_request_id", "request_id"),
         # One added row per source hash.
         Index(
             "uq_request_import_rows_added_hash",
@@ -86,6 +90,12 @@ class RequestImportRow(Base):
             unique=True,
             postgresql_where=text("state = 'added' AND message_id IS NOT NULL"),
         ),
+        Index(
+            "uq_request_import_rows_request_id",
+            "request_id",
+            unique=True,
+            postgresql_where=text("request_id IS NOT NULL"),
+        ),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -95,9 +105,15 @@ class RequestImportRow(Base):
     position: Mapped[int] = mapped_column(Integer, nullable=False)
     source_name: Mapped[str | None] = mapped_column(Text, nullable=True)
     sender_name: Mapped[str | None] = mapped_column(Text, nullable=True)
-    sender_email: Mapped[str | None] = mapped_column(String(320), nullable=True)
-    sender_phone: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    sender_email: Mapped[str | None] = mapped_column(Text, nullable=True)
+    sender_phone: Mapped[str | None] = mapped_column(Text, nullable=True)
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    date_guessed: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    date_no_time: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     received_text: Mapped[str | None] = mapped_column(Text, nullable=True)
     request_text: Mapped[str] = mapped_column(Text, nullable=False, default="")
     message_id: Mapped[str | None] = mapped_column(Text, nullable=True)
@@ -105,6 +121,7 @@ class RequestImportRow(Base):
     source_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     needs_reading: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    notice: Mapped[str | None] = mapped_column(Text, nullable=True)
     state: Mapped[str] = mapped_column(String(20), nullable=False, default="ready")
     request_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("records_requests.id", ondelete="SET NULL"), nullable=True
@@ -135,11 +152,19 @@ class RequestPileMember(Base):
     __tablename__ = "request_pile_members"
     __table_args__ = (
         CheckConstraint(_in("state", MEMBER_STATES), name="ck_request_pile_members_state"),
+        CheckConstraint(_in("relation", PILE_RELATIONS), name="ck_request_pile_members_relation"),
         Index("ix_request_pile_members_request_state", "request_id", "state"),
         Index(
             "uq_request_pile_members_live",
             "pile_id",
             "request_id",
+            unique=True,
+            postgresql_where=text("state <> 'removed'"),
+        ),
+        Index(
+            "uq_request_pile_members_live_relation",
+            "request_id",
+            "relation",
             unique=True,
             postgresql_where=text("state <> 'removed'"),
         ),
@@ -149,6 +174,7 @@ class RequestPileMember(Base):
     pile_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("request_piles.id", ondelete="CASCADE"), nullable=False
     )
+    relation: Mapped[str] = mapped_column(String(20), nullable=False)
     request_id: Mapped[uuid.UUID] = mapped_column(
         UUID(as_uuid=True), ForeignKey("records_requests.id", ondelete="CASCADE"), nullable=False
     )
@@ -180,11 +206,18 @@ class RequestMark(Base):
 
 class RequestPileSettings(Base):
     __tablename__ = "request_pile_settings"
-    __table_args__ = (CheckConstraint("version >= 1", name="ck_request_pile_settings_version"),)
+    __table_args__ = (
+        CheckConstraint("version >= 1", name="ck_request_pile_settings_version"),
+        CheckConstraint("singleton = 1", name="ck_request_pile_settings_singleton"),
+        Index("uq_request_pile_settings_singleton", "singleton", unique=True),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
+    singleton: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
     rule_id: Mapped[str] = mapped_column(Text, nullable=False, default="")
-    timezone: Mapped[str] = mapped_column(Text, nullable=False, default="UTC")
+    timezone: Mapped[str] = mapped_column(Text, nullable=False, default="")
     after_hours_cutoff: Mapped[time | None] = mapped_column(Time, nullable=True)
     count_only_open_weekdays: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
@@ -193,6 +226,17 @@ class RequestPileSettings(Base):
     closed_dates: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     not_kept: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
+    mailbox_host: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mailbox_username: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_folder: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_password: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    mailbox_uidvalidity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mailbox_last_uid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mailbox_last_read_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    mailbox_last_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
