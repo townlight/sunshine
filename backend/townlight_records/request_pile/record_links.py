@@ -25,7 +25,7 @@ _HAS_ONE = text("""
 """)
 
 
-async def _parts_with(session: AsyncSession, words: Iterable[str]) -> dict:
+async def _parts_with(session: AsyncSession, words: Iterable[str]) -> dict | None:
     """Parts of town records that hold one of the words, as (name, text).
 
     A record of one department gets no name: it can stop a link, and never makes one.
@@ -42,8 +42,8 @@ async def _parts_with(session: AsyncSession, words: Iterable[str]) -> dict:
     )
     found = {row.id: (None if row.department_id else row.display_name or row.filename,
                       row.content_text) for row in rows}
-    # Half of the records can point the wrong way, so too many means no link at all.
-    return {} if len(found) > MOST_PARTS else found
+    # Half of the records can point the wrong way, so too many (None) means no link at all.
+    return None if len(found) > MOST_PARTS else found
 
 
 async def record_links(session: AsyncSession, items: Sequence[RequestText]) -> tuple[Link, ...]:
@@ -55,5 +55,9 @@ async def record_links(session: AsyncSession, items: Sequence[RequestText]) -> t
     if not parts:
         return ()
     # Other codes at the same address decide if a link is safe, so read those parts too.
-    parts |= await _parts_with(session, addresses)
+    # The index reads "12-14 Merrowby Lane" as 12 and -14.
+    rivals = await _parts_with(session, addresses | {f"-{start}" for start in addresses})
+    if rivals is None:
+        return ()
+    parts |= rivals
     return await asyncio.to_thread(learn_links, list(parts.values()), set(codes))

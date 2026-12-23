@@ -74,3 +74,16 @@ async def test_a_record_joins_a_code_and_an_address_unless_one_department_owns_i
     assert detail["state"] == "suggested"
     assert len(detail["members"]) == 2
     assert 'The town record "permit-118.txt" gives 14 Merrowby Lane for MB-0204.' in str(detail)
+
+
+@pytest.mark.asyncio
+async def test_a_second_case_at_a_double_house_number_stops_the_link(native_api):
+    api, proof, actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await api.put(f"{PREFIX}/settings", json=_settings_body(rule_id="co_cora"),
+                          headers=headers)).status_code == 200
+    await _add_record(actor_id, "a.txt", "Incident INC-2025-0061 at 14 Merrowby Lane.")
+    await _add_record(actor_id, "b.txt", "Incident INC-2025-0077 at 12-14 Merrowby Lane.")
+    assert await _same_piles(
+        api, headers, "Please send the police report for INC-2025-0061 for July 2025.",
+        "Please send the police report for 14 Merrowby Lane for July 2025.") == []

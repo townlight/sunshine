@@ -89,11 +89,12 @@ def _window(text: str, place: int, rivals: Sequence[int]) -> str:
 def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> tuple[Link, ...]:
     """Links for the wanted codes, from (record name, text) pairs. Order does not matter.
 
-    A record without a name makes no link. It only shows that an address has more codes.
+    A record without a name makes no link. It can only stop one.
     """
     votes: dict[str, Counter[str]] = defaultdict(Counter)
     source: dict[tuple[str, str], str] = {}
     days: dict[str, Counter[date]] = defaultdict(Counter)
+    unnamed: dict[str, set[str]] = defaultdict(set)
     at_address: dict[tuple[str, str], set[str]] = defaultdict(set)
     kinds = {code_kind(code) for code in wanted}
     for name, text in records:
@@ -111,6 +112,7 @@ def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> 
             for address in near:
                 at_address[address, kind].add(code)
             if name is None:
+                unnamed[code] |= near if len(near) == 1 else set()
                 continue
             days[code].update(seen)
             if len(near) == 1:
@@ -120,7 +122,7 @@ def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> 
     best: dict[str, str] = {}
     for code, count in votes.items():
         address, top = min(count.items(), key=lambda item: (-item[1], item[0]))
-        if top >= AGREE * sum(count.values()):
+        if top >= AGREE * sum(count.values()) and unnamed[code] <= {address}:
             best[code] = address
     links = []
     for code in sorted(wanted & best.keys()):

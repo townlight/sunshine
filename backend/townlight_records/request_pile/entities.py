@@ -36,7 +36,7 @@ _CASE_KEYWORDS = (
 )
 _CASE_KEYWORD_RE = re.compile(
     r"\b(?:" + "|".join(re.escape(word) for word in _CASE_KEYWORDS) + r")\b"
-    r"\s*(number|num\.?|no\.?|nro\.?|#)?\s*([A-Za-z]{0,4}-?\d[\dA-Za-z-]*)",
+    r"\s{0,4}(number|num\.?|no\.?|nro\.?|#)?\s{0,4}([A-Za-z]{0,4}-?\d[\dA-Za-z-]*)",
     re.IGNORECASE)
 
 

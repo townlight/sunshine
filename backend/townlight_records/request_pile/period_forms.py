@@ -44,11 +44,11 @@ def _patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
         ("after", (rf"\b{y1}\s*[,:(]\s*\(?(?P<m1>{m})\s+(?P<d1>\d{{1,2}})" + _JOIN
                    + rf"(?P<m2>{m})\s+(?P<d2>\d{{1,2}})\b(?!\s*,?\s*(?:19|20)\d\d)")),
         # winter 2025-26
-        ("season", (r"\b(?:winter|season|school\s+year|fiscal\s+year|invierno|temporada)\s+(?:of\s+)?"
+        ("season", (r"\b(?:winter(?:\s+season)?|school\s+year|fiscal\s+year|invierno)\s+(?:of\s+)?"
                     rf"{y1}\s*[-/]\s*(?:20)?(?P<yy>\d\d)\b(?![-/\d])")),
         # the 2025 to 2026 winter
         ("season", (rf"\b{y1}\s*(?:-|/|to)\s*(?:20)?(?P<yy>\d\d)\s+"
-                    r"(?:winter|season|school\s+year|fiscal\s+year)\b")),
+                    r"(?:winter|school\s+year|fiscal\s+year)\b")),
         # 8/14/26
         ("day", r"(?<![\w/])(\d{1,2})/(\d{1,2})/(\d\d)(?![\w/])"),
     )
@@ -126,10 +126,13 @@ def month_gaps(original: str) -> frozenset[tuple[int, ...]]:
     """Month lists with a hole, such as "January and March 2026": not the same as all three."""
     pattern = next(pattern for name, pattern in _patterns() if name == "list")
     found = set()
-    for hit in pattern.finditer(norm_text(original)):
-        words = re.findall(r"[a-z]+", hit.group(0).lower())
+    text = norm_text(original).lower()
+    for hit in pattern.finditer(text):
+        if re.search(r"\b(?:between|entre)\s{1,3}$", text[max(0, hit.start() - 12):hit.start()]):
+            continue
+        words = re.findall(r"[a-z]+", hit.group(0))
         months = tuple(_month_words()[word] for word in words if word in _month_words())
-        if any(right - left > 1 for left, right in pairwise(months)):
+        if any(right - left != 1 for left, right in pairwise(months)):
             found.add(months)
     return frozenset(found)
 
@@ -140,8 +143,8 @@ def _day_patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
     return (
         ("ymd", re.compile(r"(?<![\w-])(\d{4})-(\d\d)-(\d\d)(?![\w-])")),
         ("mdy", re.compile(r"(?<![\w/])(\d{1,2})/(\d{1,2})/(\d{4}|\d\d)(?![\w/])")),
-        ("Mdy", re.compile(rf"\b({m})\s+(\d{{1,2}})(?:st|nd|rd|th)?\s*,?\s+(\d{{4}})\b")),
-        ("dMy", re.compile(rf"\b(\d{{1,2}})\s+(?:de\s+)?({m})\s+(?:del?\s+)?(\d{{4}})\b")),
+        ("Mdy", re.compile(rf"\b({m})\s{{1,3}}(\d{{1,2}})(?:st|nd|rd|th)?\s{{0,3}},?\s{{1,3}}(\d{{4}})\b")),
+        ("dMy", re.compile(rf"\b(\d{{1,2}})\s{{1,3}}(?:de\s{{1,3}})?({m})\s{{1,3}}(?:del?\s{{1,3}})?(\d{{4}})\b")),
     )
 
 

@@ -5,7 +5,7 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from functools import cache
 
-from .textbase import known_vocab, tokenize
+from .textbase import known_vocab, load_json, tokenize
 
 SHORTEST = 5
 SEEN_OFTEN = 3
@@ -43,6 +43,12 @@ def _known_shelves() -> dict[str, list[str]]:
     return _shelves({word for word in known_vocab() if len(word) >= SHORTEST and word.isalpha()})
 
 
+@cache
+def _street_words() -> frozenset[str]:
+    raw = load_json("street_types.json")["street_types"]
+    return frozenset(name for names in raw.values() for name in names)
+
+
 def _repair(word: str, shelves: dict[str, list[str]], used: Counter[str]) -> str | None:
     """The only close word. Of two close words, the one that other requests use more.
 
@@ -74,16 +80,25 @@ def repair_texts(texts: Sequence[str]) -> list[str]:
                       if count >= SEEN_OFTEN and len(word) >= SHORTEST and word.isalpha()
                       and word not in vocab})
     fixes: dict[str, str | None] = {}
+    plain: set[str] = set()
+    streets = _street_words()
     out = []
     for text, tokens in zip(texts, parsed, strict=True):
         parts, last = [], 0
-        for tok, start, end in tokens:
+        for place, (tok, start, end) in enumerate(tokens):
             if len(tok) < SHORTEST or not tok.isalpha() or tok in vocab or text[start].isupper():
                 continue
             if tok not in fixes:
                 fixes[tok] = None if capital[tok] or tok.endswith(WORD_FORMS) else (
                     _repair(tok, _known_shelves(), used)
                     or _repair(tok, names, used))
+                if fixes[tok] and fixes[tok] in vocab:
+                    plain.add(tok)
+            # Baron Lane and Barton Lane can both be real, so a street name stays as it is.
+            before = tokens[place - 1][0] if place else ""
+            after = tokens[place + 1][0] if place + 1 < len(tokens) else ""
+            if tok not in plain and (before.isdigit() or after in streets):
+                continue
             if fixes[tok]:
                 parts += [text[last:start], fixes[tok]]
                 last = end

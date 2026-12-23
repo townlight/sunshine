@@ -51,6 +51,7 @@ class Ask:
     families: tuple[Found, ...] = ()
     identifiers: tuple[Found, ...] = ()
     period_kind: str = ""
+    periods_joined: frozenset[tuple[date | None, date | None]] = frozenset()
 
 
 def _name_tokens_from_words(words: str) -> tuple[str, ...]:
@@ -240,6 +241,7 @@ def _parse(
         families=families,
         identifiers=identifiers,
         period_kind=period.kind,
+        periods_joined=period.joined,
     )
 
 

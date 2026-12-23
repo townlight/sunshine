@@ -86,6 +86,8 @@ class Thing:
     spanish: bool = False
     listed: frozenset[str] = frozenset()
     gaps: frozenset[tuple[int, ...]] = frozenset()
+    joined: frozenset[tuple[date | None, date | None]] = frozenset()
+    events: frozenset[str] = frozenset()
 
     @property
     def broad(self) -> bool:
@@ -126,16 +128,17 @@ def clean_names(values: Sequence[str]) -> tuple[frozenset[str], ...]:
 
 
 _TITLED_RE = re.compile(
-    r"\b(?:[Oo]fficer|[Ss]ergeant|[Ss]gt|[Dd]etective|[Dd]eputy|[Cc]hief|[Mm]ayor|[Ii]nspector|"
-    r"[Mm]anager|[Cc]ouncil(?:member|man|woman)|[Mm]rs?|[Mm]s|[Dd]r|[Ff]rom|[Tt]o|[Bb]y|[Ww]ith|"
-    r"[Bb]etween)\b\.?\s{1,3}([A-Z][a-z]{2,})\b(?!\s{1,3}[A-Z])")
+    r"\b(?:[Oo]fficer|[Ss]ergeant|[Ss]gt|[Ll]ieutenant|[Ll]t|[Cc]aptain|[Cc]apt|[Dd]etective|"
+    r"[Dd]eputy|[Cc]hief|[Mm]ayor|[Ii]nspector|[Mm]anager|[Cc]ouncil(?:member|man|woman)|[Mm]rs?|"
+    r"[Mm]s|[Dd]r|[Ff]rom|[Tt]o|[Bb]y|[Ww]ith|[Bb]etween|[Ff]or|[Oo]f|[Aa]nd)\b\.?\s{1,3}"
+    r"([^\W\d_a-z][^\W\d_]{2,30})\b(?!\s{1,3}[^\W\d_a-z])")
 
 
-def lone_names(text: str) -> frozenset[str]:
+def lone_names(text: str, town: frozenset[str] = frozenset()) -> frozenset[str]:
     """Names of one word, such as "Officer Brandt". They keep requests apart, never join them."""
-    skip = known_vocab() | _OFFICE | _LAW | load_json("months.json")["months"].keys()
+    skip = known_vocab() | _OFFICE | _LAW | town | load_json("months.json")["months"].keys()
     skip |= set(load_json("common_words.json")["stop_words"])
-    return frozenset(tok for hit in _TITLED_RE.finditer(text)
+    return frozenset(tok for hit in _TITLED_RE.finditer(text) if not hit.group(1).isupper()
                      for tok in phrase_tokens(hit.group(1)) if tok not in skip)
 
 
@@ -159,6 +162,7 @@ _TOPIC_CUES = frozenset({
     "about", "regarding", "concerning", "mention", "mentions", "mentioning", "relating",
     "related", "pertaining", "sobre", "respecto", "relacionados", "relacionadas",
 })
+_COMPANY = frozenset({"llc", "inc", "ltd", "corp", "company"})
 _NO_TOPIC = frozenset({"issue", "matter", "topic", "subject", "decision", "happen", "thing",
                        "question", "address", "property", "place", "street", "tema", "asunto"})
 _TOPIC_END = frozenset({"covering", "dated", "during", "calendar", "fiscal", "year", "years", "period"})
@@ -201,7 +205,12 @@ def _paper_words() -> frozenset[str]:
 
 def extra_words(words: Sequence[str]) -> frozenset[str]:
     months = {_stem(word) for word in load_json("months.json")["months"]}
-    return frozenset(words) - _paper_words() - months
+    return frozenset(words) - _paper_words() - _COMPANY - months
+
+
+def _split_topics(a: Thing, b: Thing) -> bool:
+    """Each request says something about its subject that the other does not: main and rates."""
+    return bool(a.topic - b.said and b.topic - a.said and a.spanish == b.spanish)
 
 
 def _other_topic(a: Thing, b: Thing) -> bool:
@@ -239,8 +248,9 @@ _SIDE = frozenset({
     "since", "so", "porque",
 })
 _STOP_BEFORE = frozenset({"and", "or", "the", "a", "for", "of", "any", "all", "y", "de", "send"})
-_LIST_JOIN = frozenset({"and", "plus", "y", "e"})
-_LIST_FILL = frozenset({"the", "all", "any", "copies", "copy", "of", "los", "las", "todos", "todas"})
+_LIST_JOIN = frozenset({"and", "or", "plus", "also", "as", "y", "e", "o"})
+_LIST_FILL = frozenset({"the", "all", "any", "copies", "copy", "of", "related", "associated", "relevant",
+                        "every", "los", "las", "todos", "todas"})
 _NUMBERED = frozenset({
     "phase", "precinct", "ward", "well", "station", "unit", "route", "zone", "district",
     "number", "no", "lote", "fase", "recinto", "question", "measure", "article", "ordinance",
@@ -282,7 +292,7 @@ def listed_kinds(text: str) -> frozenset[str]:
         while index > 0 and tokens[index][0] in _LIST_FILL:
             index -= 1
         between = text[tokens[index][2]:tokens[index + 1][1]] if index >= 0 else ""
-        if index >= 0 and (tokens[index][0] in _LIST_JOIN or "," in between):
+        if index >= 0 and (tokens[index][0] in _LIST_JOIN or re.search(r"[,;&/\n]", between)):
             out.add(kind)
     return frozenset(out | {ends[0][2]}) if out else frozenset()
 
@@ -369,23 +379,32 @@ def codes_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
                != {c for c in right if code_kind(c) == kind} for kind in kinds)
 
 
-_EVENT_RE = re.compile(r"(?:19|20)\d\d\d{3,}$|^\d\d(?:0[1-9]|1[0-2])\d{5,}$")
+_EVENT_KEYS = ("inc", "case", "ce", "pd", "cfs")
+_EVENT_WORDS = (r"\b(?:incident|case|report|complaint|citation|caso|incidente)\b\W{0,3}"
+                r"(?:number|numero|num|no)?\W{0,4}")
+
+
+def event_codes(text: str, codes: Sequence[tuple[str, str]]) -> frozenset[str]:
+    """Numbers of one event, from (key, spelling) pairs. An account or a contract is no event."""
+    return frozenset(key for key, value in codes if any(ch.isdigit() for ch in key) and (
+        key.startswith(_EVENT_KEYS)
+        or re.search(_EVENT_WORDS + re.escape(value), text, re.IGNORECASE)))
 
 
 def _one_event(a: Thing, b: Thing) -> bool:
-    """A shared number with a year in it is one event, so a request may leave out the date.
+    """A shared incident number is one event, so a request may leave out the date.
 
     An account or a parcel goes on for years: all its bills are not the bills of 2024.
     """
-    return any(_EVENT_RE.search(code) for code in a.codes & b.codes)
+    return bool(a.codes & b.codes & (a.events | b.events))
 
 
 def conflict(a: Thing, b: Thing) -> bool:
     if a.addresses and b.addresses and a.addresses != b.addresses:
         return True
-    if a.gaps != b.gaps or (any(a.period) and any(b.period) and a.period != b.period):
+    if a.gaps != b.gaps or a.joined != b.joined or (any(a.period) and any(b.period) and a.period != b.period):
         return True
-    if _other_topic(a, b) and _other_topic(b, a):
+    if _split_topics(a, b):
         return True
     one, two = (thing.lone_names | {tok for name in thing.names for tok in name}
                 for thing in (a, b))
@@ -426,6 +445,10 @@ def shares_thing(a: Thing, b: Thing) -> bool:
                 or _same_project(a, b))
 
 
+def _no_extra_shared(a: Thing, b: Thing) -> bool:
+    return bool(a.extra and b.extra and a.spanish == b.spanish and not a.extra & b.extra)
+
+
 def likeness(a: Thing, b: Thing) -> float:
     """0 means: do not join. A higher number means a surer join."""
     if conflict(a, b):
@@ -460,11 +483,16 @@ def likeness(a: Thing, b: Thing) -> float:
     exact = bool(a.addresses & b.addresses or a.codes & b.codes or shared_link(a, b))
     if not exact and (_other_topic(a, b) or _other_topic(b, a)
                       or bool(a.lone_names) != bool(b.lone_names) and not named
-                      or _one_sided_sort(a, b) or _one_sided_sort(b, a)):
+                      or (a.lone_names and b.lone_names and a.lone_names != b.lone_names)
+                      or (not _same_project(a, b) and _no_extra_shared(a, b))):
+        return 0.0
+    if not a.codes & b.codes and (_one_sided_sort(a, b) or _one_sided_sort(b, a)):
         return 0.0
     # One paper against two sorts of records is a part of a request, not the same request.
-    if a.kinds != b.kinds and min(len(a.kinds), len(b.kinds)) == 1 and (
-            a.main != b.main or a.listed - b.kinds or b.listed - a.kinds):
+    if a.kinds and b.kinds and "*" not in a.kinds | b.kinds and (
+            a.listed - b.kinds or b.listed - a.kinds):
+        return 0.0
+    if a.kinds != b.kinds and min(len(a.kinds), len(b.kinds)) == 1 and a.main != b.main:
         return 0.0
     if not kinds_agree(a.kinds, b.kinds, named):
         return 0.0
@@ -475,8 +503,6 @@ def likeness(a: Thing, b: Thing) -> float:
             sure = bool(a.codes & b.codes or (a.addresses & b.addresses and a.days & b.days))
             fits = words >= (WORDS_SURE if sure else WORDS_NO_FAMILY)
         return 2.0 + words + max(jaccard, 0.0) if fits else 0.0
-    if a.extra and b.extra and a.spanish == b.spanish and not a.extra & b.extra:
-        return 0.0
     if a.pinned or b.pinned or not any(a.period):
         return 0.0
     if (a.projects or b.projects) and not a.streets & b.streets:

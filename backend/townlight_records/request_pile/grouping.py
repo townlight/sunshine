@@ -17,6 +17,7 @@ from .matching import (
     asked_kinds,
     clean_names,
     content_words,
+    event_codes,
     extra_words,
     group_same,
     in_spanish,
@@ -160,6 +161,7 @@ class _Item:
     names: frozenset[str]
     projects: frozenset[str]
     project_sigs: tuple[tuple[str, frozenset[str]], ...]
+    town: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -190,8 +192,8 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
         skip = {tok for values in (item.addresses, item.streets, item.names, item.projects)
                 for value in values for tok in value.split()}
         skips.append(skip)
-    counts = [content_words(without_asides(source.text or ""), skip - lone_names(source.text or ""))
-              for source, skip in zip(ordered, skips, strict=True)]
+    counts = [content_words(without_asides(source.text or ""), skip - lone_names(source.text or "", item.town))
+              for source, item, skip in zip(ordered, parsed, skips, strict=True)]
     words = weigh(counts)
     return [
         Thing(
@@ -212,7 +214,10 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
             days=frozenset(single_days(source.text or "")),
             words=weight,
             spelled=item.ask.case_numbers,
-            lone_names=lone_names(plain),
+            lone_names=lone_names(plain, item.town),
+            joined=item.ask.periods_joined,
+            events=event_codes(source.text or "", [(_case_anchor(found.value), found.value)
+                                                   for found in item.ask.case_numbers]),
             gaps=month_gaps(source.text or ""),
             listed=listed_kinds(plain),
             spanish=in_spanish(source.text or ""),
@@ -262,6 +267,7 @@ def _build_items(items: Sequence[RequestText]) -> list[_Item]:
             names=frozenset(names),
             projects=frozenset(projects),
             project_sigs=tuple(sigs),
+            town=town,
         ))
     return result
 
@@ -322,6 +328,16 @@ def _link_text(thing: Thing, others: Sequence[Thing]) -> str:
     return ""
 
 
+def _period_words(period: tuple, thing: Thing) -> str:
+    """The period in words. "January and March 2026" must not read as three months."""
+    if thing.gaps:
+        months = sorted({month for gap in thing.gaps for month in gap})
+        return f"{' and '.join(_MONTH_NAMES[month] for month in months)} {period[1].year}"
+    if thing.joined:
+        return " and ".join(sorted(describe_period(*one) for one in thing.joined))
+    return describe_period(*period)
+
+
 def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
     """One pile. Each reason says only what is true for that request."""
     counts: dict[tuple[str, str], int] = defaultdict(int)
@@ -333,7 +349,7 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
     best = min(shared, key=lambda v: (-counts[v], order[v[0]], v[1]), default=None)
     periods = [(item.ask.period_start, item.ask.period_end) for item in members]
     period = max(set(periods), key=lambda p: (any(p), str(p)))
-    words = describe_period(*period)
+    words = _period_words(period, things[0])
     primary = (next(_display(named[best]) for item in members
                     if best in (named := _named_values(item)))
                if best else _item_records_text(members[0]))
@@ -354,7 +370,8 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
             parts.append("No place or name named." if not named else
                          f"This request names {', '.join(sorted(map(_display, named.values())))}.")
         mine = (item.ask.period_start, item.ask.period_end)
-        parts.append(f"Same period: {words}." if mine == period and periods.count(mine) > 1
+        parts.append("No request here gives dates." if not any(period) else
+                     f"Same period: {words}." if mine == period and periods.count(mine) > 1
                      else f"This request gives {describe_period(*mine)}.")
         parts.append(f"Same records: {asked}." if records.count(asked) > 1
                      else f"This request asks for: {asked}.")

@@ -243,7 +243,7 @@ _CLOSING_RE = re.compile(
     r"thank you|many thanks|yours truly|yours|cheers|with thanks|sent from)\b"
     r"[,!.\s]*(.*)$", re.IGNORECASE)
 _NAME_TAIL_RE = re.compile(r"^[A-Z][\w.'-]*(?:\s+[A-Z][\w.'-]*){0,3}[.!]?$")
-_EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.\w+")
+_EMAIL_RE = re.compile(r"(?<![\w.+-])[\w.+-]{1,100}@[\w.-]{1,255}\.\w{1,30}")
 _URL_RE = re.compile(r"https?://\S+")
 _SELF_NAME_RE = re.compile(
     r"(?i:\b(?:my name is|name is|i am|i'm|im|this is|signed|cordially)\s+)"

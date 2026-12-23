@@ -100,15 +100,68 @@ def test_other_words_for_the_same_request_join(texts):
      "Please send the water bills for account AC-1003 for 2024."),
     ("Please send the police logs for January and March 2026.",
      "Please send the police logs for January through March 2026."),
-    # Barton and Burton can both be real streets.
-    ("Please send the building permits for 14 Barton Lane for 2024.",
-     "please send the building permits for 14 burton lane for 2024"),
     # Nobody can tell which street this is, so the same words are not the same request.
     ("Please send everything about what happened on my street.",
      "Please send everything about what happened on my street."),
 ])
 def test_a_conflict_keeps_requests_apart(texts):
     assert _same(_items(*texts)) == []
+
+
+def _please(*asks: str) -> list[RequestText]:
+    return _items(*(f"Please send {ask}" for ask in asks))
+
+
+@pytest.mark.parametrize(("left", "right"), [
+    ("the payroll records for Brandt for 2025.", "the payroll records for Kell for 2025."),
+    ("the body camera video of Officer McDowell for July 2025.",
+     "the body camera video of Officer McKenna for July 2025."),
+    ("the body camera video of Lt. Brandt for July 2025.",
+     "the body camera video of Lt. Kell for July 2025."),
+    ("the emails from Vantwell to Dunmarrow for May 2026.",
+     "the emails from Vantwell for May 2026."),
+    ("the police logs for 2023 and 2024.", "the police logs for 2024."),
+    ("the police logs for March and January 2026.", "the police logs for January 2026."),
+    ("the police logs between January and March 2026.",
+     "the police logs for January and March 2026."),
+    ("the water bills for account 11-0420-015.",
+     "the water bills for account 11-0420-015 for 2023."),
+    ("the invoices for contract CT-2022-0114.",
+     "the invoices for contract CT-2022-0114 for 2024."),
+    ("the snow plowing invoices for winter season 2025-26.",
+     "the snow plowing invoices for fiscal year 2025-26."),
+    ("all emails about the water main for May 2026.",
+     "all emails about the water rates for May 2026."),
+    ("the emails from Orrin Vantwell on the gravel pit for March 2026.",
+     "the emails from Orrin Vantwell on the cell tower for March 2026."),
+    ("the invoices & purchase orders for 14 Merrowby Lane for 2024.",
+     "the invoices for 14 Merrowby Lane for 2024."),
+    ("the invoices as well as purchase orders for 14 Merrowby Lane for 2024.",
+     "the invoices for 14 Merrowby Lane for 2024."),
+    ("the contracts, bids and change orders for 14 Merrowby Lane for 2024.",
+     "the contracts and bids for 14 Merrowby Lane for 2024."),
+    ("the demolition permits for 14 Merrowby Lane for 2024.",
+     "all permits for 14 Merrowby Lane for 2024."),
+])
+def test_a_part_or_another_subject_stays_apart(left, right):
+    assert _same(_please(left, right)) == []
+
+
+@pytest.mark.parametrize("street", ["burton", "baron"])
+def test_a_street_name_is_never_repaired_into_another_street(street):
+    known = [f"the building permits for 14 Barton Lane for {year}." for year in (2022, 2023, 2024)]
+    assert _same(_please(*known, f"the building permits for 14 {street} lane for 2024.")) == []
+
+
+def test_two_named_months_are_not_called_three_months():
+    ask = "the police logs for January and March 2026."
+    pile = _same(_please(ask, ask))[0]
+    assert "Same period: January and March 2026." in pile.reasons["q0"]
+
+
+def test_a_record_of_one_department_can_stop_a_link():
+    items = _items(CODE_REQUEST, PLACE_REQUEST)
+    assert _learn(items, PERMIT, (None, "Parcel MB-0204. Site: 90 Tolverne Court.")) == ()
 
 
 def test_a_long_list_does_not_swallow_a_small_request():
@@ -267,7 +320,7 @@ def test_a_strange_letter_in_a_month_does_not_stop_the_import():
 
 @pytest.mark.parametrize("text", [
     "March of this year" + " " * 20_000, "may" + " " * 20_000, "may, " * 4_000,
-    "we spoke " * 4_000,
+    "we spoke " * 4_000, "may 1" + " " * 20_000 + "x", "permit" + " " * 20_000, "a" * 20_000,
 ])
 def test_hostile_text_is_read_quickly(text):
     started = time.perf_counter()

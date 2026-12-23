@@ -5,6 +5,7 @@ import calendar
 import re
 from dataclasses import dataclass
 from datetime import date, timedelta
+from itertools import pairwise
 
 from .period_forms import whole_forms
 from .textbase import gap, is_cap, load_json, norm_text
@@ -18,6 +19,7 @@ class Period:
     used: frozenset[int]
     date_tokens: frozenset[int]
     kind: str = ""
+    joined: frozenset[tuple[date | None, date | None]] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -62,6 +64,7 @@ def _fiscal_span(start_year: int) -> tuple[date, date]:
     return date(start_year, 7, 1), date(start_year + 1, 6, 30)
 
 
+_AND_WORDS = frozenset({"and", "or", "also", "plus", "y", "o", "e"})
 _OLD_CUE = re.compile(
     r"(?:instead of|rather than|no longer|previously|originally|changed from|old period|"
     r"not|earlier(?: request| letter)?(?: for| was| asked for)?|"
@@ -514,6 +517,15 @@ def extract_period(
     if any(c.explicit for c in filtered) and any(not c.explicit for c in filtered):
         filtered = [c for c in filtered if c.explicit]
     chosen = filtered[-1]
+    # "2023 and 2024" are two periods. One of them alone is another request.
+    joined: set[tuple[date | None, date | None]] = set()
+    for left, right in pairwise(filtered):
+        between = {tok[0] for tok in tokens[left.t1:right.t0]}
+        written = original[tokens[left.t1 - 1][2]:tokens[right.t0][1]]
+        listed = between & _AND_WORDS or (not between and re.search(r"[,&/]", written))
+        if listed and between <= _AND_WORDS | {"for", "the"} and (left.start, left.end) != (right.start, right.end):
+            joined |= {(left.start, left.end), (right.start, right.end)}
     words = original[tokens[chosen.t0][1]:tokens[chosen.t1 - 1][2]]
     return Period(chosen.start, chosen.end, words,
-                  frozenset(range(chosen.t0, chosen.t1)), frozenset(date_like), chosen.kind)
+                  frozenset(range(chosen.t0, chosen.t1)), frozenset(date_like), chosen.kind,
+                  frozenset(joined))
