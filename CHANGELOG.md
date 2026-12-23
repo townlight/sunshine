@@ -42,7 +42,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Add the request pile service for imports from email files, lists and a read-only mailbox. Not in a release yet.
 - Count a due date for each open request from the town's chosen law rule and list what is due first.
 - Suggest repeat requests, too-vague asks and records the town does not keep. A clerk confirms or dismisses each suggestion.
-- Find more repeats that use other words, and keep requests apart when a number, street, name, board, period or kind of paper differs. A town record can tie a parcel, account or case number to an address; the reason names that record. No AI model is used.
+- Find more repeats with small changes in the wording, and keep requests apart when a number, street, name, board, period or kind of paper differs. A town record can tie a parcel, account or case number to an address; the reason names that record. No AI model is used. Repeats that people tell in their own words are mostly not found.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 

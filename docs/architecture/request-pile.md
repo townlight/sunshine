@@ -91,6 +91,10 @@ number, street, case number, name, board, project, phase, period, subject or kin
   user can read the **Why** line. It can only stop a link, when it shows that the
   address has another case.
 
+**Limit.** This finds copies, templates and small changes in the wording. It does not
+find most repeats that people tell in their own words. In a made-up test set with
+300 such requests, it found 2 of 295 pairs and joined no wrong ones.
+
 The word lists are in `request_pile/words/`. The look-up runs when requests are
 added, and uses the word index to read only the parts of records that name a code or an address
 from an open request. If more than 20,000 parts match, it makes no link.
