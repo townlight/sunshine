@@ -11,7 +11,9 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from itertools import pairwise
 
+from .entities import Found
 from .links import Link, code_kind
 from .textbase import asked_index, families_index, known_vocab, load_json, match_phrases, prepare
 
@@ -27,17 +29,22 @@ JACCARD_WEAK = 0.5
 BROAD_FAMILIES = 5
 BROAD_JACCARD = 0.8
 FIRST_JACCARD = 0.5
-KINDS_NAMED = 0.6
+KINDS_NAMED = 0.5
+KINDS_FULL = 3
 KINDS_OPEN = 0.4
 
-_OFFICE = frozenset("""
-    board bureau chief city clerk clerks commission committee council county department director
-    district division fire inspector manager mayor member office officer planning police public
-    school state superintendent town village zoning court jail department registry agency
-""".split())
+_OFFICE = frozenset({
+    "board", "bureau", "chief", "city", "clerk", "clerks", "commission", "committee", "council",
+    "county", "department", "director", "district", "division", "fire", "inspector", "manager",
+    "mayor", "member", "office", "officer", "planning", "police", "public", "school", "state",
+    "superintendent", "town", "village", "zoning", "court", "jail", "registry",
+    "agency",
+})
 
 
-_LAW = frozenset("act law statute cora foia ley records".split())
+_LAW = frozenset({
+    "act", "law", "statute", "cora", "foia", "ley", "records",
+})
 
 
 @dataclass(frozen=True)
@@ -57,9 +64,11 @@ class Thing:
     first: str
     kinds: frozenset[str]
     numbers: frozenset[str]
+    sorts: dict[str, frozenset[str]] = field(hash=False, compare=False)
     days: frozenset[date]
     words: dict[str, float] = field(hash=False, compare=False)
     links: tuple[Link, ...] = ()
+    spelled: tuple[Found, ...] = ()
 
     @property
     def broad(self) -> bool:
@@ -69,6 +78,10 @@ class Thing:
     @property
     def strong(self) -> bool:
         return bool(self.addresses or self.codes or self.names or self.projects)
+
+    @property
+    def pinned(self) -> bool:
+        return bool(self.addresses or self.codes or self.names)
 
     @property
     def weak(self) -> bool:
@@ -123,14 +136,21 @@ def word_likeness(left: dict[str, float], right: dict[str, float]) -> float:
     return sum(value * right.get(word, 0.0) for word, value in left.items())
 
 
-_CONTEXT = frozenset("""
-    for who that tied involving mention mentions mentioning about concerning regarding related
-    relating pertaining para sobre respecto relacionados relacionadas
-""".split())
-_SIDE = frozenset("""including include plus incluyendo incluidos incluidas mas because since so
-    porque""".split())
-_NUMBERED = frozenset("""phase precinct ward well station unit route zone district number no lote
-    fase recinto question measure article ordinance resolution bid""".split())
+_CONTEXT = frozenset({
+    "for", "who", "that", "tied", "involving", "mention", "mentions", "mentioning", "about",
+    "concerning", "regarding", "related", "relating", "pertaining", "para", "sobre", "respecto",
+    "relacionados", "relacionadas",
+})
+_SIDE = frozenset({
+    "including", "include", "plus", "incluyendo", "incluidos", "incluidas", "mas", "because",
+    "since", "so", "porque",
+})
+_STOP_BEFORE = frozenset({"and", "or", "the", "a", "for", "of", "any", "all", "y", "de", "send"})
+_NUMBERED = frozenset({
+    "phase", "precinct", "ward", "well", "station", "unit", "route", "zone", "district",
+    "number", "no", "lote", "fase", "recinto", "question", "measure", "article", "ordinance",
+    "resolution", "bid",
+})
 
 
 def asked_first(text: str) -> tuple[frozenset[str], str]:
@@ -145,28 +165,57 @@ def asked_first(text: str) -> tuple[frozenset[str], str]:
     return frozenset(main), main[0] if main else ""
 
 
+def _phrase_ends(text: str) -> list[tuple[int, int, str]]:
+    tokens = list(prepare(text).tokens)
+    return [(s, e, kind) for s, e, kind, _w in match_phrases(tokens, text, asked_index())]
+
+
 def asked_kinds(text: str) -> frozenset[str]:
     """Single kinds of paper, such as "bill" or "survey". A star means everything."""
+    sorts = sorts_of(text, set())
+    return frozenset(kind for _s, _e, kind in _phrase_ends(text)
+                     if kind != "report" or sorts.get("report"))
+
+
+def sorts_of(text: str, skip: set[str]) -> dict[str, frozenset[str]]:
+    """The words just before a paper: "food truck" permit, "road salt" contract."""
+    raw = load_json("asked_things.json")
+    plain = set(raw["plain_words"]) | skip | set(load_json("common_words.json")["stop_words"])
     tokens = list(prepare(text).tokens)
-    return frozenset(kind for _s, _e, kind, _w in match_phrases(tokens, text, asked_index()))
+    out: dict[str, set[str]] = defaultdict(set)
+    for start, _end, kind in _phrase_ends(text):
+        if kind not in raw["split_by_word_before"]:
+            continue
+        for index in range(start - 1, max(-1, start - 4), -1):
+            word = tokens[index][0]
+            between = text[tokens[index][2]:tokens[index + 1][1]]
+            if not word.isalpha() or between.strip() or word in _STOP_BEFORE:
+                break
+            if word not in plain:
+                out[kind].add(_stem(word))
+    return {kind: frozenset(words) for kind, words in out.items()}
+
+
+def _sorts_conflict(a: dict[str, frozenset[str]], b: dict[str, frozenset[str]]) -> bool:
+    return any(a[kind] - b[kind] and b[kind] - a[kind] for kind in a.keys() & b.keys())
 
 
 def kinds_agree(left: frozenset[str], right: frozenset[str], both_named: bool) -> bool:
     """Same papers? Two requests that name one exact thing need less in common."""
     if not left or not right:
         return True
-    if "*" in left or "*" in right:
-        return True
-    common = len(left & right)
-    if both_named:
-        return common / min(len(left), len(right)) >= KINDS_NAMED
-    return common / len(left | right) >= KINDS_OPEN
+    a, b = left - {"*"}, right - {"*"}
+    if left != a or right != b:
+        if a and b and len(a & b) / len(a | b) >= KINDS_NAMED:
+            return True
+        return (left != a and right != b) or len(b if left != a else a) >= KINDS_FULL
+    return len(left & right) / len(left | right) >= (KINDS_NAMED if both_named else KINDS_OPEN)
 
 
 def numbered(text: str) -> frozenset[str]:
     """Numbered parts such as "phase 2" and "precinct 4"."""
     toks = [tok for tok, _s, _e in prepare(text).tokens]
-    return frozenset(f"{a} {b}" for a, b in zip(toks, toks[1:], strict=False)
+    return frozenset(f"{a} {b}" for a, b in pairwise(toks)
                      if a in _NUMBERED and b.isdigit() and len(b) <= 3)
 
 
@@ -190,6 +239,12 @@ def _any_touch(left: Sequence[frozenset[str]], right: Sequence[frozenset[str]]) 
     return any(_names_touch(a, b) for a in left for b in right)
 
 
+def _streets_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
+    return bool(left and right) and not any(
+        set(a.split()) <= set(b.split()) or set(b.split()) <= set(a.split())
+        for a in left for b in right)
+
+
 def codes_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
     if not left or not right or left & right:
         return False
@@ -199,13 +254,13 @@ def codes_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
 def conflict(a: Thing, b: Thing) -> bool:
     if a.addresses and b.addresses and not a.addresses & b.addresses:
         return True
-    if codes_conflict(a.codes, b.codes):
+    if _streets_conflict(a.streets, b.streets) or codes_conflict(a.codes, b.codes):
         return True
     if a.boards and b.boards and not a.boards & b.boards:
         return True
     if a.names and b.names and _names_conflict(a.names, b.names):
         return True
-    if _numbers_conflict(a.numbers, b.numbers):
+    if _numbers_conflict(a.numbers, b.numbers) or _sorts_conflict(a.sorts, b.sorts):
         return True
     return bool(a.projects and b.projects and not _any_touch(a.projects, b.projects))
 
@@ -216,16 +271,22 @@ def shared_link(a: Thing, b: Thing) -> Link | None:
         if one.addresses and not one.addresses & other.addresses:
             continue
         for link in one.links:
-            if link.address in other.addresses and link.code not in other.codes:
-                if link.alone or other.days & link.days:
-                    return link
+            if (link.address in other.addresses and link.code not in other.codes
+                    and (link.alone or other.days & link.days)):
+                return link
     return None
+
+
+def _same_project(a: Thing, b: Thing) -> bool:
+    """One word such as "sidewalk" is a project only together with its street."""
+    return any(_names_touch(x, y) and (len(x & y) >= 2 or a.streets & b.streets)
+               for x in a.projects for y in b.projects)
 
 
 def shares_thing(a: Thing, b: Thing) -> bool:
     return bool(shared_link(a, b) or a.addresses & b.addresses or a.codes & b.codes
                 or (a.names and b.names and _any_touch(a.names, b.names))
-                or (a.projects and b.projects and _any_touch(a.projects, b.projects)))
+                or _same_project(a, b))
 
 
 def likeness(a: Thing, b: Thing) -> float:
@@ -249,12 +310,20 @@ def likeness(a: Thing, b: Thing) -> float:
     if a.broad or b.broad:
         same = (a.addresses == b.addresses and a.codes == b.codes
                 and len(a.names) == len(b.names))
-        return 1.0 + words if same and jaccard >= BROAD_JACCARD else 0.0
+        alike = len(both) / max(1, len(a.families | b.families))
+        return 1.0 + words if same and alike >= BROAD_JACCARD else 0.0
     if a.first and b.first and a.first != b.first and jaccard < FIRST_JACCARD:
         return 0.0
     if a.main and b.main and not (a.main & b.families and b.main & a.families):
         return 0.0
     named = shares_thing(a, b)
+    # Only one side names a person or business, and nothing exact ties the two together.
+    if bool(a.names) != bool(b.names) and not (
+            a.addresses & b.addresses or a.codes & b.codes or shared_link(a, b)):
+        return 0.0
+    # One paper against two sorts of records is a part of a request, not the same request.
+    if a.kinds != b.kinds and min(len(a.kinds), len(b.kinds)) == 1 and a.main != b.main:
+        return 0.0
     if not kinds_agree(a.kinds, b.kinds, named):
         return 0.0
     if named:
@@ -264,10 +333,14 @@ def likeness(a: Thing, b: Thing) -> float:
             sure = bool(a.codes & b.codes or (a.addresses & b.addresses and a.days & b.days))
             fits = words >= (WORDS_SURE if sure else WORDS_NO_FAMILY)
         return 2.0 + words + max(jaccard, 0.0) if fits else 0.0
-    if a.strong or b.strong or not any(a.period):
+    if a.pinned or b.pinned or not any(a.period):
+        return 0.0
+    if (a.projects or b.projects) and not a.streets & b.streets:
         return 0.0
     if a.streets & b.streets or (not a.streets and not b.streets and a.boards & b.boards):
         least = WORDS_SAME if jaccard == 1.0 else WORDS_WEAK
+        if jaccard == 1.0 and a.kinds and a.kinds == b.kinds and a.streets == b.streets:
+            least = 0.0
         fits = words >= least and (overlap < 0 or jaccard >= JACCARD_WEAK)
         return 1.0 + words + max(jaccard, 0.0) if fits else 0.0
     if a.weak or b.weak:

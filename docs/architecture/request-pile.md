@@ -24,7 +24,8 @@ early which requests cannot be answered as written.
 - It decides nothing. Piles and marks are suggestions with a reason. A person
   confirms or dismisses each one. The request status never changes by itself.
 - It drops nothing. Rows read = requests added + rows shown with a problem.
-- It needs no AI model. The same input always gives the same result.
+- It needs no AI model. The same requests and the same town records always give the
+  same result.
 - It treats request text as untrusted data, never as an instruction.
 - It never moves, marks, answers or deletes mail.
 
@@ -68,6 +69,30 @@ Two different things, never mixed on the screen:
 
 Joining two different requests is the costly error, because someone then gets a
 wrong answer. When in doubt, the software does not join them.
+
+### How repeats are found
+
+Two requests are the same request when they share the thing, the period and the
+papers. The words may differ, and a side remark ("I want to see who voted")
+does not count. A conflict always wins, and no pile may hold one: another house
+number, street, case number, name, board, project, phase or kind of permit.
+
+- **Part of a request is not the same request.** Body camera records alone do not
+  join a request for the incident report, the arrest report and the camera records.
+- **A long list stays apart** from a small request for one thing on that list.
+- **Small spelling slips** are repaired for the comparison only. The clerk sees
+  the text as it came.
+- **A town record can tie a number to an address.** If a stored record says that
+  parcel MB-0204 is 14 Merrowby Lane, a request with the number and a request
+  with the address can join. The records must agree on one address. If the address
+  has more numbers of the same kind, the requests must also name the day of the
+  event. The **Why** line names the record.
+- **A record that one department owns is not used** for this, because every Records
+  user can read the **Why** line.
+
+The word lists are in `request_pile/words/`. The look-up runs when requests are
+added, and reads only the parts of records that name a code or an address from an
+open request. If more than 20,000 parts match, it makes no link.
 
 ## Marks
 

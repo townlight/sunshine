@@ -9,6 +9,8 @@ from .textbase import known_vocab, tokenize
 
 SHORTEST = 5
 SEEN_OFTEN = 3
+LONG = 6
+WORD_FORMS = ("ed", "ing", "ly", "er")  # "filed" is a word form, not a slip of "field"
 
 
 def _cuts(word: str) -> set[str]:
@@ -42,19 +44,31 @@ def _known_shelves() -> dict[str, list[str]]:
     return _shelves({word for word in known_vocab() if len(word) >= SHORTEST and word.isalpha()})
 
 
-def _repair(word: str, shelves: dict[str, list[str]]) -> str | None:
-    """The only close word, or nothing when two words are equally close."""
+def _repair(word: str, shelves: dict[str, list[str]], other_letter: bool,
+            used: Counter[str]) -> str | None:
+    """The only close word. Of two close words, the one that other requests use more.
+
+    With `other_letter` off, one letter may be missing, extra or swapped, but not replaced:
+    "story" must not turn into "storm".
+    """
     near = {other for cut in _cuts(word) for other in shelves.get(cut, ())
-            if other[0] == word[0] and _one_slip(word, other)}
-    stems = {other.rstrip("s") for other in near}
-    return min(near, key=lambda other: (abs(len(other) - len(word)), other)) if (
-        len(stems) == 1) else None
+            if other[0] == word[0] and _one_slip(word, other)
+            and (other_letter or len(other) != len(word) or sorted(other) == sorted(word))}
+    stems: Counter[str] = Counter()
+    for other in near:
+        stems[other.rstrip("s")] += used[other]
+    top = stems.most_common(2)
+    if not top or (len(top) == 2 and top[0][1] == top[1][1]):
+        return None
+    return min((other for other in near if other.rstrip("s") == top[0][0]),
+               key=lambda other: (-used[other], abs(len(other) - len(word)), other))
 
 
 def repair_texts(texts: Sequence[str]) -> list[str]:
     """Texts with slips repaired. A word somebody writes with a capital is a name and stays."""
     parsed = [tokenize(text) for text in texts]
     capital: Counter[str] = Counter()
+    used = Counter(tok for tokens in parsed for tok, _start, _end in tokens)
     for text, tokens in zip(texts, parsed, strict=True):
         capital.update({tok for tok, start, _end in tokens if text[start].isupper()})
     vocab = known_vocab()
@@ -69,8 +83,9 @@ def repair_texts(texts: Sequence[str]) -> list[str]:
             if len(tok) < SHORTEST or not tok.isalpha() or tok in vocab or text[start].isupper():
                 continue
             if tok not in fixes:
-                fixes[tok] = None if capital[tok] else (
-                    _repair(tok, _known_shelves()) or _repair(tok, names))
+                fixes[tok] = None if capital[tok] or tok.endswith(WORD_FORMS) else (
+                    _repair(tok, _known_shelves(), False, used)
+                    or _repair(tok, names, len(tok) >= LONG, used))
             if fixes[tok]:
                 parts += [text[last:start], fixes[tok]]
                 last = end

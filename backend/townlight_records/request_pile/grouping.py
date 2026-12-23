@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
 
+from .asides import without_asides
 from .entities import project_key
 from .links import Link
 from .matching import (
@@ -17,6 +18,8 @@ from .matching import (
     content_words,
     group_same,
     numbered,
+    shared_link,
+    sorts_of,
     weigh,
 )
 from .period_forms import single_days
@@ -182,7 +185,7 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
         skip = {tok for values in (item.addresses, item.streets, item.names, item.projects)
                 for value in values for tok in value.split()}
         skips.append(skip)
-    words = weigh([content_words(source.text or "", skip)
+    words = weigh([content_words(without_asides(source.text or ""), skip)
                    for source, skip in zip(ordered, skips, strict=True)])
     return [
         Thing(
@@ -191,20 +194,23 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
             addresses=item.addresses,
             codes=item.cases,
             names=clean_names(sorted(item.names)),
-            projects=tuple(sig for _key, sig in item.project_sigs if len(sig) >= 2),
+            projects=tuple(sig for _key, sig in item.project_sigs if sig),
             streets=item.streets,
             boards=item.boards,
             families=item.families,
             main=main & item.families,
             first=first if first in item.families else "",
-            kinds=asked_kinds(source.text or ""),
+            kinds=asked_kinds(plain) or asked_kinds(source.text or ""),
+            sorts=sorts_of(plain, skip),
             numbers=numbered(source.text or ""),
             days=frozenset(single_days(source.text or "")),
             words=weight,
+            spelled=item.ask.case_numbers,
             links=tuple(link for link in links if link.code in item.cases),
         )
-        for source, item, weight in zip(ordered, parsed, words, strict=True)
-        for main, first in [asked_first(source.text or "")]
+        for source, item, weight, skip in zip(ordered, parsed, words, skips, strict=True)
+        for plain in [without_asides(source.text or "")]
+        for main, first in [asked_first(plain)]
     ]
 
 
@@ -257,30 +263,6 @@ def _project_sets_compatible(left: tuple[tuple[str, frozenset[str]], ...],
     return False
 
 
-class _ReqCluster:
-    def __init__(self, index: int, item: _Item) -> None:
-        self.idxs = [index]
-        self.boards: list[frozenset[str]] = [item.boards] if item.boards else []
-        self.project_sigs: list[tuple[tuple[str, frozenset[str]], ...]] = (
-            [item.project_sigs] if item.projects else [])
-
-    def accepts(self, item: _Item) -> bool:
-        if item.boards and self.boards and not any(item.boards & other for other in self.boards):
-            return False
-        if item.projects:
-            for other in self.project_sigs:
-                if not _project_sets_compatible(item.project_sigs, other):
-                    return False
-        return True
-
-    def add(self, index: int, item: _Item) -> None:
-        self.idxs.append(index)
-        if item.boards:
-            self.boards.append(item.boards)
-        if item.projects:
-            self.project_sigs.append(item.project_sigs)
-
-
 class _UnionFind:
     def __init__(self, size: int) -> None:
         self.parent = list(range(size))
@@ -304,36 +286,70 @@ class _UnionFind:
             self.union(members[0], other)
 
 
-def _same_request_pile(members: list[_Item]) -> Pile:
+def _named_values(item: _Item) -> list[tuple[str, str]]:
+    ask = item.ask
+    return [(kind, found.value) for kind, values in (
+        ("address", ask.addresses), ("project", ask.projects), ("case", ask.case_numbers),
+        ("name", ask.people), ("street", ask.streets), ("board", ask.boards),
+    ) for found in values]
+
+
+def _link_text(thing: Thing, others: Sequence[Thing]) -> str:
+    """The town record that ties this request to another one in the pile."""
+    for other in others:
+        link = shared_link(thing, other) if other.key != thing.key else None
+        if link is not None:
+            code = next((found.value for owner in others for found in owner.spelled
+                         if _case_anchor(found.value) == link.code), link.code.upper())
+            return (f'The town record "{link.source[:120]}" gives {_display(link.address)} '
+                    f"for {code}.")
+    return ""
+
+
+def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
+    """One pile. Each reason says only what is true for that request."""
+    counts: dict[tuple[str, str], int] = defaultdict(int)
+    for item in members:
+        for value in set(_named_values(item)):
+            counts[value] += 1
+    order = {kind: place for place, kind in enumerate(_LABELS)}
+    shared = {value for value, count in counts.items() if count >= 2}
+    best = min(shared, key=lambda v: (-counts[v], order[v[0]], v[1]), default=None)
+    period = max({(i.ask.period_start, i.ask.period_end) for i in members},
+                 key=lambda p: (any(p), str(p)))
+    words = describe_period(*period)
     first = members[0]
-    thing = "No place or name named."
-    primary = ""
-    for kind in ("address", "project", "case", "name", "street", "board"):
-        if kind == "address":
-            values = sorted({found.value for found in first.ask.addresses})
-        elif kind == "project":
-            values = sorted({found.value for found in first.ask.projects})
-        elif kind == "case":
-            values = sorted({found.value for found in first.ask.case_numbers})
-        elif kind == "name":
-            values = sorted({found.value for found in first.ask.people})
-        elif kind == "street":
-            values = sorted({found.value for found in first.ask.streets})
-        else:
-            values = sorted({found.value for found in first.ask.boards})
-        if values:
-            thing = (f"{_LABELS[kind]}: {_display(values[0])}." if len(values) == 1
-                     else f"{_LABELS[kind]}: {', '.join(_display(v) for v in values)}.")
-            primary = _display(values[0])
-            break
-    period = describe_period(first.ask.period_start, first.ask.period_end)
-    records = _item_records_text(first)
-    if not primary:
-        primary = records
-    label = f"{primary}, {period}" if (first.ask.period_start or first.ask.period_end) else primary
-    reason = f"{thing} Same period: {period}. Same records: {records}."
-    keys = tuple(sorted(item.key for item in members))
-    return Pile("same_request", keys, label[:90], {key: reason for key in keys})
+    primary = _display(best[1]) if best else _item_records_text(first)
+    label = f"{primary}, {words}" if any(period) else primary
+    records = [_item_records_text(item) for item in members]
+    reasons = {}
+    for item, thing, asked in zip(members, things, records, strict=True):
+        own = [value for value in _named_values(item) if value in shared]
+        parts = []
+        if own:
+            kind = min(own, key=lambda v: order[v[0]])[0]
+            values = sorted({_display(value) for k, value in own if k == kind})
+            parts.append(f"{_LABELS[kind]}: {', '.join(values)}.")
+        if best not in own and (link := _link_text(thing, things)):
+            parts.append(link)
+        if not parts:
+            parts.append("No place or name named.")
+        mine = (item.ask.period_start, item.ask.period_end)
+        parts.append(f"Same period: {words}." if mine == period
+                     else f"This request gives {describe_period(*mine)}.")
+        parts.append(f"Same records: {asked}." if records.count(asked) > 1
+                     else f"This request asks for: {asked}.")
+        reasons[item.key] = " ".join(parts)
+    return Pile("same_request", tuple(sorted(reasons)), label[:90], reasons)
+
+
+def _held_by_most(values: Sequence[frozenset]) -> frozenset:
+    """Values that at least half of the members name."""
+    counts: dict = defaultdict(int)
+    for one in values:
+        for value in one:
+            counts[value] += 1
+    return frozenset(value for value, count in counts.items() if count * 2 >= len(values))
 
 
 def _anchor_value(kind: str, key: str, members: list[_Item]) -> str:
@@ -450,8 +466,10 @@ def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> l
     if len(parsed) < 2:
         return []
 
-    request_groups = group_same(_things(ordered, parsed, links))
-    piles = [_same_request_pile([parsed[index] for index in group]) for group in request_groups]
+    things = _things(ordered, parsed, links)
+    request_groups = group_same(things)
+    piles = [_same_request_pile([parsed[index] for index in group],
+                                [things[index] for index in group]) for group in request_groups]
 
     in_group: dict[int, list[int]] = {}
     for group in request_groups:
@@ -465,16 +483,15 @@ def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> l
         group = in_group.get(index, [index])
         seen.update(group)
         group_items = [parsed[idx] for idx in group]
-        first = group_items[0]
         units.append(_Unit(
             idxs=tuple(group),
-            families=first.families,
-            addresses=frozenset.intersection(*(item.addresses for item in group_items)),
-            streets=frozenset.intersection(*(item.streets for item in group_items)),
-            cases=frozenset.intersection(*(item.cases for item in group_items)),
-            names=frozenset.intersection(*(item.names for item in group_items)),
-            projects=frozenset.intersection(*(item.projects for item in group_items)),
-            project_sigs=first.project_sigs,
+            families=frozenset().union(*(item.families for item in group_items)),
+            addresses=_held_by_most([item.addresses for item in group_items]),
+            streets=_held_by_most([item.streets for item in group_items]),
+            cases=_held_by_most([item.cases for item in group_items]),
+            names=_held_by_most([item.names for item in group_items]),
+            projects=_held_by_most([item.projects for item in group_items]),
+            project_sigs=next((item.project_sigs for item in group_items if item.projects), ()),
         ))
 
     candidates: list[tuple[str, str, list[int]]] = []

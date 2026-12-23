@@ -48,6 +48,7 @@ from townlight_records.request_pile.queries import (
     settings_read,
     settings_snapshot,
 )
+from townlight_records.request_pile.record_links import record_links
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
 
 
@@ -288,7 +289,8 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
     requests = await open_requests(session)
     items = request_texts(requests, ctx)
     suggestions: list[Pile] = (
-        await asyncio.to_thread(suggest_piles, items) if len(items) >= 2 else []
+        await asyncio.to_thread(suggest_piles, items, await record_links(session, items))
+        if len(items) >= 2 else []
     )
     existing_piles = list((await session.execute(
         select(RequestPile).execution_options(populate_existing=True)

@@ -14,11 +14,13 @@ from datetime import date
 
 from .entities import CASE_CODE_RE, extract_addresses, id_parts
 from .period_forms import single_days
+from .reading import RequestText, read_ask
 from .textbase import tokenize
 
 NEAR = 220
 AGREE = 0.8
 MOST_SPOTS = 5
+_END_RE = re.compile(r"\n|;|\.\s")
 
 
 @dataclass(frozen=True)
@@ -41,6 +43,19 @@ def code_kind(key: str) -> str:
     return letters[:4] or "number"
 
 
+def named_things(items: Sequence[RequestText]) -> tuple[dict[str, str], set[str]]:
+    """Every code in the requests (key and first spelling), and the start of every address."""
+    codes: dict[str, str] = {}
+    starts: set[str] = set()
+    for item in sorted(items, key=lambda one: one.key):
+        ask = read_ask(item)
+        for found in ask.case_numbers:
+            codes.setdefault(code_key(found.value), found.value)
+        # "300 alder street" is also written "300 Alder St", so the street type is left out.
+        starts |= {" ".join(found.value.split()[:-1]) + " " for found in ask.addresses}
+    return codes, starts
+
+
 def _addresses(text: str) -> set[str]:
     return {found.value for found in extract_addresses(tokenize(text), text, set())[0]}
 
@@ -56,14 +71,16 @@ def _codes(text: str, kinds: set[str]) -> dict[str, list[int]]:
 
 
 def _window(text: str, place: int, rivals: Sequence[int]) -> str:
-    """The text near a code, cut half way to the next code of the same kind."""
+    """The text near a code, cut before the line or sentence of the next code of its kind."""
     start, end = max(0, place - NEAR), min(len(text), place + NEAR)
     for other in rivals:
-        middle = (place + other) // 2
+        low, high = min(place, other), max(place, other)
+        ends = [hit.end() for hit in _END_RE.finditer(text, low, high)]
+        cut = ends[-1] if ends else (low + high) // 2
         if other < place:
-            start = max(start, middle)
+            start = max(start, cut)
         else:
-            end = min(end, middle)
+            end = min(end, cut)
     return text[start:end]
 
 

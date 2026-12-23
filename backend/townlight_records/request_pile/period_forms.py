@@ -27,18 +27,26 @@ def _patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
         ("iso", r"\b(\d{4})-(\d\d)-(\d\d)" + _JOIN + r"(\d{4})-(\d\d)-(\d\d)\b"),
         ("us", r"\b(\d{1,2})/(\d{1,2})/(\d{4})" + _JOIN + r"(\d{1,2})/(\d{1,2})/(\d{4})\b"),
         # del 1 de marzo al 31 de mayo de 2025
-        ("dmdm", rf"\b(?P<d1>\d{{1,2}})\s+de\s+(?P<m1>{m})(?:\s+(?:de|del)\s+{y1})?\s+(?:al|a|hasta)"
-                 rf"\s+(?:el\s+)?(?P<d2>\d{{1,2}})\s+de\s+(?P<m2>{m})\s+(?:de|del)\s+{y2}\b"),
+        ("dmdm", (rf"\b(?P<d1>\d{{1,2}})\s+de\s+(?P<m1>{m})(?:\s+(?:de|del)\s+{y1})?\s+(?:al|a|hasta)"
+                 rf"\s+(?:el\s+)?(?P<d2>\d{{1,2}})\s+de\s+(?P<m2>{m})\s+(?:de|del)\s+{y2}\b")),
         # the first six months of 2023, los ultimos seis meses de 2024
-        ("half", rf"\b(?P<h>first|last|second|primeros|ultimos|segundos)\s+{six}\s+"
-                 rf"(?:of|in|de|del)\s+(?:the\s+year\s+|calendar\s+year\s+|ano\s+)?{y1}\b"),
+        ("half", (rf"\b(?P<h>first|last|second|primeros|ultimos|segundos)\s+{six}\s+"
+                 rf"(?:of|in|de|del)\s+(?:the\s+year\s+|calendar\s+year\s+|ano\s+)?{y1}\b")),
         # May, June and July of 2026; January and February 2026; enero y febrero de 2026
-        ("list", rf"\b(?P<m1>{m})(?:\s*,\s*{m})*\s*,?\s*(?:and|y|&)\s*(?P<m2>{m})\s*,?\s*"
-                 rf"(?:of\s+|de\s+|del\s+)?{y2}\b"),
+        ("list", (rf"\b(?P<m1>{m})(?:\s*,\s*{m})*\s*,?\s*(?:and|y|&)\s*(?P<m2>{m})\s*,?\s*"
+                 rf"(?:of\s+|de\s+|del\s+)?{y2}\b")),
         # march 2026 in small letters
         ("month", rf"\b(?P<m1>may|march)\s*,?\s*(?:of\s+)?{y2}\b"),
         # March of this year (2026)
         ("month", rf"\b(?P<m1>{m})\s+(?:of|de)\s+(?:this|last|este)\s+(?:year|ano)\s*,?\s*\(?\s*{y2}\b"),
+        # summer 2025 (June 1 to Sept 1): the year stands before the range
+        ("after", (rf"\b{y1}\s*[,:(]\s*\(?(?P<m1>{m})\s+(?P<d1>\d{{1,2}})" + _JOIN
+                   + rf"(?P<m2>{m})\s+(?P<d2>\d{{1,2}})\b(?!\s*,?\s*(?:19|20)\d\d)")),
+        # winter 2025-26
+        ("season", (r"\b(?:winter|season|school\s+year|fiscal\s+year|invierno|temporada)\s+(?:of\s+)?"
+                    rf"{y1}\s*[-/]\s*(?P<yy>\d\d)\b(?![-/\d])")),
+        # 8/14/26
+        ("day", r"(?<![\w/])(\d{1,2})/(\d{1,2})/(\d\d)(?![\w/])"),
     )
     return tuple((name, re.compile(text, re.IGNORECASE)) for name, text in raw)
 
@@ -58,6 +66,18 @@ def _span(name: str, hit: re.Match[str]) -> tuple[date, date]:
     if name == "us":
         v = [int(x) for x in hit.groups()]
         return date(v[2], v[0], v[1]), date(v[5], v[3], v[4])
+    if name == "day":
+        month, day, short = (int(x) for x in hit.groups())
+        return date(2000 + short, month, day), date(2000 + short, month, day)
+    if name == "season":
+        year = int(hit["y1"])
+        if int(hit["yy"]) != (year + 1) % 100:
+            raise ValueError("not two years in a row")
+        return date(year, 1, 1), date(year + 1, 12, 31)
+    if name == "after":
+        year = int(hit["y1"])
+        return (date(year, _month(hit["m1"]), int(hit["d1"])),
+                date(year, _month(hit["m2"]), int(hit["d2"])))
     if name == "half":
         year = int(hit["y1"])
         if hit["h"].lower() in ("first", "primeros"):

@@ -476,8 +476,8 @@ def extract_period(
     for c0, c1, first, last, name in whole_forms(original):
         inside = [i for i, tok in enumerate(tokens) if tok[1] >= c0 and tok[2] <= c1]
         if inside:
-            kind = {"month": "month", "half": "half"}.get(name, "range")
-            add(inside[0], inside[-1] + 1, first, last, kind, 120)
+            kind = {"month": "month", "half": "half", "day": "date"}.get(name, "range")
+            add(inside[0], inside[-1] + 1, first, last, kind, 1 if name == "day" else 120)
 
     # "from X", "through X", "after X" modify the candidate that follows.
     for base in cands[:]:

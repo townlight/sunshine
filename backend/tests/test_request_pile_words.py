@@ -76,7 +76,15 @@ FAMILIES: list[tuple[str, str, str, str, str, str, str]] = [
      "Xalwick Terrace", "Xalwickon Terrace", "the month of February 2023", "February 2023"),
 ]
 
-EXPECTED_SAME_REQUEST = {frozenset({f"{fam}_a", f"{fam}_b"}) for fam, *_ in FAMILIES}
+# In these families the two texts ask for different papers, such as water bills and meter
+# readings. That is one subject, but one answer does not fill both requests.
+DIFFERENT_PAPERS = {
+    "animal_control", "assessing", "budget_finance", "building_permits", "code_enforcement",
+    "contracts_bids", "elections", "insurance_claims", "licences", "police_incidents",
+    "purchasing_invoices", "utility_accounts",
+}
+EXPECTED_SAME_REQUEST = {frozenset({f"{fam}_a", f"{fam}_b"}) for fam, *_ in FAMILIES
+                         if fam not in DIFFERENT_PAPERS}
 EXPECTED_SAME_SUBJECT = {frozenset({f"{fam}_a", f"{fam}_b", f"{fam}_d"})
                          for fam, *_ in FAMILIES}
 
