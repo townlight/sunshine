@@ -1,10 +1,13 @@
 """Shared text helpers: word-list loading, tokenizing and noise removal."""
 from __future__ import annotations
 
+import calendar
 import json
 import re
 import unicodedata
+from collections.abc import Sequence
 from dataclasses import dataclass
+from datetime import date
 from functools import cache
 from pathlib import Path
 
@@ -15,11 +18,94 @@ _WORDS_DIR = Path(__file__).with_name("words")
 class Prepared:
     text: str
     tokens: tuple[tuple[str, int, int], ...]
+    masked: str = ""
 
 
 @cache
 def load_json(name: str) -> dict:
     return json.loads((_WORDS_DIR / name).read_text(encoding="utf-8"))
+
+
+_SMALL = {"of", "the", "and", "de", "del", "la", "las", "los", "y"}
+_UNC = {"correspondence", "information", "minutes"}
+_MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July",
+                "August", "September", "October", "November", "December"]
+
+
+def _fmt_date(day: date) -> str:
+    return f"{_MONTH_NAMES[day.month]} {day.day}, {day.year}"
+
+
+def describe_period(start: date | None, end: date | None) -> str:
+    """Turn a start and end date into short plain words."""
+    if start is None and end is None:
+        return "no dates"
+    if start is None and end is not None:
+        return f"through {_fmt_date(end)}"
+    if end is None and start is not None:
+        return f"from {_fmt_date(start)}"
+    if start == end:
+        return _fmt_date(start)
+    if start == date(start.year, 1, 1) and end == date(end.year, 12, 31):
+        return str(start.year) if start.year == end.year else f"{start.year} through {end.year}"
+    if (start.year == end.year and start.day == 1
+            and end.day == calendar.monthrange(end.year, end.month)[1]):
+        if start.month == end.month:
+            return f"{_MONTH_NAMES[start.month]} {start.year}"
+        return f"{_MONTH_NAMES[start.month]} through {_MONTH_NAMES[end.month]} {end.year}"
+    return f"{_fmt_date(start)} through {_fmt_date(end)}"
+
+
+def display_value(value: str) -> str:
+    """Show a lower-case key as short title words."""
+    keep_upper = "-" in value and any(ch.isalpha() for ch in value)
+    return " ".join(
+        word if (index > 0 and word in _SMALL) else _one_word(word, keep_upper)
+        for index, word in enumerate(value.split())
+    )
+
+
+def _one_word(word: str, keep_upper: bool) -> str:
+    if keep_upper and word.isupper() and any(ch.isalpha() for ch in word):
+        return word
+    return word[:1].upper() + word[1:]
+
+
+def plural_word(word: str) -> str:
+    if word.endswith("s") or word in _UNC:
+        return word
+    if word.endswith(("x", "z", "ch", "sh")):
+        return word + "es"
+    if word.endswith("y") and len(word) > 1 and word[-2] not in "aeiou":
+        return word[:-1] + "ies"
+    return word + "s"
+
+
+def records_text(records: Sequence[str]) -> str:
+    if not records:
+        return "records not named"
+    return ", ".join(plural_word(record) for record in sorted(records))
+
+
+@cache
+def family_labels() -> dict[str, str]:
+    return {family: info["label"]
+            for family, info in load_json("families.json")["families"].items()}
+
+
+@cache
+def street_types() -> frozenset[str]:
+    raw = load_json("street_types.json")
+    return frozenset(tok for names in raw["street_types"].values()
+                     for name in names for tok in phrase_tokens(name))
+
+
+def street_core(value: str) -> str:
+    parts = value.split()
+    types = street_types()
+    if len(parts) > 1 and parts[-1] in types:
+        parts = parts[:-1]
+    return " ".join(parts)
 
 
 def base_char(ch: str) -> str:
@@ -186,8 +272,13 @@ def families_index() -> dict:
 
 
 @cache
-def family_labels() -> dict[str, str]:
-    return {family: info["label"] for family, info in _families_raw()["families"].items()}
+def records_index() -> dict:
+    return build_index(_records_raw()["record_kinds"])
+
+
+@cache
+def boards_index() -> dict:
+    return build_index(_boards_raw()["boards"])
 
 
 @cache
@@ -320,7 +411,129 @@ def prepare(text: str) -> Prepared:
                     chars[index] = " "
         masked = "".join(chars)
     tokens = tokenize(masked)
-    return Prepared(text=text, tokens=tuple(tokens))
+    return Prepared(text=text, tokens=tuple(tokens), masked=masked)
+
+
+_GREETING_RE = re.compile(
+    r"^\s*(?:(?:hi|hello|hey)\b[\s,;:!-]*|dear\b[^,.:;!\n]{0,60}[,;:-]*)")
+_CLOSING_RE = re.compile(
+    r"^\s*(?:thanks|thank you|many thanks|sincerely|regards|respectfully|yours truly|"
+    r"cheers|sent from)\b.*$")
+_REQUEST_CUE_RE = re.compile(
+    r"\b(?:please\s+)?(?:send|provide|produce|give|supply|seek|seeking|request(?:ing|ed)?)\b"
+    r"|\b(?:can|could)\s+you\s+(?:send|provide|produce|give|email|mail|get)\b"
+    r"|\bcan\s+i\s+get\b"
+    r"|\bask(?:ing)?\s+for\b"
+    r"|\b(?:i|we)\s+(?:need|want|would\s+like)\s+"
+    r"(?!to\s+(?:see|know|understand|find\s+out|learn|check)\b)"
+    r"|\brecords?\s+(?:sought|requested)\b"
+)
+_BACKGROUND_RE = re.compile(
+    r"^\s*(?:i\s+(?:have|had|use|used|lost|spoke|live|work|am|was|need\s+to\s+know|"
+    r"want\s+to\s+see)|i'm\b|our\b.*\bfailed\b|"
+    r"my\b.*\b(?:failed|cloudy|lost|broken|blocked)\b|as\s+(?:a|an|the)\b|"
+    r"the\s+office\b|we\s+(?:have|had|use|lost|spoke)\b)"
+)
+_REASON_RE = re.compile(
+    r"\bbecause\b|\bporque\b|\bya\s+que\b"
+    r"|\bsince\s+(?:i|we|he|she|they|it|this|that|my|our)\b"
+    r"|\b(?:i|we)\s+(?:want|need|would\s+like)\s+to\s+"
+    r"(?:see|know|understand|find\s+out|learn|check)\b"
+    r"|\b(?:i\s+am|i'm|we\s+are|we're)\s+(?:helping|trying\s+to|researching|buying|"
+    r"selling|curious|concerned|worried|interested|looking\s+to)\b"
+    r"|\bit\s+is\s+(?:about|for)\b|\bthis\s+is\s+(?:about|for)\b"
+    r"|\bso\s+(?:that|i\s+can|we\s+can)\b|\bin\s+order\s+to\b"
+    r"|\bto\s+see\s+(?:who|how|what|if|when)\b"
+    r"|\bpara\s+ver\b|\bestoy\s+ayudando\b"
+)
+_DELIVERY_RE = re.compile(
+    r"\b(?:if|when)\s+(?:that|it|this)\s+is\s+(?:easier|possible|convenient)\b"
+    r"|\bif\s+(?:easier|possible|convenient)\b"
+    r"|\belectronic\s+cop(?:y|ies)\b|\bpaper\s+cop(?:y|ies)\b"
+    r"|\b(?:by|via)\s+email\b|\bemail\s+is\s+(?:fine|ok|okay|good|best)\b"
+    r"|\b(?:you\s+)?can\s+email\b|\bemail\s+(?:them|it|those|these)\b"
+    r"|\bprefer\s+(?:electronic|email|digital|paper|mail|copies)\b"
+    r"|\bprefiero\s+copias\b|\bcopias\s+electronicas\b"
+    r"|\bsend\s+(?:them|it|those|these|the\s+(?:records?|copies|documents?))\s+"
+    r"(?:by|via|electronically|online|email)\b"
+    r"|\bin\s+person\b|\bpick\s+(?:them|it)?\s*up\b|\bno\s+need\s+to\s+mail\b"
+    r"|\bwhatever\s+is\s+easiest\b|\bdeliver\s+by\b|\bsend\s+electronically\b"
+    r"|\bmail\s+(?:them|it|those|these)\b"
+)
+_CHUNK_RE = re.compile(r"[^.!?\r\n]+")
+
+
+def _mask_chars(chars: list[str], start: int, end: int) -> None:
+    for index in range(max(0, start), min(end, len(chars))):
+        if chars[index] not in "\r\n":
+            chars[index] = " "
+
+
+def _clause_end(norm: str, start: int, first_request: int) -> int:
+    comma = norm.find(",", start)
+    if 0 <= comma < first_request:
+        return comma + 1
+    return len(norm)
+
+
+def scope_text(text: str) -> tuple[str, str]:
+    """Return the asking text and the text used for addresses.
+
+    Reasons, greetings and delivery wishes are cut from both. Background chat is
+    cut from the asking text so it adds no family, name or code, but an address
+    in the first person note still stays for address reading.
+    """
+    text = text or ""
+    base = prepare(text)
+    masked = base.masked or text
+    chars = list(masked)
+    addr_chars = list(masked)
+    for match in _CHUNK_RE.finditer(masked):
+        start, end = match.start(), match.end()
+        raw = masked[start:end]
+        if not raw.strip():
+            continue
+        norm = norm_text(raw).lower()
+        content_at = 0
+        greeting = _GREETING_RE.match(norm)
+        if greeting is not None:
+            content_at = greeting.end()
+            _mask_chars(chars, start, start + content_at)
+            _mask_chars(addr_chars, start, start + content_at)
+        content = norm[content_at:]
+        if not content.strip():
+            continue
+        if _CLOSING_RE.match(content) is not None:
+            _mask_chars(chars, start + content_at, end)
+            _mask_chars(addr_chars, start + content_at, end)
+            continue
+        request_match = _REQUEST_CUE_RE.search(content)
+        first_request = request_match.start() if request_match else len(content) + 1
+        excluded = False
+        reason_hit = _REASON_RE.search(content)
+        if reason_hit is not None:
+            if reason_hit.start() < first_request:
+                cut_end = _clause_end(content, reason_hit.start(), first_request)
+            else:
+                cut_end = len(content)
+            if cut_end >= len(content.rstrip()):
+                excluded = True
+            _mask_chars(chars, start + content_at + reason_hit.start(),
+                        start + content_at + cut_end)
+            _mask_chars(addr_chars, start + content_at + reason_hit.start(),
+                        start + content_at + cut_end)
+        for hit in _DELIVERY_RE.finditer(content):
+            if reason_hit is not None and hit.start() >= reason_hit.start():
+                continue
+            _mask_chars(chars, start + content_at + hit.start(),
+                        start + content_at + hit.end())
+            _mask_chars(addr_chars, start + content_at + hit.start(),
+                        start + content_at + hit.end())
+        if excluded:
+            continue
+        if request_match is None and _BACKGROUND_RE.match(content) is not None:
+            _mask_chars(chars, start + content_at, end)
+    return "".join(chars), "".join(addr_chars)
 
 
 def town_name_tokens(text: str) -> set[str]:

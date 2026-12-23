@@ -9,7 +9,7 @@
     "Council on Aging": ["council on aging", "consejo sobre el envejecimiento"],
     "Historical Commission": ["historical commission", "comision historica"],
     "Library Trustees": ["library trustees", "library trustee", "board of library trustees", "fideicomisarios de la biblioteca"],
-    "Finance Committee": ["finance committee", "comite de finanzas"],
+    "Finance Committee": ["finance committee", "comite de finanzas", "finance office", "finance department"],
     "School Committee": ["school committee", "comite escolar"],
     "Town Meeting": ["town meeting", "annual town meeting", "special town meeting", "asamblea municipal"],
     "Highway Department": ["highway department", "highway dept", "departamento de carreteras"],
@@ -23,6 +23,7 @@
     "Assessor": ["board of assessors", "assessors", "assessor", "tasador"],
     "School District": ["school district", "distrito escolar"],
     "Town Counsel": ["town counsel", "town attorney"],
-    "Town Moderator": ["town moderator", "moderator"]
+    "Town Moderator": ["town moderator", "moderator"],
+    "City Council": ["city council", "town council"]
   }
 }
