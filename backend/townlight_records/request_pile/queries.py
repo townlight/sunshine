@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import logging
 import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
@@ -26,6 +27,7 @@ from townlight_records.models.request_pile import (
 from townlight_records.request_pile.deadlines import (
     DeadlineRule,
     DueDate,
+    RuleError,
     TownCalendar,
     _make_skip_reason,
     count_due_date,
@@ -39,6 +41,26 @@ _RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
 _DEFAULT_OPEN_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
 _VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats")
 _PILE_LOCK_KEY = 1346985029
+RULES_PROBLEM = (
+    "The law rules could not be read. Due dates are not counted. "
+    "Ask a Townlight administrator."
+)
+_log = logging.getLogger(__name__)
+
+
+def load_rules_safe() -> tuple[dict, str | None]:
+    """Load the rule files. A broken rule file is logged and shown as a problem."""
+    try:
+        return load_rules(), None
+    except RuleError as error:
+        _log.error("The law rules could not be read: %s", error)
+        return {}, RULES_PROBLEM
+
+
+def zone_for_rule_id(rule_id: str) -> str | None:
+    """State zone from a rule id such as co_cora or ma_public_records."""
+    prefix = str(rule_id or "").split("_", 1)[0].strip().upper()
+    return _RULE_ZONES.get(prefix)
 
 
 async def pile_lock(session: AsyncSession) -> None:
@@ -67,6 +89,7 @@ class PileContext:
     timezone: str
     calendar: TownCalendar
     not_kept: tuple[NotKept, ...]
+    problem: str | None = None
 
 
 def _attr(settings, key, default=None):
@@ -79,16 +102,15 @@ def _attr(settings, key, default=None):
 
 def build_context(settings) -> PileContext:
     """Turn one settings row into the rules, calendar and word lists."""
-    try:
-        rules = load_rules()
-    except Exception:  # noqa: BLE001
-        rules = {}
+    rules, problem = load_rules_safe()
     rule_id = str(_attr(settings, "rule_id", "") or "").strip()
     rule = rules.get(rule_id)
     zone = str(_attr(settings, "timezone", "") or "").strip()
-    if not zone or (zone == "UTC" and rule is not None):
+    if not zone or (zone == "UTC" and rule_id):
         if rule is not None:
             zone = _RULE_ZONES.get(rule.state, "America/Denver")
+        elif rule_id:
+            zone = zone_for_rule_id(rule_id) or "UTC"
         else:
             zone = "UTC"
     cutoff = _attr(settings, "after_hours_cutoff", None)
@@ -121,7 +143,7 @@ def build_context(settings) -> PileContext:
             not_kept.append(NotKept(label, phrases, kept_by))
     return PileContext(
         settings=settings, rules=rules, rule=rule, timezone=zone, calendar=calendar,
-        not_kept=tuple(not_kept),
+        not_kept=tuple(not_kept), problem=problem,
     )
 
 
@@ -511,6 +533,7 @@ def settings_read(settings: RequestPileSettings) -> dict:
         "closed_dates": sorted(str(v) for v in (settings.closed_dates or [])),
         "not_kept": list(settings.not_kept or []),
         "rules": rules,
+        "problem": ctx.problem,
         "mailbox": mailbox_view(settings),
     }
 
@@ -574,7 +597,10 @@ async def request_detail(session: AsyncSession, request_id) -> dict:
         **item, "full_text": request.description or "",
         "skipped_days": skipped_days,
         "due_explanation": request.deadline_basis or (
-            "No law rule is chosen yet, so no due date was counted." if ctx.rule is None else ""
+            ctx.problem or (
+                "No law rule is chosen yet, so no due date was counted."
+                if ctx.rule is None else ""
+            )
         ),
         "outside_limit_on": outside_limit_on, "source": source,
         "has_original": has_original,

@@ -32,6 +32,10 @@ def upgrade() -> None:
         ),
         sa.Column("mailbox_uidvalidity", sa.BigInteger(), nullable=True),
         sa.Column("mailbox_last_uid", sa.BigInteger(), nullable=True),
+        sa.Column("mailbox_host", sa.Text(), nullable=True),
+        sa.Column("mailbox_port", sa.Integer(), nullable=True),
+        sa.Column("mailbox_username", sa.Text(), nullable=True),
+        sa.Column("mailbox_folder", sa.Text(), nullable=True),
         sa.Column(
             "created_by",
             postgresql.UUID(as_uuid=True),

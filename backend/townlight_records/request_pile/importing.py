@@ -12,19 +12,20 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import Sequence, func, or_, select, text
+from sqlalchemy import Sequence, func, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_pile import RequestImport, RequestImportRow
 from townlight_records.models.request_workflow import RequestPublicStatus, RequestTimeline
-from townlight_records.request_pile.deadlines import load_rules
 from townlight_records.request_pile.queries import (
     build_context,
     get_settings_row,
+    load_rules_safe,
     pile_lock,
     town_iso,
+    zone_for_rule_id,
 )
 from townlight_records.request_pile.readers import FileReading, ReadRow, read_file
 
@@ -74,12 +75,13 @@ def effective_timezone(settings) -> str:
     if zone and not (zone == "UTC" and rule_id):
         return zone
     if rule_id:
-        try:
-            rule = load_rules().get(rule_id)
-        except Exception:  # noqa: BLE001
-            rule = None
+        rules, _problem = load_rules_safe()
+        rule = rules.get(rule_id)
         if rule is not None and rule.state in _RULE_ZONES:
             return _RULE_ZONES[rule.state]
+        inferred = zone_for_rule_id(rule_id)
+        if inferred:
+            return inferred
     return "UTC"
 
 
@@ -138,26 +140,25 @@ async def _known_counts(
     id_list = sorted({value for value in message_ids if value})
     hash_counts: dict[str, int] = {}
     id_counts: dict[str, int] = {}
-    for index in range(0, max(len(hash_list), len(id_list)), _CHUNK):
-        hash_chunk = hash_list[index:index + _CHUNK]
-        id_chunk = id_list[index:index + _CHUNK]
-        conditions = []
-        if hash_chunk:
-            conditions.append(RequestImportRow.source_hash.in_(hash_chunk))
-        if id_chunk:
-            conditions.append(RequestImportRow.message_id.in_(id_chunk))
-        if not conditions:
-            continue
+    # Count each column in its own query so a row found by both keys counts once each.
+    for chunk in _chunks(hash_list):
         found = await session.execute(
-            select(RequestImportRow.source_hash, RequestImportRow.message_id).where(
-                RequestImportRow.state == "added", or_(*conditions)
+            select(RequestImportRow.source_hash).where(
+                RequestImportRow.state == "added",
+                RequestImportRow.source_hash.in_(chunk),
             )
         )
-        for source_hash, message_id in found.all():
-            if source_hash:
-                hash_counts[source_hash] = hash_counts.get(source_hash, 0) + 1
-            if message_id:
-                id_counts[message_id] = id_counts.get(message_id, 0) + 1
+        for (source_hash,) in found.all():
+            hash_counts[source_hash] = hash_counts.get(source_hash, 0) + 1
+    for chunk in _chunks(id_list):
+        found = await session.execute(
+            select(RequestImportRow.message_id).where(
+                RequestImportRow.state == "added",
+                RequestImportRow.message_id.in_(chunk),
+            )
+        )
+        for (message_id,) in found.all():
+            id_counts[message_id] = id_counts.get(message_id, 0) + 1
     return hash_counts, id_counts
 
 
@@ -217,6 +218,8 @@ async def preview_import(
     source_kind: str = "files", source_name: str | None = None,
     prepared_rows: list[ReadRow] | None = None,
     mailbox_last_uid: int | None = None, mailbox_uidvalidity: int | None = None,
+    mailbox_host: str | None = None, mailbox_port: int | None = None,
+    mailbox_username: str | None = None, mailbox_folder: str | None = None,
     source_checksums: list[str] | None = None, native_role: str = "",
 ) -> RequestImport:
     """Read files into a saved preview. Makes no records request."""
@@ -277,6 +280,9 @@ async def preview_import(
         source_name=source_name, state="preview", counts={}, mapping=detected_mapping,
         columns=columns, source_checksums=source_checksums,
         mailbox_last_uid=mailbox_last_uid, mailbox_uidvalidity=mailbox_uidvalidity,
+        mailbox_host=mailbox_host, mailbox_port=mailbox_port,
+        mailbox_username=mailbox_username, mailbox_folder=mailbox_folder,
+        created_at=datetime.now(UTC),
         created_by=getattr(actor_user, "id", None),
     )
     session.add(import_row)
@@ -548,16 +554,51 @@ async def add_import(
     return _build_result(import_row, rows)
 
 
+def _same_mailbox(import_row: RequestImport, settings) -> bool:
+    """True when the preview was read from the mailbox settings now describe."""
+    if (import_row.mailbox_host is None or import_row.mailbox_port is None
+            or import_row.mailbox_username is None or import_row.mailbox_folder is None):
+        return False
+    return (
+        import_row.mailbox_host == (settings.mailbox_host or "")
+        and int(import_row.mailbox_port) == int(settings.mailbox_port or 993)
+        and import_row.mailbox_username == (settings.mailbox_username or "")
+        and import_row.mailbox_folder == (settings.mailbox_folder or "INBOX")
+    )
+
+
 async def _move_mailbox_mark(session: AsyncSession, import_row: RequestImport) -> None:
     """Move the settings read mark only in the add's own transaction."""
     if import_row.source_kind != "mailbox" or import_row.mailbox_last_uid is None:
         return
     settings = await get_settings_row(session)
+    if not _same_mailbox(import_row, settings):
+        # A preview from another folder, user or server never moves this mark.
+        return
+    has_mark = (
+        settings.mailbox_uidvalidity is not None or settings.mailbox_last_uid is not None
+    )
+    last_read = settings.mailbox_last_read_at
+    import_time = import_row.created_at
+    preview_older = (
+        last_read is not None and import_time is not None and import_time < last_read
+    )
+    if not has_mark:
+        # No mark yet: only the newest read may set the first mark.
+        if preview_older:
+            return
+        settings.mailbox_uidvalidity = import_row.mailbox_uidvalidity
+        settings.mailbox_last_uid = import_row.mailbox_last_uid
+        return
     if settings.mailbox_uidvalidity == import_row.mailbox_uidvalidity:
-        if settings.mailbox_last_uid is None or import_row.mailbox_last_uid > settings.mailbox_last_uid:
+        # Same UIDVALIDITY: UIDs are stable, so only move forward.
+        if (settings.mailbox_last_uid is None
+                or import_row.mailbox_last_uid > settings.mailbox_last_uid):
             settings.mailbox_last_uid = import_row.mailbox_last_uid
         return
-    # A new UIDVALIDITY (or the first mark): replace the pair from the import.
+    # A changed UIDVALIDITY: an older preview never replaces a newer mark.
+    if last_read is None or import_time is None or import_time < last_read:
+        return
     settings.mailbox_uidvalidity = import_row.mailbox_uidvalidity
     settings.mailbox_last_uid = import_row.mailbox_last_uid
 

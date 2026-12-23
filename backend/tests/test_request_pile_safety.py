@@ -7,6 +7,8 @@ import hashlib
 import hmac
 import io
 import json
+import logging
+import threading
 import time as clock
 import uuid
 from datetime import UTC, date, datetime, time, timedelta
@@ -15,19 +17,27 @@ from zoneinfo import ZoneInfo
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy import func, select, update
+from sqlalchemy import create_engine, func, select, text, update
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
+from sqlalchemy.pool import NullPool
 
-from tests.conftest import override_get_session
+from tests.conftest import TEST_DATABASE_URL, override_get_session
 from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
 from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC414
 from townlight_records.main import create_app
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.request import RecordsRequest
-from townlight_records.models.request_pile import RequestPileSettings
+from townlight_records.models.request_pile import (
+    RequestImport,
+    RequestImportRow,
+    RequestPileSettings,
+)
 from townlight_records.models.user import User, UserRole
 from townlight_records.request_pile import importing, queries, service
+from townlight_records.request_pile.deadlines import RuleError
 from townlight_records.request_pile.queries import (
+    _PILE_LOCK_KEY,
     build_context,
     get_settings_row,
     pile_lock,
@@ -766,3 +776,298 @@ async def test_timing_2400_requests_list_and_import_with_piles(native_api):
     print(f"TIMING 2400: import {import_seconds:.2f}s, list {list_seconds:.3f}s")
     assert import_seconds <= 60.0, f"import took {import_seconds:.2f}s"
     assert list_seconds <= 1.0, f"list took {list_seconds:.3f}s"
+
+
+@pytest.mark.asyncio
+async def test_create_import_parses_before_taking_pile_lock(client, monkeypatch):
+    started = threading.Event()
+    release = threading.Event()
+    original = importing.read_file
+
+    def slow_read(name, data, **kwargs):
+        started.set()
+        release.wait(10)
+        return original(name, data, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", slow_read)
+    box: dict = {}
+
+    def run_import():
+        async def go():
+            engine = create_async_engine(
+                TEST_DATABASE_URL, echo=False, poolclass=NullPool
+            )
+            try:
+                maker = async_sessionmaker(
+                    engine, class_=AsyncSession, expire_on_commit=False
+                )
+                async with maker() as session:
+                    user = await session.scalar(select(User).limit(1))
+                    actor = SimpleNamespace(id=user.id, department_id=None)
+                    data = _csv([["2027-08-23", "Ada Quill", "ada@example.org",
+                                  "Send the 2015 plan for Alder Street."]])
+                    files = [SimpleNamespace(
+                        file_name="a.csv", sha256=hashlib.sha256(data).hexdigest(),
+                        content_base64=base64.b64encode(data).decode("ascii"),
+                    )]
+                    await service.create_import(
+                        session, files=files, mapping=None, actor=actor,
+                        native_role="records-staff",
+                    )
+                    await session.commit()
+            finally:
+                await engine.dispose()
+
+        try:
+            asyncio.run(go())
+        except BaseException as error:  # noqa: BLE001
+            box["error"] = error
+
+    thread = threading.Thread(target=run_import)
+    thread.start()
+    try:
+        assert await asyncio.to_thread(started.wait, 10), "file parsing did not start"
+        sync_url = TEST_DATABASE_URL.replace("postgresql+asyncpg", "postgresql+psycopg2")
+        engine = create_engine(sync_url)
+        try:
+            with engine.connect() as connection:
+                with connection.begin():
+                    locked = connection.execute(
+                        text("SELECT pg_try_advisory_xact_lock(:key)"),
+                        {"key": _PILE_LOCK_KEY},
+                    ).scalar()
+        finally:
+            engine.dispose()
+        assert locked is True
+    finally:
+        release.set()
+        await asyncio.to_thread(thread.join, 20)
+    assert not thread.is_alive()
+    assert "error" not in box, box.get("error")
+    async with session_factory() as session:
+        assert await session.scalar(
+            select(func.count()).select_from(RequestImport)
+        ) == 1
+
+
+@pytest.mark.asyncio
+async def test_list_answers_within_one_second_during_large_add(native_api):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await api.put(
+        f"{PREFIX}/settings",
+        json=_settings_body(rule_id="co_cora", timezone="America/Denver"),
+        headers=headers,
+    )).status_code == 200
+    streets = ["Alder Street", "Oak Road", "Pine Lane", "Elm Street",
+               "Birch Lane", "River Road", "Maple Avenue", "Cedar Court"]
+    rows = []
+    for index in range(600):
+        street = streets[index % len(streets)]
+        year = 2010 + (index // len(streets)) % 10
+        rows.append(["2027-08-23", f"Person {index}", f"person{index}@example.org",
+                     f"Send the {year} plan for {street}."])
+    preview = await api.post(
+        f"{PREFIX}/imports", json={"files": [_file("many.csv", _csv(rows))]},
+        headers=headers,
+    )
+    assert preview.status_code == 200, preview.text
+    import_id = preview.json()["id"]
+    latencies: list[float] = []
+    done = asyncio.Event()
+
+    async def poll():
+        while not done.is_set():
+            started = clock.perf_counter()
+            async with session_factory() as session:
+                listing = await service.list_request_items(
+                    session, view="due", search=None, offset=0, limit=100
+                )
+                await session.rollback()
+            latencies.append(clock.perf_counter() - started)
+            assert listing["total"] >= 0
+            await asyncio.sleep(0.05)
+
+    async def add():
+        try:
+            return await api.post(
+                f"{PREFIX}/imports/{import_id}/add", json={"leave_out": []},
+                headers=headers,
+            )
+        finally:
+            done.set()
+
+    poller = asyncio.create_task(poll())
+    await asyncio.sleep(0.05)
+    try:
+        added = await add()
+        await poller
+    finally:
+        done.set()
+        if not poller.done():
+            await poller
+    assert added.status_code == 200, added.text
+    assert added.json()["added"] == 600
+    assert latencies
+    assert max(latencies) < 1.0, f"max list latency {max(latencies):.3f}s"
+
+
+def test_suggestions_for_2400_requests_match_baseline():
+    from townlight_records.request_pile.grouping import suggest_piles
+    from townlight_records.request_pile.marks import suggest_marks
+    from townlight_records.request_pile.reading import NotKept, RequestText
+
+    streets = ["Alder Street", "Oak Road", "Pine Lane", "Elm Street",
+               "Birch Lane", "River Road", "Maple Avenue", "Cedar Court"]
+    items = []
+    for index in range(2400):
+        if index % 11 == 0:
+            text = "Send me everything about it."
+        elif index % 7 == 0:
+            text = f"Send the text messages from {2010 + index % 10}."
+        else:
+            street = streets[index % len(streets)]
+            year = 2010 + (index // len(streets)) % 10
+            text = f"Send the {year} plan for {street}."
+        items.append(RequestText(f"request-{index:04d}", text, date(2027, 8, 23)))
+    not_kept = (NotKept("text messages", ("text messages", "texts"),
+                        "the police department"),)
+    piles = suggest_piles(items)
+    piles_data = [[p.relation, list(p.member_keys), p.label, p.reasons] for p in piles]
+    marks = []
+    for item in items:
+        for mark in suggest_marks(item, not_kept):
+            marks.append([item.key, mark.kind, mark.reason, mark.words])
+    assert len(piles) == 90
+    assert len(marks) == 530
+    assert hashlib.sha256(
+        json.dumps(piles_data, sort_keys=True).encode()
+    ).hexdigest() == "b8e60e92f2e9716e334fc597cf0c94d65da21b1c91ba46c2f028a8ea211667ab"
+    assert hashlib.sha256(
+        json.dumps(marks, sort_keys=True).encode()
+    ).hexdigest() == "35489ac90d71ee66f39919f70e727e77a423733103a1d628ac35645da269fca6"
+
+
+@pytest.mark.asyncio
+async def test_patch_statutory_deadline_updates_due_explanation(client, admin_token):
+    from townlight_records.request_pile.schemas import SettingsIn
+
+    async with session_factory() as session:
+        admin = await session.scalar(
+            select(User).where(User.email == "seed-admin@test.internal")
+        )
+        actor = SimpleNamespace(id=admin.id, department_id=None)
+        saved = await service.update_settings(
+            session, SettingsIn(version=1, rule_id="co_cora", timezone="America/Denver"),
+            actor=actor, native_role="admin",
+        )
+        assert saved["rule_id"] == "co_cora"
+        request = RecordsRequest(
+            requester_name="Ada Quill", description="Send the 2024 budget for Oak Road.",
+            date_received=datetime(2027, 8, 20, 18, 0, tzinfo=UTC), created_by=admin.id,
+        )
+        session.add(request)
+        await session.flush()
+        request_id = request.id
+        imp = RequestImport(source_kind="files", source_name="a.csv", state="added")
+        session.add(imp)
+        await session.flush()
+        session.add(RequestImportRow(
+            import_id=imp.id, position=1, source_hash="patch-hash",
+            request_id=request_id, state="added",
+        ))
+        settings_row = await get_settings_row(session)
+        await service._recount_due_dates(session, build_context(settings_row))
+        await session.commit()
+
+    async with session_factory() as session:
+        before = await queries.request_detail(session, request_id)
+        assert before["due_on"] == "2027-08-25"
+        assert "August 25" in before["due_explanation"]
+
+    response = await client.patch(
+        f"/requests/{request_id}",
+        json={"statutory_deadline": datetime(2027, 9, 15, 0, 0, tzinfo=UTC).isoformat(),
+              "expected_version": before["version"]},
+        headers={"Authorization": f"Bearer {admin_token}"},
+    )
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        after = await queries.request_detail(session, request_id)
+        stored = await session.get(RecordsRequest, request_id)
+        assert after["due_on"] == "2027-09-15"
+        assert after["due_reviewed"] is True
+        assert after["due_explanation"] == "Due date set by staff to 2027-09-15."
+        assert stored.deadline_label == "2027-09-15"
+        assert stored.deadline_basis == "Due date set by staff to 2027-09-15."
+
+
+@pytest.mark.asyncio
+async def test_broken_rule_file_logs_keeps_zone_and_blocks_due_dates(
+    client, monkeypatch, caplog
+):
+    async with session_factory() as session:
+        admin = await session.scalar(
+            select(User).where(User.email == "seed-admin@test.internal")
+        )
+        actor = SimpleNamespace(id=admin.id, department_id=None)
+        settings_row = await get_settings_row(session)
+        settings_row.rule_id = "co_cora"
+        settings_row.timezone = ""
+        request = RecordsRequest(
+            requester_name="Ada Quill", description="Send the 2024 budget for Oak Road.",
+            date_received=datetime(2027, 8, 20, 18, 0, tzinfo=UTC), created_by=admin.id,
+            statutory_deadline=datetime(2027, 8, 25, 23, 59, 59, tzinfo=DENVER),
+            deadline_label="2027-08-25", deadline_basis="Kept from before.",
+        )
+        session.add(request)
+        await session.flush()
+        request_id = request.id
+        imp = RequestImport(source_kind="files", source_name="a.csv", state="added")
+        session.add(imp)
+        await session.flush()
+        session.add(RequestImportRow(
+            import_id=imp.id, position=1, source_hash="broken-hash",
+            request_id=request_id, state="added",
+        ))
+        await session.commit()
+
+    def broken_rules():
+        raise RuleError("broken rule file for test")
+
+    monkeypatch.setattr(queries, "load_rules", broken_rules)
+    with caplog.at_level(logging.ERROR):
+        ctx = build_context(settings_row)
+        settings_body = queries.settings_read(settings_row)
+        zone = importing.effective_timezone(settings_row)
+        async with session_factory() as session:
+            await service._recount_due_dates(session, ctx)
+            saved = await session.get(RecordsRequest, request_id)
+            assert saved.statutory_deadline == datetime(
+                2027, 8, 25, 23, 59, 59, tzinfo=DENVER
+            )
+            assert saved.deadline_label == "2027-08-25"
+            assert saved.deadline_basis == "Kept from before."
+            await session.rollback()
+            preview = await importing.preview_import(
+                session,
+                [("a.csv", _csv([["2027-08-23", "Ben Two", "ben@example.org",
+                                  "Send the 2016 budget for Oak Road."]]))],
+                actor=actor, settings=settings_row,
+            )
+            result = await service.add_import_with_suggestions(
+                session, preview.id, actor=actor, native_role="records-staff",
+            )
+            await session.commit()
+    assert ctx.rule is None
+    assert ctx.timezone == "America/Denver"
+    assert ctx.problem == (
+        "The law rules could not be read. Due dates are not counted. "
+        "Ask a Townlight administrator."
+    )
+    assert zone == "America/Denver"
+    assert settings_body["problem"] == ctx.problem
+    assert settings_body["timezone"] == "America/Denver"
+    assert settings_body["rules"] == []
+    assert result["message"] == ctx.problem
+    assert "broken rule file for test" in caplog.text

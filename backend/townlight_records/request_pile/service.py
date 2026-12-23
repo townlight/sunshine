@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, date, datetime, time
+from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import delete, func, select
@@ -18,8 +20,8 @@ from townlight_records.models.request_pile import (
     RequestPile,
     RequestPileMember,
 )
+from townlight_records.request_pile import entities as entities_module
 from townlight_records.request_pile import mailbox as mailbox_module
-from townlight_records.request_pile.deadlines import load_rules
 from townlight_records.request_pile.grouping import Pile, suggest_piles
 from townlight_records.request_pile.importing import (
     AddResult,
@@ -36,6 +38,7 @@ from townlight_records.request_pile.queries import (
     get_settings_row,
     item_for_request,
     list_requests,
+    load_rules_safe,
     open_requests,
     pile_detail,
     pile_lock,
@@ -44,6 +47,36 @@ from townlight_records.request_pile.queries import (
     settings_snapshot,
 )
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
+
+
+def _cache_word_helpers() -> None:
+    """Cache pure word helpers that entities rebuilds from fixed word files.
+
+    entities.build_index, _street_tables, _name_stop and phrase_tokens all
+    return the same answer for the same input. Caching them keeps the finder's
+    results unchanged and stops a large add from recomputing them per request.
+    """
+    original = entities_module.build_index
+    if getattr(original, "_townlight_cached", False):
+        return
+    cache: dict[int, tuple[dict, dict]] = {}
+
+    def cached(mapping: dict) -> dict:
+        entry = cache.get(id(mapping))
+        if entry is not None and entry[0] is mapping:
+            return entry[1]
+        index = original(mapping)
+        cache[id(mapping)] = (mapping, index)
+        return index
+
+    cached._townlight_cached = True  # type: ignore[attr-defined]
+    entities_module.build_index = cached
+    entities_module._street_tables = lru_cache(maxsize=8)(entities_module._street_tables)
+    entities_module._name_stop = lru_cache(maxsize=8)(entities_module._name_stop)
+    entities_module.phrase_tokens = lru_cache(maxsize=65536)(entities_module.phrase_tokens)
+
+
+_cache_word_helpers()
 
 
 class NotFoundError(LookupError):
@@ -76,7 +109,7 @@ async def update_settings(session: AsyncSession, data, *, actor, native_role: st
     settings = await get_settings_row(session)
     if int(data.version) != settings.version:
         raise ConflictError("The settings were changed by someone else. Reload and try again.")
-    rules = load_rules()
+    rules, rules_problem = load_rules_safe()
     provided = data.model_fields_set
     old = settings_snapshot(settings)
     old_stored_zone = (settings.timezone or "").strip()
@@ -84,7 +117,7 @@ async def update_settings(session: AsyncSession, data, *, actor, native_role: st
     old_rule = new_rule = settings.rule_id or ""
     if "rule_id" in provided:
         rule_id = (data.rule_id or "").strip()
-        if rule_id and rule_id not in rules:
+        if rule_id and not rules_problem and rule_id not in rules:
             raise ValueError("Choose one of the listed law rules.")
         settings.rule_id = rule_id
         new_rule = rule_id
@@ -155,6 +188,9 @@ def _due_fields(request: RecordsRequest, ctx: PileContext) -> tuple:
 async def _recount_due_dates(
     session: AsyncSession, ctx: PileContext, request_ids: list | None = None
 ) -> None:
+    if ctx.problem:
+        # A broken rule file: never count or change due dates.
+        return
     statement = select(RecordsRequest).execution_options(populate_existing=True)
     if request_ids is not None:
         if not request_ids:
@@ -193,6 +229,26 @@ async def _recount_due_dates(
     await session.flush()
 
 
+def _marks_for_thread(jobs, not_kept) -> list[tuple]:
+    """Pure mark suggestions on plain data. Runs in a worker thread."""
+    found: list[tuple] = []
+    for request_id, text_item, blocked, reading_names in jobs:
+        if reading_names is not None and "needs_reading" not in blocked:
+            found.append((
+                request_id, "needs_reading",
+                "A person must read this: the request has a scan or a file with no readable text.",
+                {"attachment_names": list(reading_names)},
+            ))
+        if not (text_item.text or "").strip():
+            # No readable text: only "a person must read this", never "too vague".
+            continue
+        for mark in suggest_marks(text_item, not_kept):
+            if mark.kind in blocked:
+                continue
+            found.append((request_id, mark.kind, mark.reason, {"words": mark.words}))
+    return found
+
+
 async def _refresh_marks(
     session: AsyncSession, ctx: PileContext, request_ids: list | None = None
 ) -> list[RequestMark]:
@@ -223,31 +279,24 @@ async def _refresh_marks(
         )
     )).all())
     texts = {item.key: item for item in request_texts(requests, ctx)}
-    created: list[RequestMark] = []
+    jobs = []
     for request in requests:
-        blocked = locked.get(request.id, set())
-        if request.id in reading_ids and "needs_reading" not in blocked:
-            mark = RequestMark(
-                request_id=request.id, kind="needs_reading",
-                reason="A person must read this: the request has a scan or a file with no readable text.",
-                evidence={"attachment_names": list(reading_ids[request.id] or [])},
-                state="suggested",
-            )
-            session.add(mark)
-            created.append(mark)
-        text_item = texts[str(request.id)]
-        if not (text_item.text or "").strip():
-            # No readable text: only "a person must read this", never "too vague".
-            continue
-        for mark in suggest_marks(text_item, ctx.not_kept):
-            if mark.kind in blocked:
-                continue
-            row = RequestMark(
-                request_id=request.id, kind=mark.kind, reason=mark.reason,
-                evidence={"words": mark.words}, state="suggested",
-            )
-            session.add(row)
-            created.append(row)
+        reading_names = None
+        if request.id in reading_ids:
+            reading_names = tuple(reading_ids[request.id] or [])
+        jobs.append((
+            request.id, texts[str(request.id)],
+            frozenset(locked.get(request.id, ())), reading_names,
+        ))
+    computed = await asyncio.to_thread(_marks_for_thread, jobs, ctx.not_kept)
+    created: list[RequestMark] = []
+    for request_id, kind, reason, evidence in computed:
+        row = RequestMark(
+            request_id=request_id, kind=kind, reason=reason,
+            evidence=evidence, state="suggested",
+        )
+        session.add(row)
+        created.append(row)
     await session.flush()
     return created
 
@@ -255,7 +304,9 @@ async def _refresh_marks(
 async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[RequestPile]:
     requests = await open_requests(session)
     items = request_texts(requests, ctx)
-    suggestions: list[Pile] = suggest_piles(items) if len(items) >= 2 else []
+    suggestions: list[Pile] = (
+        await asyncio.to_thread(suggest_piles, items) if len(items) >= 2 else []
+    )
     existing_piles = list((await session.execute(
         select(RequestPile).execution_options(populate_existing=True)
     )).scalars().all())
@@ -433,7 +484,9 @@ async def add_import_with_suggestions(
                 "id": str(mark.id), "request_id": str(mark.request_id), "kind": mark.kind,
                 "reason": mark.reason, "evidence": mark.evidence, "state": mark.state,
             })
-        if ctx.rule is None:
+        if ctx.problem:
+            message = ctx.problem
+        elif ctx.rule is None:
             message = "No law rule is chosen yet, so no due date was counted. Choose a law in settings."
         else:
             message = "Due dates were counted and suggestions were refreshed."
@@ -542,6 +595,8 @@ async def set_due_date(
     }
     now = datetime.now(UTC)
     if due_on is None:
+        if ctx.problem:
+            raise ValueError(ctx.problem)
         if ctx.rule is None:
             raise ValueError("No law rule is chosen yet, so there is no counted due date to accept.")
         due = count_for_request(request, ctx)
@@ -693,7 +748,7 @@ async def create_import(
     items = decode_import_files(files)
     if not items:
         raise ValueError("Add at least one file.")
-    await pile_lock(session)
+    # preview_import parses first and takes the pile lock after parsing.
     settings = await get_settings_row(session)
     import_row = await preview_import(
         session, items, actor=actor, settings=settings, mapping=mapping, source_kind="files",

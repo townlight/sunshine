@@ -37,7 +37,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-### Native staff account reconciliation source candidate
+### Request pile service
+
+- Add the request pile service for imports from email files, lists and a read-only mailbox. Not in a release yet.
+- Count a due date for each open request from the town's chosen law rule and list what is due first.
+- Suggest repeat requests, too-vague asks and records the town does not keep. A clerk confirms or dismisses each suggestion.
+- Imports send nothing, drop nothing and never change a request status by themselves.
+- Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 
 - Correct the private Records source candidate to 1.8.0.dev7 with a committed native-account reconciliation that runs only after validated mapping and rolls back on failure. This prevents fresh staff accounts from self-blocking during internal source lookup while preserving native-role and module restrictions. Source-candidate correction only; installed acceptance is pending a new signed Suite.
 

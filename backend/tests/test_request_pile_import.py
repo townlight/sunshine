@@ -635,3 +635,54 @@ async def test_migration_032_matches_models_and_repeats_with_rows(client):
         assert tuple(row) == ("Old Request", "Old description", 1)
     engine.dispose()
     assert pile_diffs() == []
+
+
+async def test_known_counts_600_rows_keeps_duplicate_row(client):
+    header = "Date Received,Name,Email,Request,Message ID\n"
+    lines = [
+        f"2027-07-05,Person {i},p{i}@example.org,"
+        f"Send the {2000 + i} plan for Alder Street.,<msg-{i:04d}@example.org>"
+        for i in range(600)
+    ]
+    first_csv = (header + "\n".join(lines) + "\n").encode()
+    async with session_factory() as session:
+        actor = await _actor(session)
+        first = await preview_import(
+            session, [("one.csv", first_csv)], actor=actor, settings=SETTINGS
+        )
+        await session.flush()
+        stored = (await session.execute(
+            select(RequestImportRow).where(RequestImportRow.import_id == first.id)
+        )).scalars().all()
+        hashes = sorted({row.source_hash for row in stored})
+        ids = sorted({row.message_id for row in stored if row.message_id})
+        chosen = next(
+            row for row in stored
+            if hashes.index(row.source_hash) // 500 != ids.index(row.message_id) // 500
+        )
+        first_result = await add_import(
+            session, first.id, actor=actor, native_role="clerk"
+        )
+        await session.commit()
+        assert len(first_result.added) == 600
+        duplicate_line = next(line for line in lines if chosen.message_id in line)
+
+    second_csv = (header + "\n".join(lines + [duplicate_line]) + "\n").encode()
+    async with session_factory() as session:
+        actor = await _actor(session)
+        second = await preview_import(
+            session, [("two.csv", second_csv)], actor=actor, settings=SETTINGS
+        )
+        await session.flush()
+        states = [row.state for row in (await session.execute(
+            select(RequestImportRow).where(RequestImportRow.import_id == second.id)
+        )).scalars().all()]
+        assert states.count("already_here") == 600
+        assert states.count("ready") == 1
+        result = await add_import(session, second.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(result.added) == 1
+        assert len(result.already_here) == 600
+        assert await session.scalar(
+            select(func.count()).select_from(RecordsRequest)
+        ) == 601

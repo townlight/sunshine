@@ -9,7 +9,7 @@ import ssl
 import threading
 import time
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
@@ -902,3 +902,138 @@ async def test_put_mailbox_validation_never_echoes_password(native_api, caplog):
     assert extra.status_code == 422
     assert secret not in extra.text
     assert secret not in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_old_mailbox_preview_does_not_move_another_folder_mark(native_api, monkeypatch):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    inbox_msg = _eml("Ada Quill", "ada@example.org", "Mon, 23 Aug 2027 09:00:00 -0400",
+                     "<inbox-old@example.org>", "Inbox request",
+                     "Send the 2015 road plan for Alder Street.")
+    server = FakeIMAPServer([(1, inbox_msg)], uidvalidity=111)
+    _patch_ssl(monkeypatch, server)
+    try:
+        read = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert read.status_code == 200, read.text
+        old_preview_id = read.json()["id"]
+        changed = await api.put(
+            f"{PREFIX}/mailbox",
+            json={"host": "mail.example.invalid", "port": 993,
+                  "username": "clerk@example.invalid", "folder": "Requests",
+                  "password": None},
+            headers=headers,
+        )
+        assert changed.status_code == 200, changed.text
+        added = await api.post(
+            f"{PREFIX}/imports/{old_preview_id}/add", json={"leave_out": []}, headers=headers
+        )
+        assert added.status_code == 200, added.text
+        async with session_factory() as session:
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            assert settings_row.mailbox_folder == "Requests"
+            assert settings_row.mailbox_uidvalidity is None
+            assert settings_row.mailbox_last_uid is None
+
+        requests_msg = _eml("Ben Two", "ben@example.org", "Mon, 23 Aug 2027 10:00:00 -0400",
+                            "<requests-new@example.org>", "Requests folder message",
+                            "Send the 2016 budget for Oak Road.")
+        server.uidvalidity = 111
+        server.messages = [(1, requests_msg)]
+        second = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert second.status_code == 200, second.text
+        body = second.json()
+        assert body["counts"]["rows"] == 1
+        assert body["counts"]["ready"] == 1
+    finally:
+        server.stop()
+
+
+@pytest.mark.asyncio
+async def test_old_mailbox_preview_never_replaces_a_newer_mark(native_api, monkeypatch):
+    from types import SimpleNamespace
+
+    from townlight_records.models.user import User
+    from townlight_records.request_pile.importing import preview_import
+
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    first_msg = _eml("Ann One", "one@example.org", "Mon, 23 Aug 2027 09:00:00 -0400",
+                     "<newer-mark-1@example.org>", "First",
+                     "Send the 2015 plan for Alder Street.")
+    old_msg = _eml("Old Preview", "old@example.org", "Mon, 23 Aug 2027 08:00:00 -0400",
+                   "<older-preview@example.org>", "Old",
+                   "Send the 2016 budget for Oak Road.")
+    newer_msg = _eml("New Upcoming", "up@example.org", "Mon, 23 Aug 2027 11:00:00 -0400",
+                     "<newer-upcoming@example.org>", "Upcoming",
+                     "Send the 2017 minutes for Pine Lane.")
+    server = FakeIMAPServer([(10, first_msg)], uidvalidity=222)
+    _patch_ssl(monkeypatch, server)
+    try:
+        first = (await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)).json()
+        assert first["counts"]["rows"] == 1
+        added = await api.post(
+            f"{PREFIX}/imports/{first['id']}/add", json={"leave_out": []}, headers=headers
+        )
+        assert added.status_code == 200 and added.json()["added"] == 1
+    finally:
+        server.stop()
+
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert (settings_row.mailbox_uidvalidity, settings_row.mailbox_last_uid) == (222, 10)
+        assert settings_row.mailbox_last_read_at is not None
+        user = await session.scalar(select(User).where(User.email == "records@example.invalid"))
+        actor = SimpleNamespace(id=user.id, department_id=None)
+        old_preview = await preview_import(
+            session, [("old.eml", old_msg)], actor=actor, settings=settings_row,
+            source_kind="mailbox", source_name="Mailbox INBOX",
+            mailbox_last_uid=100, mailbox_uidvalidity=111,
+            mailbox_host="mail.example.invalid", mailbox_port=993,
+            mailbox_username="clerk@example.invalid", mailbox_folder="INBOX",
+        )
+        old_preview.created_at = settings_row.mailbox_last_read_at - timedelta(minutes=5)
+        await session.commit()
+        old_id = old_preview.id
+
+    added_old = await api.post(
+        f"{PREFIX}/imports/{old_id}/add", json={"leave_out": []}, headers=headers
+    )
+    assert added_old.status_code == 200, added_old.text
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert (settings_row.mailbox_uidvalidity, settings_row.mailbox_last_uid) == (222, 10)
+
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        user = await session.scalar(select(User).where(User.email == "records@example.invalid"))
+        actor = SimpleNamespace(id=user.id, department_id=None)
+        upcoming = await preview_import(
+            session, [("up.eml", newer_msg)], actor=actor, settings=settings_row,
+            source_kind="mailbox", source_name="Mailbox INBOX",
+            mailbox_last_uid=12, mailbox_uidvalidity=222,
+            mailbox_host="mail.example.invalid", mailbox_port=993,
+            mailbox_username="clerk@example.invalid", mailbox_folder="INBOX",
+        )
+        await session.commit()
+        upcoming_id = upcoming.id
+
+    added_upcoming = await api.post(
+        f"{PREFIX}/imports/{upcoming_id}/add", json={"leave_out": []}, headers=headers
+    )
+    assert added_upcoming.status_code == 200, added_upcoming.text
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert (settings_row.mailbox_uidvalidity, settings_row.mailbox_last_uid) == (222, 12)

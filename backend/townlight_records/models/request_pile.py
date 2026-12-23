@@ -61,6 +61,10 @@ class RequestImport(Base):
     )
     mailbox_uidvalidity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     mailbox_last_uid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mailbox_host: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    mailbox_username: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_folder: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

@@ -336,6 +336,9 @@ async def update_request(
         replace_response_text(req, data.response_draft)
     if data.statutory_deadline is not None:
         req.statutory_deadline = data.statutory_deadline
+        label = data.statutory_deadline.date().isoformat()
+        req.deadline_label = label
+        req.deadline_basis = f"Due date set by staff to {label}."
         req.deadline_reviewed_at = datetime.now(UTC)
     if data.scope_assessment is not None:
         req.scope_assessment = data.scope_assessment

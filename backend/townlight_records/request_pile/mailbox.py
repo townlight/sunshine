@@ -466,6 +466,8 @@ async def read_mailbox(
         prepared_rows=result["problems"],
         mailbox_last_uid=result["last_uid"],
         mailbox_uidvalidity=result["uidvalidity"],
+        mailbox_host=config["host"], mailbox_port=config["port"],
+        mailbox_username=config["username"], mailbox_folder=config["folder"],
         source_checksums=result["checksums"],
         native_role=native_role,
     )
