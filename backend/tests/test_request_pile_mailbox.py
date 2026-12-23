@@ -1,6 +1,7 @@
 """Read-only mailbox tests with a small fake IMAP server. Three database tests."""
 
 import asyncio
+import hashlib
 import imaplib
 import json
 import logging
@@ -11,6 +12,7 @@ import threading
 import time
 import uuid
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import pytest
 from sqlalchemy import func, select
@@ -21,8 +23,14 @@ from tests.test_desktop_session import native_profile as native_profile  # noqa:
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest, RequestStatus
-from townlight_records.models.request_pile import RequestImport, RequestPileSettings
-from townlight_records.request_pile import mailbox
+from townlight_records.models.request_pile import (
+    RequestImport,
+    RequestImportRow,
+    RequestPileSettings,
+)
+from townlight_records.models.user import User
+from townlight_records.request_pile import importing, mailbox
+from townlight_records.request_pile.queries import get_settings_row, pile_lock
 from townlight_records.security.at_rest import decrypt_json
 
 PREFIX = "/desktop/v1/request-pile"
@@ -1039,3 +1047,67 @@ async def test_old_mailbox_preview_never_replaces_a_newer_mark(native_api, monke
             select(RequestPileSettings).execution_options(populate_existing=True)
         )
         assert (settings_row.mailbox_uidvalidity, settings_row.mailbox_last_uid) == (222, 12)
+
+
+@pytest.mark.asyncio
+async def test_mailbox_parses_before_pile_lock_and_off_event_loop(native_api, monkeypatch):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    raw = _eml("Ada Quill", "ada@example.com", "Mon, 23 Aug 2027 09:00:00 -0400",
+               "<lock-test@example.com>", "Alder Street",
+               "Please send the 2015 road plan for Alder Street.")
+    server_result = {
+        "messages": [("ada.eml", raw)], "problems": [],
+        "checksums": [hashlib.sha256(raw).hexdigest()],
+        "last_uid": 1, "uidvalidity": 111, "remaining": 0, "skipped": 0,
+    }
+    monkeypatch.setattr(mailbox, "_read_sync", lambda *args, **kwargs: server_result)
+    started = threading.Event()
+    release = threading.Event()
+    main_thread = threading.get_ident()
+    seen_threads: list[int] = []
+    original = importing.read_file
+
+    def slow_read(name, data, **kwargs):
+        seen_threads.append(threading.get_ident())
+        started.set()
+        release.wait(10)
+        return original(name, data, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", slow_read)
+    hold_session = session_factory()
+    await pile_lock(hold_session)
+
+    async def run_read():
+        async with session_factory() as session:
+            user = await session.scalar(select(User).limit(1))
+            actor = SimpleNamespace(id=user.id, department_id=None)
+            settings = await get_settings_row(session)
+            import_row, remaining, message = await mailbox.read_mailbox(
+                session, settings, actor=actor, native_role="records-staff",
+            )
+            await session.commit()
+            return import_row, remaining, message
+
+    task = asyncio.create_task(run_read())
+    try:
+        started_ok = await asyncio.to_thread(started.wait, 5)
+        threads_seen = list(seen_threads)
+        task_was_waiting = not task.done()
+    finally:
+        await hold_session.rollback()
+        await hold_session.close()
+        release.set()
+    import_row, remaining, message = await asyncio.wait_for(task, timeout=20)
+    assert started_ok, "mailbox parsing did not start before the pile lock was free"
+    assert threads_seen and threads_seen[0] != main_thread
+    assert task_was_waiting
+    assert remaining == 0
+    assert message.startswith("1 message was read")
+    assert import_row.source_kind == "mailbox"
+    async with session_factory() as session:
+        rows = (await session.execute(
+            select(RequestImportRow).where(RequestImportRow.import_id == import_row.id)
+        )).scalars().all()
+        assert len(rows) == 1 and rows[0].state == "ready"

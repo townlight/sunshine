@@ -5,6 +5,7 @@ import os
 import pathlib
 import subprocess
 import sys
+import threading
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ from sqlalchemy import create_engine, func, select, text
 
 from tests.conftest import TEST_DATABASE_URL
 from tests.conftest import test_session_maker as session_factory
+from tests.request_pile_samples import sample_files
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest
@@ -22,7 +24,6 @@ from townlight_records.models.user import User
 from townlight_records.request_pile import importing
 from townlight_records.request_pile.importing import add_import, preview_import
 
-EXAMPLE_ROOT = pathlib.Path(__file__).resolve().parents[3] / "data-small" / "requests"
 NY = "America/New_York"
 SETTINGS = SimpleNamespace(timezone=NY)
 EML = (
@@ -168,50 +169,70 @@ async def test_second_add_duplicate_message_id_and_same_text_two_people(client):
         assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0
 
 
-async def test_example_folder_rows_equal_requests_plus_problems(client):
-    if not EXAMPLE_ROOT.is_dir():
-        return
-    files = [
-        (path.name, path.read_bytes())
-        for path in sorted(EXAMPLE_ROOT.rglob("*")) if path.is_file()
-    ]
-    assert len(files) == 201
+async def test_sample_files_rows_equal_requests_plus_problems(client):
+    files = sample_files()
+    assert len(files) == 9
     async with session_factory() as session:
         actor = await _actor(session)
         import_row = await preview_import(session, files, actor=actor, settings=SETTINGS)
         await session.commit()
-        assert import_row.counts["rows"] == 240
-        assert import_row.counts["problem"] == 74
-        assert import_row.counts["ready"] == 166
-        assert import_row.counts["needs_reading"] == 20
+        assert import_row.counts["rows"] == 11
+        assert import_row.counts["problem"] == 2
+        assert import_row.counts["ready"] == 9
+        assert import_row.counts["needs_reading"] == 3
         assert import_row.counts["already_here"] == 0
 
         result = await add_import(session, import_row.id, actor=actor, native_role="clerk")
         await session.commit()
-        assert len(result.added) == 166
-        assert result.counts["added"] == 166
-        assert result.counts["problem"] == 74
+        assert len(result.added) == 9
+        assert result.counts["added"] == 9
+        assert result.counts["problem"] == 2
         assert result.counts["rows"] == result.counts["added"] + result.counts["problem"]
 
     async with session_factory() as session:
-        assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 166
+        assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 9
         assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0
         problem_rows = (await session.execute(
             select(RequestImportRow).where(RequestImportRow.state == "problem")
         )).scalars().all()
-        assert len(problem_rows) == 74
+        assert len(problem_rows) == 2
         assert all(row.request_id is None for row in problem_rows)
         added_rows = (await session.execute(
             select(RequestImportRow).where(RequestImportRow.state == "added")
         )).scalars().all()
-        assert len(added_rows) == 166
+        assert len(added_rows) == 9
         assert all(row.request_id is not None for row in added_rows)
         email_requests = await session.scalar(
             select(func.count()).select_from(RecordsRequest).where(
                 RecordsRequest.submitted_via == "Imported from email"
             )
         )
-        assert email_requests == 97
+        assert email_requests == 3
+
+
+async def test_preview_import_parses_files_in_a_worker_thread(client, monkeypatch):
+    main_thread = threading.get_ident()
+    seen_threads: list[int] = []
+    original = importing.read_file
+
+    def recording_read(name, data, **kwargs):
+        seen_threads.append(threading.get_ident())
+        return original(name, data, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", recording_read)
+    csv_data = (
+        b"Date Received,Name,Request\n"
+        b"2027-07-05,Ada Quill,Send the plan.\n"
+    )
+    async with session_factory() as session:
+        actor = await _actor(session)
+        import_row = await preview_import(
+            session, [("list.csv", csv_data)], actor=actor, settings=SETTINGS
+        )
+        await session.commit()
+        assert import_row.counts["rows"] == 1
+    assert seen_threads
+    assert all(thread != main_thread for thread in seen_threads)
 
 
 async def test_concurrent_add_adds_nothing_twice(client):

@@ -21,7 +21,11 @@ from email.utils import parseaddr
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.request_pile.importing import effective_timezone, preview_import
+from townlight_records.request_pile.importing import (
+    effective_timezone,
+    parse_import,
+    save_preview,
+)
 from townlight_records.request_pile.queries import pile_lock, town_iso
 from townlight_records.request_pile.readers import ReadRow, _parse_email_date
 from townlight_records.request_pile.town_time import town_zone
@@ -441,7 +445,12 @@ async def read_mailbox(
     except Exception:  # noqa: BLE001
         await _record_failure(session, settings, actor, native_role, _FAILED_MESSAGE, "other")
         raise MailboxError(_FAILED_MESSAGE) from None
-    # The network read is done. Take the pile lock before reading or writing rows.
+    # The network read is done. Parse outside the lock so the lock is held only for writes.
+    parsed = await parse_import(
+        result["messages"], settings=settings, timezone=config["timezone"], mapping=None,
+        source_name=f"Mailbox {config['folder']}",
+        prepared_rows=result["problems"], source_checksums=result["checksums"],
+    )
     await pile_lock(session)
     await session.refresh(settings)
     still_same = (
@@ -459,16 +468,12 @@ async def read_mailbox(
     settings.updated_by = getattr(actor, "id", None)
     settings.updated_at = now
     await session.flush()
-    import_row = await preview_import(
-        session, result["messages"], actor=actor, settings=settings, mapping=None,
-        source_kind="mailbox",
-        source_name=f"Mailbox {settings.mailbox_folder or 'INBOX'}",
-        prepared_rows=result["problems"],
+    import_row = await save_preview(
+        session, parsed, actor=actor, source_kind="mailbox",
         mailbox_last_uid=result["last_uid"],
         mailbox_uidvalidity=result["uidvalidity"],
         mailbox_host=config["host"], mailbox_port=config["port"],
         mailbox_username=config["username"], mailbox_folder=config["folder"],
-        source_checksums=result["checksums"],
         native_role=native_role,
     )
     remaining = int(result["remaining"])

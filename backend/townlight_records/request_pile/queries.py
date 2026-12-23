@@ -45,6 +45,10 @@ RULES_PROBLEM = (
     "The law rules could not be read. Due dates are not counted. "
     "Ask a Townlight administrator."
 )
+UNKNOWN_RULE_PROBLEM = (
+    "The saved law rule is not in the rule list. Due dates are not counted. "
+    "Choose a law rule in settings."
+)
 _log = logging.getLogger(__name__)
 
 
@@ -105,6 +109,8 @@ def build_context(settings) -> PileContext:
     rules, problem = load_rules_safe()
     rule_id = str(_attr(settings, "rule_id", "") or "").strip()
     rule = rules.get(rule_id)
+    if problem is None and rule_id and rule is None:
+        problem = UNKNOWN_RULE_PROBLEM
     zone = str(_attr(settings, "timezone", "") or "").strip()
     if not zone or (zone == "UTC" and rule_id):
         if rule is not None:
@@ -473,11 +479,16 @@ _MEDIA_TYPES = {
 }
 
 
-async def get_settings_row(session: AsyncSession) -> RequestPileSettings:
-    row = await session.scalar(
+async def read_settings_row(session: AsyncSession) -> RequestPileSettings | None:
+    """Read the settings row if one exists. Never inserts a row."""
+    return await session.scalar(
         select(RequestPileSettings).order_by(RequestPileSettings.id).limit(1)
         .execution_options(populate_existing=True)
     )
+
+
+async def get_settings_row(session: AsyncSession) -> RequestPileSettings:
+    row = await read_settings_row(session)
     if row is None:
         # Two first calls can arrive together. One row wins; the other reads it.
         await session.execute(
@@ -489,10 +500,7 @@ async def get_settings_row(session: AsyncSession) -> RequestPileSettings:
             )
             .on_conflict_do_nothing()
         )
-        row = await session.scalar(
-            select(RequestPileSettings).order_by(RequestPileSettings.id).limit(1)
-            .execution_options(populate_existing=True)
-        )
+        row = await read_settings_row(session)
     return row
 
 

@@ -4,6 +4,7 @@ Nothing here sends a message: no NotificationLog row is created. The caller
 owns the database transaction.
 """
 
+import asyncio
 import base64
 import hashlib
 import uuid
@@ -27,7 +28,12 @@ from townlight_records.request_pile.queries import (
     town_iso,
     zone_for_rule_id,
 )
-from townlight_records.request_pile.readers import FileReading, ReadRow, read_file
+from townlight_records.request_pile.readers import (
+    FileReading,
+    ReadRow,
+    _problem_row,
+    read_file,
+)
 
 MAX_IMPORT_FILES = 200
 MAX_IMPORT_BYTES = 24 * 1024 * 1024
@@ -213,32 +219,20 @@ async def _replace_old_previews(
         )
 
 
-async def preview_import(
-    session: AsyncSession, files, *, actor, settings, mapping: dict | None = None,
-    source_kind: str = "files", source_name: str | None = None,
-    prepared_rows: list[ReadRow] | None = None,
-    mailbox_last_uid: int | None = None, mailbox_uidvalidity: int | None = None,
-    mailbox_host: str | None = None, mailbox_port: int | None = None,
-    mailbox_username: str | None = None, mailbox_folder: str | None = None,
-    source_checksums: list[str] | None = None, native_role: str = "",
-) -> RequestImport:
-    """Read files into a saved preview. Makes no records request."""
-    items = _unpack_files(files)
-    timezone = effective_timezone(settings)
-    default_year = _setting(settings, "default_year", None)
-    if mapping is None:
-        mapping = _setting(settings, "mapping", None) or None
-    names = [name for name, _ in items]
-    if source_name is None:
-        source_name = names[0] if len(names) == 1 else f"{len(names)} files"
-    actor_user = _actor_user(actor)
-    if source_checksums is None:
-        source_checksums = sorted({
-            hashlib.sha256(data).hexdigest() for _, data in items
-        })
-    else:
-        source_checksums = sorted(set(source_checksums))
+@dataclass(frozen=True)
+class ParsedImport:
+    entries: list[tuple[str, ReadRow]]
+    detected_mapping: dict | None
+    columns: list[str]
+    source_name: str
+    source_checksums: list[str]
+    timezone: str
 
+
+def _read_files_in_thread(
+    items: list[tuple[str, bytes]], *, timezone: str, default_year: int | None,
+    mapping: dict | None,
+) -> list[tuple[str, FileReading]]:
     readings: list[tuple[str, FileReading]] = []
     for name, data in items:
         try:
@@ -246,12 +240,40 @@ async def preview_import(
                 name, data, timezone=timezone, default_year=default_year, mapping=mapping
             )
         except Exception:  # noqa: BLE001
-            from townlight_records.request_pile.readers import _problem_row
-
             row = _problem_row(1, "This file could not be read.", data)
             reading = FileReading(name=name, rows=[row], problem=row.problem)
         readings.append((name, reading))
+    return readings
 
+
+async def parse_import(
+    files, *, settings=None, timezone: str | None = None,
+    default_year: int | None = None, mapping: dict | None = None,
+    source_name: str | None = None, prepared_rows: list[ReadRow] | None = None,
+    source_checksums: list[str] | None = None,
+) -> ParsedImport:
+    """Read files into rows on a worker thread. Holds no lock and uses no database."""
+    items = _unpack_files(files)
+    if timezone is None:
+        timezone = effective_timezone(settings)
+    if default_year is None:
+        default_year = _setting(settings, "default_year", None)
+    if mapping is None:
+        mapping = _setting(settings, "mapping", None) or None
+    names = [name for name, _ in items]
+    if source_name is None:
+        source_name = names[0] if len(names) == 1 else f"{len(names)} files"
+    if source_checksums is None:
+        source_checksums = sorted({
+            hashlib.sha256(data).hexdigest() for _, data in items
+        })
+    else:
+        source_checksums = sorted(set(source_checksums))
+
+    readings = await asyncio.to_thread(
+        _read_files_in_thread, items, timezone=timezone, default_year=default_year,
+        mapping=mapping,
+    )
     detected_mapping = None
     columns: list[str] = []
     for _, reading in readings:
@@ -260,15 +282,31 @@ async def preview_import(
         for header in (reading.mapping or {}).values():
             if header and header not in columns:
                 columns.append(str(header))
-
     entries: list[tuple[str, ReadRow]] = [
         (name, row) for name, reading in readings for row in reading.rows
     ]
     for row in prepared_rows or []:
         entries.append((str(source_name), row))
-    all_rows = [row for _, row in entries]
+    return ParsedImport(
+        entries=entries, detected_mapping=detected_mapping, columns=columns,
+        source_name=source_name, source_checksums=source_checksums, timezone=timezone,
+    )
 
-    # Parsing above holds no lock. Every write below is serialized by the pile lock.
+
+async def save_preview(
+    session: AsyncSession, parsed: ParsedImport, *, actor,
+    source_kind: str = "files",
+    mailbox_last_uid: int | None = None, mailbox_uidvalidity: int | None = None,
+    mailbox_host: str | None = None, mailbox_port: int | None = None,
+    mailbox_username: str | None = None, mailbox_folder: str | None = None,
+    native_role: str = "",
+) -> RequestImport:
+    """Save parsed rows as a preview. Every write holds the pile lock."""
+    entries = parsed.entries
+    all_rows = [row for _, row in entries]
+    actor_user = _actor_user(actor)
+
+    # Parsing is done. Every write below is serialized by the pile lock.
     await pile_lock(session)
     known_hash_counts, known_id_counts = await _known_counts(
         session,
@@ -277,8 +315,9 @@ async def preview_import(
     )
     import_row = RequestImport(
         source_kind=source_kind if source_kind in ("files", "mailbox") else "files",
-        source_name=source_name, state="preview", counts={}, mapping=detected_mapping,
-        columns=columns, source_checksums=source_checksums,
+        source_name=parsed.source_name, state="preview", counts={},
+        mapping=parsed.detected_mapping, columns=parsed.columns,
+        source_checksums=parsed.source_checksums,
         mailbox_last_uid=mailbox_last_uid, mailbox_uidvalidity=mailbox_uidvalidity,
         mailbox_host=mailbox_host, mailbox_port=mailbox_port,
         mailbox_username=mailbox_username, mailbox_folder=mailbox_folder,
@@ -288,7 +327,7 @@ async def preview_import(
     session.add(import_row)
     await session.flush()
     await _replace_old_previews(
-        session, actor_user, import_row.source_kind, source_checksums,
+        session, actor_user, import_row.source_kind, parsed.source_checksums,
         import_row.id, native_role=native_role,
     )
 
@@ -353,6 +392,29 @@ async def preview_import(
     import_row.counts = _row_counts(stored_rows)
     await session.flush()
     return import_row
+
+
+async def preview_import(
+    session: AsyncSession, files, *, actor, settings, mapping: dict | None = None,
+    source_kind: str = "files", source_name: str | None = None,
+    prepared_rows: list[ReadRow] | None = None,
+    mailbox_last_uid: int | None = None, mailbox_uidvalidity: int | None = None,
+    mailbox_host: str | None = None, mailbox_port: int | None = None,
+    mailbox_username: str | None = None, mailbox_folder: str | None = None,
+    source_checksums: list[str] | None = None, native_role: str = "",
+) -> RequestImport:
+    """Read files into a saved preview. Makes no records request."""
+    parsed = await parse_import(
+        files, settings=settings, mapping=mapping, source_name=source_name,
+        prepared_rows=prepared_rows, source_checksums=source_checksums,
+    )
+    return await save_preview(
+        session, parsed, actor=actor, source_kind=source_kind,
+        mailbox_last_uid=mailbox_last_uid, mailbox_uidvalidity=mailbox_uidvalidity,
+        mailbox_host=mailbox_host, mailbox_port=mailbox_port,
+        mailbox_username=mailbox_username, mailbox_folder=mailbox_folder,
+        native_role=native_role,
+    )
 
 
 async def _tracking_numbers(session: AsyncSession, count: int) -> list[int]:

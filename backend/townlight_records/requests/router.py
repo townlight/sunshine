@@ -35,6 +35,8 @@ from townlight_records.models.request_workflow import (
 )
 from townlight_records.models.user import User, UserRole
 from townlight_records.notifications.service import queue_notification
+from townlight_records.request_pile.queries import build_context, read_settings_row
+from townlight_records.request_pile.town_time import due_day
 from townlight_records.requests.service import RequestIntake, create_records_request
 from townlight_records.requests.workflow import replace_response_text, stamp_response_approval
 from townlight_records.schemas.request import (
@@ -336,7 +338,9 @@ async def update_request(
         replace_response_text(req, data.response_draft)
     if data.statutory_deadline is not None:
         req.statutory_deadline = data.statutory_deadline
-        label = data.statutory_deadline.date().isoformat()
+        settings_row = await read_settings_row(session)
+        zone = build_context(settings_row).timezone if settings_row is not None else "UTC"
+        label = due_day(data.statutory_deadline, zone).isoformat()
         req.deadline_label = label
         req.deadline_basis = f"Due date set by staff to {label}."
         req.deadline_reviewed_at = datetime.now(UTC)

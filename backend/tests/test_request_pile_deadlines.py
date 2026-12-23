@@ -132,6 +132,23 @@ def test_rule_file_errors_are_clear_and_a_valid_rule_loads(tmp_path):
         load_rules(empty)
 
 
+def test_every_bad_rule_file_raises_rule_error(tmp_path):
+    bad_files = [
+        ("encoding", b'{"id": "\xff\xfe"}'),
+        ("bad_json", b"{not json"),
+        ("list_top_level", b"[1, 2, 3]"),
+        ("string_top_level", b'"just a string"'),
+        ("missing_key", json.dumps({"id": "co_test"}).encode("utf-8")),
+        ("wrong_field_type", json.dumps(_valid_rule(days="three")).encode("utf-8")),
+    ]
+    for index, (label, raw) in enumerate(bad_files):
+        folder = tmp_path / f"{index}_{label}"
+        folder.mkdir()
+        (folder / "co_test.json").write_bytes(raw)
+        with pytest.raises(RuleError):
+            load_rules(folder)
+
+
 def test_colorado_holidays_2027():
     # Jul 4 2027 is a Sunday, so it also appears on Monday Jul 5.
     # Jun 19 and Dec 25 are Saturdays and do not move.

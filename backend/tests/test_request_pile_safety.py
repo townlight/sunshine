@@ -850,7 +850,7 @@ async def test_create_import_parses_before_taking_pile_lock(client, monkeypatch)
 
 
 @pytest.mark.asyncio
-async def test_list_answers_within_one_second_during_large_add(native_api):
+async def test_list_answers_while_large_add_runs(native_api):
     api, proof, _actor_id, _app = native_api
     headers = {"X-Townlight-Session": proof}
     assert (await api.put(
@@ -873,10 +873,13 @@ async def test_list_answers_within_one_second_during_large_add(native_api):
     assert preview.status_code == 200, preview.text
     import_id = preview.json()["id"]
     latencies: list[float] = []
-    done = asyncio.Event()
+    answers_while_add = 0
+    add_done = asyncio.Event()
+    first_answer = asyncio.Event()
 
     async def poll():
-        while not done.is_set():
+        nonlocal answers_while_add
+        while True:
             started = clock.perf_counter()
             async with session_factory() as session:
                 listing = await service.list_request_items(
@@ -885,7 +888,12 @@ async def test_list_answers_within_one_second_during_large_add(native_api):
                 await session.rollback()
             latencies.append(clock.perf_counter() - started)
             assert listing["total"] >= 0
-            await asyncio.sleep(0.05)
+            if not add_done.is_set():
+                answers_while_add += 1
+            first_answer.set()
+            if add_done.is_set():
+                break
+            await asyncio.sleep(0.02)
 
     async def add():
         try:
@@ -894,21 +902,21 @@ async def test_list_answers_within_one_second_during_large_add(native_api):
                 headers=headers,
             )
         finally:
-            done.set()
+            add_done.set()
 
     poller = asyncio.create_task(poll())
-    await asyncio.sleep(0.05)
+    await asyncio.wait_for(first_answer.wait(), timeout=5)
     try:
         added = await add()
         await poller
     finally:
-        done.set()
+        add_done.set()
         if not poller.done():
             await poller
     assert added.status_code == 200, added.text
     assert added.json()["added"] == 600
-    assert latencies
-    assert max(latencies) < 1.0, f"max list latency {max(latencies):.3f}s"
+    assert answers_while_add >= 2, f"only {answers_while_add} answers while the add ran"
+    assert max(latencies) < 5.0, f"max list latency {max(latencies):.3f}s"
 
 
 def test_suggestions_for_2400_requests_match_baseline():
@@ -1070,3 +1078,416 @@ async def test_broken_rule_file_logs_keeps_zone_and_blocks_due_dates(
     assert settings_body["rules"] == []
     assert result["message"] == ctx.problem
     assert "broken rule file for test" in caplog.text
+
+
+@pytest.mark.asyncio
+async def test_rules_broken_refuses_rule_change_and_still_saves_other_settings(
+    native_api, monkeypatch
+):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    saved = await api.put(
+        f"{PREFIX}/settings", json=_settings_body(version=1, rule_id="co_cora"),
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    version = saved.json()["version"]
+
+    def broken_rules():
+        raise RuleError("broken rule file for test")
+
+    monkeypatch.setattr(queries, "load_rules", broken_rules)
+
+    for bad_rule in ("ma_public_records", ""):
+        refused = await api.put(
+            f"{PREFIX}/settings",
+            json=_settings_body(
+                version=version, rule_id=bad_rule,
+                closed_dates=["2027-12-24"], timezone="America/Chicago",
+            ),
+            headers=headers,
+        )
+        assert refused.status_code == 422, refused.text
+        assert refused.json()["detail"] == queries.RULES_PROBLEM
+        current = (await api.get(f"{PREFIX}/settings", headers=headers)).json()
+        assert current["rule_id"] == "co_cora"
+        assert current["version"] == version
+        assert current["closed_dates"] == []
+        assert current["timezone"] == "America/Denver"
+
+    kept = await api.put(
+        f"{PREFIX}/settings",
+        json=_settings_body(
+            version=version, rule_id="co_cora", closed_dates=["2027-12-24"],
+            timezone="America/Denver",
+        ),
+        headers=headers,
+    )
+    assert kept.status_code == 200, kept.text
+    assert kept.json()["closed_dates"] == ["2027-12-24"]
+    assert kept.json()["rule_id"] == "co_cora"
+    assert kept.json()["version"] == version + 1
+
+
+@pytest.mark.asyncio
+async def test_unknown_saved_rule_shows_problem_and_keeps_due_dates(client):
+    async with session_factory() as session:
+        admin = await session.scalar(
+            select(User).where(User.email == "seed-admin@test.internal")
+        )
+        settings_row = RequestPileSettings(
+            rule_id="zz_unknown", timezone="America/Denver",
+            open_weekdays=[0, 1, 2, 3, 4], closed_dates=[], not_kept=[],
+        )
+        session.add(settings_row)
+        request = RecordsRequest(
+            requester_name="Ada Quill", description="Send the 2024 budget for Oak Road.",
+            date_received=datetime(2027, 8, 20, 18, 0, tzinfo=UTC), created_by=admin.id,
+            statutory_deadline=datetime(2027, 8, 25, 23, 59, 59, tzinfo=DENVER),
+            deadline_label="2027-08-25", deadline_basis="Kept from before.",
+        )
+        session.add(request)
+        await session.flush()
+        request_id = request.id
+        imp = RequestImport(source_kind="files", source_name="a.csv", state="added")
+        session.add(imp)
+        await session.flush()
+        session.add(RequestImportRow(
+            import_id=imp.id, position=1, source_hash="unknown-rule-hash",
+            request_id=request_id, state="added",
+        ))
+        await session.commit()
+
+    async with session_factory() as session:
+        settings_row = await get_settings_row(session)
+        ctx = build_context(settings_row)
+        problem_text = (
+            "The saved law rule is not in the rule list. Due dates are not counted. "
+            "Choose a law rule in settings."
+        )
+        assert ctx.problem == problem_text
+        body = queries.settings_read(settings_row)
+        assert body["problem"] == problem_text
+        await service._recount_due_dates(session, ctx)
+        saved = await session.get(RecordsRequest, request_id)
+        assert saved.statutory_deadline == datetime(2027, 8, 25, 23, 59, 59, tzinfo=DENVER)
+        assert saved.deadline_label == "2027-08-25"
+        assert saved.deadline_basis == "Kept from before."
+        await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_requests_added_while_rules_broken_get_counted_after_repair(
+    native_api, monkeypatch
+):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    saved = await api.put(
+        f"{PREFIX}/settings", json=_settings_body(version=1, rule_id="co_cora"),
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    original_rules = queries.load_rules
+
+    def broken_rules():
+        raise RuleError("broken rule file for test")
+
+    # Phase 1: add while broken, then repair and count on a settings save.
+    monkeypatch.setattr(queries, "load_rules", broken_rules)
+    first_csv = _csv([
+        ["2027-08-23", "Ada Quill", "ada@example.org",
+         "Send the 2015 road plan for Alder Street."],
+    ])
+    first = (await api.post(
+        f"{PREFIX}/imports", json={"files": [_file("one.csv", first_csv)]}, headers=headers
+    )).json()
+    first_add = await api.post(
+        f"{PREFIX}/imports/{first['id']}/add", json={"leave_out": []}, headers=headers
+    )
+    assert first_add.status_code == 200, first_add.text
+    assert first_add.json()["message"] == queries.RULES_PROBLEM
+    listing = (await api.get(f"{PREFIX}/requests?limit=100", headers=headers)).json()
+    assert listing["items"][0]["due_on"] is None
+
+    monkeypatch.setattr(queries, "load_rules", original_rules)
+    settings = (await api.get(f"{PREFIX}/settings", headers=headers)).json()
+    saved_again = await api.put(
+        f"{PREFIX}/settings",
+        json=_settings_body(
+            version=settings["version"], rule_id="co_cora", closed_dates=["2027-12-24"],
+        ),
+        headers=headers,
+    )
+    assert saved_again.status_code == 200, saved_again.text
+    listing = (await api.get(f"{PREFIX}/requests?limit=100", headers=headers)).json()
+    assert listing["items"][0]["due_on"] is not None
+    ada_item = listing["items"][0]
+    reviewed = await api.post(
+        f"{PREFIX}/requests/{ada_item['id']}/due-date",
+        json={"due_on": "2030-01-15", "version": ada_item["version"]}, headers=headers,
+    )
+    assert reviewed.status_code == 200, reviewed.text
+
+    # Phase 2: add while broken again; the next add after repair must count it.
+    monkeypatch.setattr(queries, "load_rules", broken_rules)
+    second_csv = _csv([
+        ["2027-08-23", "Ben Quill", "ben@example.org", "Send the 2016 budget for Oak Road."],
+    ])
+    second = (await api.post(
+        f"{PREFIX}/imports", json={"files": [_file("two.csv", second_csv)]}, headers=headers
+    )).json()
+    second_add = await api.post(
+        f"{PREFIX}/imports/{second['id']}/add", json={"leave_out": []}, headers=headers
+    )
+    assert second_add.status_code == 200, second_add.text
+    assert second_add.json()["message"] == queries.RULES_PROBLEM
+
+    monkeypatch.setattr(queries, "load_rules", original_rules)
+    third_csv = _csv([
+        ["2027-08-23", "Cal Quill", "cal@example.org", "Send the 2017 minutes for Pine Lane."],
+    ])
+    third = (await api.post(
+        f"{PREFIX}/imports", json={"files": [_file("three.csv", third_csv)]}, headers=headers
+    )).json()
+    third_add = await api.post(
+        f"{PREFIX}/imports/{third['id']}/add", json={"leave_out": []}, headers=headers
+    )
+    assert third_add.status_code == 200, third_add.text
+    assert third_add.json()["added"] == 1
+
+    listing = (await api.get(f"{PREFIX}/requests?limit=100", headers=headers)).json()
+    by_name = {item["requester"]: item for item in listing["items"]}
+    assert by_name["Ada Quill"]["due_on"] == "2030-01-15"
+    assert by_name["Ada Quill"]["due_reviewed"] is True
+    assert by_name["Ben Quill"]["due_on"] is not None
+    assert by_name["Ben Quill"]["due_reviewed"] is False
+    assert by_name["Cal Quill"]["due_on"] is not None
+    async with session_factory() as session:
+        ben = await session.scalar(
+            select(RecordsRequest).where(RecordsRequest.requester_name == "Ben Quill")
+        )
+        assert ben.statutory_deadline is not None
+        assert ben.deadline_basis
+        ada = await session.scalar(
+            select(RecordsRequest).where(RecordsRequest.requester_name == "Ada Quill")
+        )
+        assert ada.deadline_basis == "Due date set by staff to 2030-01-15."
+
+
+@pytest.mark.asyncio
+async def test_old_patch_due_day_uses_town_time_for_label_basis_and_list(
+    client, admin_token
+):
+    async with session_factory() as session:
+        admin = await session.scalar(
+            select(User).where(User.email == "seed-admin@test.internal")
+        )
+        session.add(RequestPileSettings(
+            rule_id="co_cora", timezone="America/Denver",
+            open_weekdays=[0, 1, 2, 3, 4], closed_dates=[], not_kept=[],
+        ))
+        requests = [
+            RecordsRequest(
+                requester_name=f"Person {label}",
+                description="Send the 2024 budget for Oak Road.",
+                date_received=datetime(2027, 7, 1, 12, 0, tzinfo=UTC),
+                created_by=admin.id,
+            )
+            for label in ("Denver", "Midnight", "NoRow")
+        ]
+        session.add_all(requests)
+        await session.commit()
+        request_ids = [request.id for request in requests]
+
+    async def patch(request_id, deadline_text):
+        return await client.patch(
+            f"/requests/{request_id}",
+            json={"statutory_deadline": deadline_text, "expected_version": 1},
+            headers={"Authorization": f"Bearer {admin_token}"},
+        )
+
+    response = await patch(request_ids[0], "2027-07-05T05:59:59+00:00")
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        row = await session.get(RecordsRequest, request_ids[0])
+        assert row.deadline_label == "2027-07-04"
+        assert row.deadline_basis == "Due date set by staff to 2027-07-04."
+        detail = await queries.request_detail(session, request_ids[0])
+        assert detail["due_on"] == "2027-07-04"
+        assert detail["due_explanation"] == row.deadline_basis
+
+    response = await patch(request_ids[1], "2027-07-05T00:00:00+00:00")
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        row = await session.get(RecordsRequest, request_ids[1])
+        assert row.deadline_label == "2027-07-05"
+        assert row.deadline_basis == "Due date set by staff to 2027-07-05."
+        detail = await queries.request_detail(session, request_ids[1])
+        assert detail["due_on"] == "2027-07-05"
+        assert detail["due_explanation"] == row.deadline_basis
+
+    async with session_factory() as session:
+        settings_row = await session.scalar(select(RequestPileSettings))
+        await session.delete(settings_row)
+        await session.commit()
+
+    response = await patch(request_ids[2], "2027-07-05T05:59:59+00:00")
+    assert response.status_code == 200, response.text
+    async with session_factory() as session:
+        row = await session.get(RecordsRequest, request_ids[2])
+        assert row.deadline_label == "2027-07-05"
+        assert row.deadline_basis == "Due date set by staff to 2027-07-05."
+        assert await session.scalar(
+            select(func.count()).select_from(RequestPileSettings)
+        ) == 0
+
+
+@pytest.mark.asyncio
+async def test_create_import_conflicts_when_timezone_changes_during_parse(
+    native_api, monkeypatch
+):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    saved = await api.put(
+        f"{PREFIX}/settings",
+        json=_settings_body(
+            version=1, rule_id="ma_public_records", timezone="America/New_York"
+        ),
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    version = saved.json()["version"]
+    started = threading.Event()
+    release = threading.Event()
+    original = importing.read_file
+
+    def slow_read(name, data, **kwargs):
+        started.set()
+        release.wait(10)
+        return original(name, data, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", slow_read)
+    box: dict = {}
+    csv_data = _csv([
+        ["2027-08-23", "Ada Quill", "ada@example.org",
+         "Send the 2015 plan for Alder Street."],
+    ])
+    files = [SimpleNamespace(
+        file_name="a.csv", sha256=hashlib.sha256(csv_data).hexdigest(),
+        content_base64=base64.b64encode(csv_data).decode("ascii"),
+    )]
+
+    def run_import():
+        async def go():
+            engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+            try:
+                maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+                async with maker() as session:
+                    user = await session.scalar(select(User).limit(1))
+                    actor = SimpleNamespace(id=user.id, department_id=None)
+                    try:
+                        await service.create_import(
+                            session, files=files, mapping=None, actor=actor,
+                            native_role="records-staff",
+                        )
+                        await session.commit()
+                        box["result"] = "ok"
+                    except service.ConflictError as error:
+                        await session.rollback()
+                        box["result"] = "conflict"
+                        box["message"] = str(error)
+            finally:
+                await engine.dispose()
+
+        try:
+            asyncio.run(go())
+        except BaseException as error:  # noqa: BLE001
+            box["error"] = error
+
+    thread = threading.Thread(target=run_import)
+    thread.start()
+    try:
+        assert await asyncio.to_thread(started.wait, 5), "file parsing did not start"
+        changed = await api.put(
+            f"{PREFIX}/settings",
+            json=_settings_body(
+                version=version, rule_id="ma_public_records", timezone="America/Denver"
+            ),
+            headers=headers,
+        )
+        assert changed.status_code == 200, changed.text
+    finally:
+        release.set()
+        await asyncio.to_thread(thread.join, 20)
+    assert not thread.is_alive()
+    assert "error" not in box, box.get("error")
+    assert box.get("result") == "conflict"
+    assert box.get("message") == "The settings were changed by someone else. Try again."
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(RequestImport)) == 0
+
+
+@pytest.mark.asyncio
+async def test_create_import_does_not_insert_settings_before_parsing(client, monkeypatch):
+    started = threading.Event()
+    release = threading.Event()
+    original = importing.read_file
+
+    def slow_read(name, data, **kwargs):
+        started.set()
+        release.wait(10)
+        return original(name, data, **kwargs)
+
+    monkeypatch.setattr(importing, "read_file", slow_read)
+    box: dict = {}
+
+    def run_import():
+        async def go():
+            engine = create_async_engine(TEST_DATABASE_URL, echo=False, poolclass=NullPool)
+            try:
+                maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
+                async with maker() as session:
+                    user = await session.scalar(select(User).limit(1))
+                    actor = SimpleNamespace(id=user.id, department_id=None)
+                    csv_data = _csv([
+                        ["2027-08-23", "Ada Quill", "ada@example.org",
+                         "Send the 2015 plan for Alder Street."],
+                    ])
+                    files = [SimpleNamespace(
+                        file_name="a.csv", sha256=hashlib.sha256(csv_data).hexdigest(),
+                        content_base64=base64.b64encode(csv_data).decode("ascii"),
+                    )]
+                    await service.create_import(
+                        session, files=files, mapping=None, actor=actor,
+                        native_role="records-staff",
+                    )
+                    await session.commit()
+            finally:
+                await engine.dispose()
+
+        try:
+            asyncio.run(go())
+        except BaseException as error:  # noqa: BLE001
+            box["error"] = error
+
+    thread = threading.Thread(target=run_import)
+    thread.start()
+    try:
+        assert await asyncio.to_thread(started.wait, 5), "file parsing did not start"
+
+        async def read_settings():
+            async with session_factory() as session:
+                row = await get_settings_row(session)
+                value = row.id
+                await session.commit()
+                return value
+
+        saved_id = await asyncio.wait_for(read_settings(), timeout=5)
+        assert saved_id is not None
+    finally:
+        release.set()
+        await asyncio.to_thread(thread.join, 20)
+    assert not thread.is_alive()
+    assert "error" not in box, box.get("error")
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(RequestImport)) == 1

@@ -1,15 +1,14 @@
 """Pure reader tests for the request pile. No database needed."""
 
 import io
-import pathlib
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from openpyxl import Workbook
 
+from tests.request_pile_samples import sample_files
 from townlight_records.request_pile.readers import read_file
 
-EXAMPLE_ROOT = pathlib.Path(__file__).resolve().parents[3] / "data-small" / "requests"
 NY = "America/New_York"
 
 
@@ -253,24 +252,22 @@ def test_two_senders_same_text_have_different_hashes():
         read_file("copy.eml", one, timezone=NY).rows[0].source_hash
 
 
-def test_example_folder_reads_every_file():
-    if not EXAMPLE_ROOT.is_dir():
-        return
-    files = sorted(path for path in EXAMPLE_ROOT.rglob("*") if path.is_file())
+def test_sample_files_read_every_file():
+    files = sample_files()
+    assert len(files) == 9
     total = problems = needs_reading = 0
-    for path in files:
-        reading = read_file(path.name, path.read_bytes(), timezone=NY)
+    for name, data in files:
+        reading = read_file(name, data, timezone=NY)
         for row in reading.rows:
             total += 1
             if row.problem:
                 problems += 1
             if row.needs_reading:
                 needs_reading += 1
-    assert len(files) == 201
-    assert total == 240
-    assert problems == 74
-    assert needs_reading == 20
-    assert total == 166 + problems
+    assert total == 11
+    assert problems == 2
+    assert needs_reading == 3
+    assert total == 9 + problems
 
 
 def test_unreadable_date_is_a_notice_and_does_not_block_the_row():

@@ -7,7 +7,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
@@ -25,11 +25,14 @@ from townlight_records.request_pile.importing import (
     AddResult,
     add_import,
     decode_import_files,
+    effective_timezone,
     import_read,
-    preview_import,
+    parse_import,
+    save_preview,
 )
 from townlight_records.request_pile.marks import suggest_marks
 from townlight_records.request_pile.queries import (
+    RULES_PROBLEM,
     PileContext,
     build_context,
     count_for_request,
@@ -40,6 +43,7 @@ from townlight_records.request_pile.queries import (
     open_requests,
     pile_detail,
     pile_lock,
+    read_settings_row,
     request_texts,
     settings_read,
     settings_snapshot,
@@ -85,7 +89,10 @@ async def update_settings(session: AsyncSession, data, *, actor, native_role: st
     old_rule = new_rule = settings.rule_id or ""
     if "rule_id" in provided:
         rule_id = (data.rule_id or "").strip()
-        if rule_id and not rules_problem and rule_id not in rules:
+        if rules_problem:
+            if rule_id != (settings.rule_id or "").strip():
+                raise ValueError(RULES_PROBLEM)
+        elif rule_id and rule_id not in rules:
             raise ValueError("Choose one of the listed law rules.")
         settings.rule_id = rule_id
         new_rule = rule_id
@@ -154,25 +161,33 @@ def _due_fields(request: RecordsRequest, ctx: PileContext) -> tuple:
 
 
 async def _recount_due_dates(
-    session: AsyncSession, ctx: PileContext, request_ids: list | None = None
+    session: AsyncSession, ctx: PileContext, request_ids: list | None = None,
+    *, include_no_basis: bool = False,
 ) -> None:
     if ctx.problem:
         # A broken rule file: never count or change due dates.
         return
+    pile_ids = select(RequestImportRow.request_id).where(
+        RequestImportRow.state == "added",
+        RequestImportRow.request_id.is_not(None),
+    )
     statement = select(RecordsRequest).execution_options(populate_existing=True)
-    if request_ids is not None:
-        if not request_ids:
-            return
-        statement = statement.where(RecordsRequest.id.in_(request_ids))
+    if request_ids is None:
+        statement = statement.where(RecordsRequest.id.in_(pile_ids))
     else:
-        statement = statement.where(
-            RecordsRequest.id.in_(
-                select(RequestImportRow.request_id).where(
-                    RequestImportRow.state == "added",
-                    RequestImportRow.request_id.is_not(None),
+        conditions = []
+        if request_ids:
+            conditions.append(RecordsRequest.id.in_(list(request_ids)))
+        if include_no_basis:
+            conditions.append(
+                and_(
+                    RecordsRequest.id.in_(pile_ids),
+                    func.trim(func.coalesce(RecordsRequest.deadline_basis, "")) == "",
                 )
             )
-        )
+        if not conditions:
+            return
+        statement = statement.where(or_(*conditions))
     statement = (
         statement.where(RecordsRequest.deadline_reviewed_at.is_(None))
         .order_by(RecordsRequest.id)
@@ -416,8 +431,11 @@ async def add_import_with_suggestions(
     piles: list[dict] = []
     marks: list[dict] = []
     message = ""
+    if not ctx.problem and ctx.rule is not None:
+        await _recount_due_dates(
+            session, ctx, request_ids=result.added, include_no_basis=True
+        )
     if result.added:
-        await _recount_due_dates(session, ctx, request_ids=result.added)
         await _refresh_marks(session, ctx)
         await _suggest_piles(session, ctx)
         added_ids = list(result.added)
@@ -716,11 +734,15 @@ async def create_import(
     items = decode_import_files(files)
     if not items:
         raise ValueError("Add at least one file.")
-    # preview_import parses first and takes the pile lock after parsing.
+    # Read settings without an insert, then parse with no lock held.
+    settings = await read_settings_row(session)
+    parsed = await parse_import(items, settings=settings, mapping=mapping)
+    await pile_lock(session)
     settings = await get_settings_row(session)
-    import_row = await preview_import(
-        session, items, actor=actor, settings=settings, mapping=mapping, source_kind="files",
-        native_role=native_role,
+    if effective_timezone(settings) != parsed.timezone:
+        raise ConflictError("The settings were changed by someone else. Try again.")
+    import_row = await save_preview(
+        session, parsed, actor=actor, source_kind="files", native_role=native_role,
     )
     await _audit(
         session, "request-pile-create-preview", resource_type="request_import",
