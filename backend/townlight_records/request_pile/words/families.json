@@ -59,7 +59,8 @@
         "criminal complaint", "criminal complaints", "police complaint", "police complaints",
         "informe policial", "informes policiales", "informe de incidente",
         "informes de incidente", "reporte policial", "reportes policiales",
-        "registro de arresto", "registros de arresto", "arresto", "arrestos"
+        "registro de arresto", "registros de arresto", "arresto", "arrestos",
+        "booking record"
       ]
     },
     "police_log": {
@@ -73,7 +74,9 @@
         "patrol log", "patrol logs", "shift log", "shift logs", "blotter", "blotters",
         "calls for service", "run sheet", "run sheets", "registro policial",
         "registros policiales", "hoja de llamadas", "hojas de llamadas", "nota de oficial",
-        "notas de oficial", "notas del oficial", "bitacora", "bitacoras"
+        "notas de oficial", "notas del oficial", "bitacora", "bitacoras",
+        "911 call", "911 audio", "911 recording", "call recording", "dispatch audio",
+        "dispatch recording", "cad dispatch log"
       ]
     },
     "body_camera": {
@@ -86,7 +89,8 @@
         "in car video", "in-car video", "police video", "police videos",
         "body camera footage", "body camera video", "camera footage", "camara corporal",
         "camaras corporales", "video corporal", "camara del patrullero",
-        "video del patrullero"
+        "video del patrullero",
+        "video index", "camera index", "camera video"
       ]
     },
     "fire_incidents": {
@@ -99,7 +103,9 @@
         "fire response", "fire responses", "structure fire", "structure fires",
         "burn permit", "burn permits", "ambulance report", "ambulance reports", "ems report",
         "ems reports", "ems record", "ems records", "rescue report", "rescue reports",
-        "incendio", "incendios", "bomberos", "reporte de bomberos", "reportes de bomberos"
+        "incendio", "incendios", "bomberos", "reporte de bomberos", "reportes de bomberos",
+        "fire inspection", "fire inspection report", "fire safety inspection",
+        "inspeccion de incendios", "inspecciones de incendios"
       ]
     },
     "minutes_packets": {
@@ -216,7 +222,11 @@
         "water department records", "water department record", "cuenta de agua",
         "cuentas de agua", "recibo de agua", "recibos de agua", "medidor", "medidores",
         "lectura del medidor", "lecturas del medidor", "servicio de agua",
-        "consumo de agua"
+        "consumo de agua",
+        "billing record", "billing file", "billing statement", "usage history",
+        "usage and billing history", "billing and usage history", "statement", "meter read",
+        "utility file", "utility service", "utility statement", "estado de cuenta",
+        "estados de cuenta"
       ]
     },
     "assessing": {
@@ -323,7 +333,8 @@
         "trash hauling license", "amusement license", "licencia", "licencias",
         "licencia de perro", "licencias de perro", "certificado de negocio",
         "certificados de negocio", "permiso de perrera", "permisos de perrera",
-        "licencia de alcohol", "licencias de alcohol"
+        "licencia de alcohol", "licencias de alcohol",
+        "liquor licensing"
       ]
     },
     "elections": {
@@ -512,7 +523,9 @@
         "health codes", "building code", "building codes",
         "aplicacion del codigo", "oficial de codigo", "infraccion", "infracciones",
         "aviso de infraccion", "avisos de infraccion", "orden de cese",
-        "demolicion ordenada"
+        "demolicion ordenada",
+        "noise complaint", "code complaint", "property complaint", "queja de ruido",
+        "quejas de ruido", "queja", "quejas"
       ]
     },
     "animal_control": {

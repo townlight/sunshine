@@ -2,15 +2,15 @@
   "boards": {
     "Board of Health": ["board of health", "health department", "junta de salud", "consejo de salud"],
     "Selectboard": ["selectboard", "select board", "board of selectmen", "selectmen", "junta de selectmen"],
-    "Zoning Board of Appeals": ["zoning board of appeals", "zba", "junta de apelaciones de zonificacion"],
+    "Zoning Board of Appeals": ["zoning board of appeals", "zba", "junta de apelaciones de zonificacion", "zoning board", "board of zoning appeals", "board of adjustment", "zoning board of adjustment", "junta de zonificacion"],
     "Planning Board": ["planning board", "junta de planificacion"],
     "Conservation Commission": ["conservation commission", "comision de conservacion"],
     "Cemetery Commission": ["cemetery commission", "comision de cementerio"],
     "Council on Aging": ["council on aging", "consejo sobre el envejecimiento"],
     "Historical Commission": ["historical commission", "comision historica"],
-    "Library Trustees": ["library trustees", "library trustee", "board of library trustees", "fideicomisarios de la biblioteca"],
-    "Finance Committee": ["finance committee", "comite de finanzas"],
-    "School Committee": ["school committee", "comite escolar"],
+    "Library Trustees": ["library trustees", "library trustee", "board of library trustees", "fideicomisarios de la biblioteca", "library board", "board of trustees of the library", "junta de la biblioteca"],
+    "Finance Committee": ["finance committee", "comite de finanzas", "budget committee"],
+    "School Committee": ["school committee", "comite escolar", "school board", "board of education", "junta escolar"],
     "Town Meeting": ["town meeting", "annual town meeting", "special town meeting", "asamblea municipal"],
     "Highway Department": ["highway department", "highway dept", "departamento de carreteras"],
     "Public Works": ["public works department", "department of public works", "public works", "dpw", "departamento de obras publicas"],
@@ -18,11 +18,15 @@
     "Water Department": ["water department", "water dept", "departamento de agua"],
     "Fire Department": ["fire department", "fire dept", "departamento de bomberos"],
     "Building Department": ["building department", "building inspector", "building inspectors", "departamento de construccion"],
-    "Town Clerk": ["town clerk", "clerks office", "secretario municipal"],
+    "Town Clerk": ["town clerk", "clerks office", "secretario municipal", "city clerk", "village clerk"],
     "Accountant": ["town accountant", "accountant", "contador municipal"],
     "Assessor": ["board of assessors", "assessors", "assessor", "tasador"],
     "School District": ["school district", "distrito escolar"],
     "Town Counsel": ["town counsel", "town attorney"],
-    "Town Moderator": ["town moderator", "moderator"]
+    "Town Moderator": ["town moderator", "moderator"],
+    "Governing Body": ["city council", "town council", "village council", "council meeting", "council meetings", "council minutes", "concejo municipal", "consejo municipal", "ayuntamiento"],
+    "Planning Commission": ["planning commission", "planning and zoning commission", "comision de planificacion"],
+    "Parks Commission": ["parks commission", "park commission", "recreation commission", "parks and recreation commission", "parks board", "comision de parques"],
+    "Housing Authority": ["housing authority", "autoridad de vivienda"]
   }
 }

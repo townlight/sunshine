@@ -4,11 +4,24 @@ from __future__ import annotations
 import calendar
 from collections import defaultdict
 from collections.abc import Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from .entities import project_key
+from .links import Link
+from .matching import (
+    Thing,
+    asked_first,
+    asked_kinds,
+    clean_names,
+    content_words,
+    group_same,
+    numbered,
+    weigh,
+)
+from .period_forms import single_days
 from .reading import Ask, RequestText, learn_vocabulary, read_ask_with_names
+from .spelling import repair_texts
 from .textbase import load_json, phrase_tokens
 
 
@@ -153,12 +166,50 @@ class _Unit:
     project_sigs: tuple[tuple[str, frozenset[str]], ...]
 
 
-def _build_items(items: Sequence[RequestText]) -> list[_Item]:
-    ordered = sorted(
+def _in_order(items: Sequence[RequestText]) -> list[RequestText]:
+    return sorted(
         items,
         key=lambda item: (item.key, item.text or "",
                           item.received_on.isoformat() if item.received_on else ""),
     )
+
+
+def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
+            links: Sequence[Link]) -> list[Thing]:
+    """The same requests, in the form the matcher compares."""
+    skips = []
+    for item in parsed:
+        skip = {tok for values in (item.addresses, item.streets, item.names, item.projects)
+                for value in values for tok in value.split()}
+        skips.append(skip)
+    words = weigh([content_words(source.text or "", skip)
+                   for source, skip in zip(ordered, skips, strict=True)])
+    return [
+        Thing(
+            key=item.key,
+            period=(item.ask.period_start, item.ask.period_end),
+            addresses=item.addresses,
+            codes=item.cases,
+            names=clean_names(sorted(item.names)),
+            projects=tuple(sig for _key, sig in item.project_sigs if len(sig) >= 2),
+            streets=item.streets,
+            boards=item.boards,
+            families=item.families,
+            main=main & item.families,
+            first=first if first in item.families else "",
+            kinds=asked_kinds(source.text or ""),
+            numbers=numbered(source.text or ""),
+            days=frozenset(single_days(source.text or "")),
+            words=weight,
+            links=tuple(link for link in links if link.code in item.cases),
+        )
+        for source, item, weight in zip(ordered, parsed, words, strict=True)
+        for main, first in [asked_first(source.text or "")]
+    ]
+
+
+def _build_items(items: Sequence[RequestText]) -> list[_Item]:
+    ordered = _in_order(items)
     learned_names, learned_projects, town = learn_vocabulary(ordered)
     result: list[_Item] = []
     street_types = _street_types()
@@ -388,41 +439,19 @@ def _empty_family_groups(group: list[int], units: list[_Unit]) -> list[list[int]
     return [sorted(members) for members in clusters.values()]
 
 
-def suggest_piles(items: Sequence[RequestText]) -> list[Pile]:
+def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> list[Pile]:
     """Suggest same-request and same-subject piles. Input order does not matter."""
     if not items:
         return []
-    parsed = _build_items(items)
+    ordered = _in_order(items)
+    fixed = repair_texts([item.text or "" for item in ordered])
+    ordered = [replace(item, text=text) for item, text in zip(ordered, fixed, strict=True)]
+    parsed = _build_items(ordered)
     if len(parsed) < 2:
         return []
 
-    buckets: dict[tuple, list[int]] = defaultdict(list)
-    for index, item in enumerate(parsed):
-        has_content = bool(item.families or item.ids)
-        has_anchor = bool(item.ids or item.ask.period_start or item.ask.period_end)
-        if not (has_content and has_anchor):
-            continue
-        signature = (item.families, item.ids, item.ask.period_start, item.ask.period_end)
-        buckets[signature].append(index)
-
-    request_groups: list[list[int]] = []
-    piles: list[Pile] = []
-    for signature in sorted(buckets, key=lambda sig: repr(sig)):
-        clusters: list[_ReqCluster] = []
-        for index in buckets[signature]:
-            item = parsed[index]
-            for cluster in clusters:
-                if cluster.accepts(item):
-                    cluster.add(index, item)
-                    break
-            else:
-                clusters.append(_ReqCluster(index, item))
-        for cluster in clusters:
-            if len(cluster.idxs) < 2:
-                continue
-            idxs = sorted(cluster.idxs)
-            request_groups.append(idxs)
-            piles.append(_same_request_pile([parsed[index] for index in idxs]))
+    request_groups = group_same(_things(ordered, parsed, links))
+    piles = [_same_request_pile([parsed[index] for index in group]) for group in request_groups]
 
     in_group: dict[int, list[int]] = {}
     for group in request_groups:

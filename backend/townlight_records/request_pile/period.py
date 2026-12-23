@@ -6,6 +6,7 @@ import re
 from dataclasses import dataclass
 from datetime import date, timedelta
 
+from .period_forms import whole_forms
 from .textbase import gap, is_cap, load_json, norm_text
 
 
@@ -471,6 +472,12 @@ def extract_period(
                         sd = rec - timedelta(days=count)
                     t0 = i - 1 if i > 0 and w[i - 1] in ("the", "over", "los", "las") else i
                     add(t0, k + 1, sd, rec, "relative", 35, explicit=False)
+
+    for c0, c1, first, last, name in whole_forms(original):
+        inside = [i for i, tok in enumerate(tokens) if tok[1] >= c0 and tok[2] <= c1]
+        if inside:
+            kind = {"month": "month", "half": "half"}.get(name, "range")
+            add(inside[0], inside[-1] + 1, first, last, kind, 120)
 
     # "from X", "through X", "after X" modify the candidate that follows.
     for base in cands[:]:

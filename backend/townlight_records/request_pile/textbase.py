@@ -186,6 +186,14 @@ def families_index() -> dict:
 
 
 @cache
+def asked_index() -> dict:
+    """Phrases for single kinds of paper, such as an invoice or a survey."""
+    raw = load_json("asked_things.json")
+    phrases = [(word, kind) for kind, words in raw["asked"].items() for word in words]
+    return build_phrase_index(phrases + [(word, "*") for word in raw["everything"]])
+
+
+@cache
 def family_labels() -> dict[str, str]:
     return {family: info["label"] for family, info in _families_raw()["families"].items()}
 
@@ -240,6 +248,12 @@ _URL_RE = re.compile(r"https?://\S+")
 _SELF_NAME_RE = re.compile(
     r"(?i:\b(?:my name is|name is|i am|i'm|im|this is|signed|cordially)\s+)"
     r"([A-Z][A-Za-z'\u2019-]*(?:\s+[A-Z][A-Za-z'\u2019-]*){0,3})")
+_SIGNED_INLINE_RE = re.compile(
+    r"(?i:\b(?:sincerely|respectfully|regards|thank you|thanks|atentamente|gracias)[,.!]?\s+)"
+    r"([A-Z][A-Za-z'\u2019-]+(?:\s+[A-Z][A-Za-z'\u2019-]+){1,3})[.!]?\s*$", re.MULTILINE)
+_CALLER_RE = re.compile(
+    r"(?i:\b(?:caller|resident|requester|visitor)\s+)"
+    r"([A-Z][A-Za-z'\u2019-]+(?:\s+[A-Z][A-Za-z'\u2019-]+){1,2})")
 _TOWN_OF_RE = re.compile(
     r"(?i:\b(?:town|city|village|borough|municipality)\s+of\s+)"
     r"((?:[A-Z][A-Za-z'\u2019-]*\s*){1,3})")
@@ -278,6 +292,8 @@ def _inline_spans(text: str) -> list[tuple[int, int]]:
         for match in regex.finditer(text):
             spans.append((match.start(), match.end()))
     noise = known_vocab()
+    for regex in (_SIGNED_INLINE_RE, _CALLER_RE):
+        spans += [(match.start(1), match.end(1)) for match in regex.finditer(text)]
     for match in _SELF_NAME_RE.finditer(text):
         captured = match.group(1)
         tokens = phrase_tokens(captured)

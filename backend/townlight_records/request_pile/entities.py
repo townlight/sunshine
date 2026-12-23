@@ -24,9 +24,10 @@ class Found:
 
 
 # INC-2024-0012, INC-C1-2024-0012, ACCT-C1-1003, 24-0113 and 26-08-0413 are whole codes.
-_CASE_CODE_RE = re.compile(
+CASE_CODE_RE = re.compile(
     r"\b[A-Za-z]{1,6}(?:-[A-Za-z]{0,3}\d{1,2}[A-Za-z]?)?-\d{2,}(?:-[A-Za-z0-9]+)*\b"
-    r"|(?<![\d-])\d{2}(?:-\d{2})?-\d{3,6}\b(?!-)")
+    r"|(?<![\d-])\d{2}(?:-\d{2})?-\d{3,6}\b(?!-)"
+    r"|(?<![\d-])\d{2,4}-\d{4}-\d{3,5}\b(?!-)")
 _CASE_KEYWORDS = (
     "parcel", "parcela", "case", "caso", "permit", "permiso", "application", "solicitud",
     "file", "expediente", "license", "licencia", "account", "cuenta", "invoice", "factura",
@@ -72,9 +73,9 @@ def extract_cases(masked: str, tokens: list[tuple[str, int, int]],
     found: dict[str, Found] = {}
     covered: set[int] = set()
     ids: set[str] = set()
-    for regex in (_CASE_CODE_RE, _CASE_KEYWORD_RE):
+    for regex in (CASE_CODE_RE, _CASE_KEYWORD_RE):
         for match in regex.finditer(masked):
-            if regex is _CASE_CODE_RE:
+            if regex is CASE_CODE_RE:
                 value = match.group(0).upper().rstrip("-")
                 start, end = match.start(), match.end()
                 words = match.group(0).strip()
@@ -125,6 +126,12 @@ def _name_stop() -> set[str]:
     return stop
 
 
+def _breaks(original: str, left: tuple[str, int, int], right: tuple[str, int, int]) -> bool:
+    """A mark between two words that no street name has inside it."""
+    between = gap(original, left, right)
+    return any(ch in between for ch in "&:;\n?!") or ("." in between and len(left[0]) > 2)
+
+
 def extract_addresses(tokens: list[tuple[str, int, int]], original: str,
                       blocked: set[int]) -> tuple[tuple[Found, ...], set[int], set[str]]:
     aliases, type_first, _ = _street_tables()
@@ -154,6 +161,8 @@ def extract_addresses(tokens: list[tuple[str, int, int]], original: str,
                 if j in blocked:
                     break
                 word = tokens[j][0]
+                if _breaks(original, tokens[j - 1], tokens[j]):
+                    break
                 if word in aliases:
                     type_idx = j
                     break
@@ -193,10 +202,15 @@ def extract_streets(tokens: list[tuple[str, int, int]], original: str,
     for j in range(n):
         if tokens[j][0] not in aliases or j in blocked or j in covered:
             continue
+        if tokens[j][0] == "row" and not is_cap(tokens[j], original):
+            continue
         back: list[int] = []
         k = j - 1
         while (k >= 0 and len(back) < 3 and k not in blocked
-               and tokens[k][0].isalpha() and tokens[k][0] not in stop):
+               and tokens[k][0].isalpha() and tokens[k][0] not in stop
+               and not _breaks(original, tokens[k], tokens[k + 1])
+               and not (back and is_cap(tokens[k + 1], original)
+                        and not is_cap(tokens[k], original))):
             back.append(k)
             k -= 1
         if not back:
