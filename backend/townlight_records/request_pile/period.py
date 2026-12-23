@@ -366,36 +366,6 @@ def extract_period(
                     sd, ed = _fiscal_span(y1 - 1)
                     add(i, k + 1, sd, ed, "fiscal", 98)
 
-    # First or last N months of a year, such as "the first six months of 2025".
-    for i in range(n):
-        tok = w[i]
-        if tok not in ("first", "last", "ultimos", "ultimas"):
-            continue
-        k, count = i + 1, None
-        if k < n and re.fullmatch(r"\d{1,2}", w[k]):
-            count, k = int(w[k]), k + 1
-        elif k < n and w[k] in count_words:
-            count, k = count_words[w[k]], k + 1
-        if count is None or not (1 <= count <= 12):
-            continue
-        if k >= n or w[k] not in month_words:
-            continue
-        k += 1
-        if k < n and w[k] in ("of", "de", "del"):
-            k += 1
-        year, y_idx = fyear(k)
-        if year is None:
-            continue
-        if tok in ("last", "ultimos", "ultimas"):
-            start_month = 13 - count
-            sd = date(year, start_month, 1)
-            ed = date(year, 12, 31)
-        else:
-            sd = date(year, 1, 1)
-            ed = date(year, count, _month_days(year, count))
-        t0 = i - 1 if i > 0 and w[i - 1] in ("the", "el") else i
-        add(t0, y_idx + 1, sd, ed, "partial", 99)
-
     # Halves of a year.
     for i in range(n):
         tok = w[i]

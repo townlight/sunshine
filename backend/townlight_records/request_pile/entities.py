@@ -3,20 +3,16 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from functools import cache
 
 from .textbase import (
-    boards_index,
+    build_index,
     expand_phrase,
     families_index,
     gap,
     is_cap,
-    known_vocab,
     load_json,
     match_phrases,
     phrase_tokens,
-    records_index,
-    tokenize,
 )
 
 
@@ -26,7 +22,10 @@ class Found:
     words: str
 
 
-_CASE_CODE_RE = re.compile(r"\b[A-Za-z]{1,4}-\d{2,}(?:-[A-Za-z0-9]+)?\b")
+# INC-2024-0012, INC-C1-2024-0012, ACCT-C1-1003, 24-0113 and 26-08-0413 are whole codes.
+_CASE_CODE_RE = re.compile(
+    r"\b[A-Za-z]{1,6}(?:-[A-Za-z]{0,3}\d{1,2}[A-Za-z]?)?-\d{2,}(?:-[A-Za-z0-9]+)*\b"
+    r"|(?<![\d-])\d{2}(?:-\d{2})?-\d{3,6}\b(?!-)")
 _CASE_KEYWORDS = (
     "parcel", "parcela", "case", "caso", "permit", "permiso", "application", "solicitud",
     "file", "expediente", "license", "licencia", "account", "cuenta", "invoice", "factura",
@@ -45,80 +44,10 @@ def id_parts(token: str) -> list[str]:
     return [part for part in parts if part]
 
 
-_COMPANY_ENDINGS = {
-    "co", "company", "companies", "corp", "corporation", "inc", "incorporated", "llc",
-    "ltd", "lp", "llp", "partners", "partner", "associates", "associate",
-}
-
-
-def name_key(value: str) -> str:
-    """Order-free company or person key with legal endings and partners removed."""
-    common = load_json("common_words.json")
-    connectors = set(common["connector_words"])
-    tokens = [tok for tok in phrase_tokens(value)
-              if tok not in _COMPANY_ENDINGS and tok not in connectors]
-    if not tokens:
-        tokens = [tok for tok in phrase_tokens(value) if tok not in _COMPANY_ENDINGS]
-    return " ".join(sorted(tokens)) if tokens else " ".join(phrase_tokens(value))
-
-
-def _valid_code(value: str) -> bool:
-    alnum = "".join(ch for ch in value if ch.isalnum())
-    if not alnum or not any(ch.isdigit() for ch in alnum):
-        return False
-    digits = sum(ch.isdigit() for ch in alnum)
-    if alnum.isdigit():
-        if len(alnum) <= 2:
-            return False
-        return not (len(alnum) == 4 and 1800 <= int(alnum) <= 2099)
-    if digits == 1 and len(alnum) <= 3:
-        return False
-    return digits >= 2 or len(alnum) >= 4
-
-
-def code_key(value: str) -> str:
-    return "".join(ch for ch in value.lower() if ch.isalnum())
-
-
-def code_form(value: str) -> str:
-    raw = value.strip().lower()
-    match = re.match(r"[a-z]+", raw)
-    if match is not None:
-        return "a:" + match.group(0)
-    groups = re.findall(r"\d+", raw)
-    return "d:" + "-".join(str(len(group)) for group in groups)
-
-
-def is_name_subset(left: frozenset[str], right: frozenset[str]) -> bool:
-    if not left or not right:
-        return False
-    return left <= right or right <= left
-
-
-def distinctive_tokens(tokens: frozenset[str]) -> frozenset[str]:
-    common = load_json("common_words.json")
-    noise = set(common["stop_words"]) | set(common["generic_record_words"])
-    noise |= {"company", "co", "inc", "llc", "ltd", "corp", "corporation", "partners",
-              "partner", "associates", "service", "services"}
-    vocab = known_vocab()
-    return frozenset(tok for tok in tokens if len(tok) >= 2 and tok not in noise
-                     and tok not in vocab and not tok.isdigit())
-
-
-@cache
-def kind_family_map() -> dict[str, frozenset[str]]:
-    raw = load_json("record_kinds.json")["record_kinds"]
-    result: dict[str, frozenset[str]] = {}
-    for kind in raw:
-        found, _ = extract_families(tokenize(kind), kind, set())
-        result[kind] = frozenset(item.value for item in found)
-    return result
-
-
 def project_key(value: str) -> str:
     """Order-free key for a project name with generic project words removed."""
     generic = {
-        "project", "projects", "job", "jobs", "work", "replacement", "replacements",
+        "project", "projects", "job", "jobs", "work", "works", "replacement", "replacements",
         "repair", "repairs", "renovation", "renovations", "reconstruction", "installation",
         "installations", "upgrade", "upgrades", "expansion", "expansions", "demolition",
         "demolitions", "painting", "lighting", "widening", "extension", "extensions",
@@ -151,25 +80,25 @@ def extract_cases(masked: str, tokens: list[tuple[str, int, int]],
             else:
                 marker = (match.group(1) or "").strip()
                 value = match.group(2).upper().rstrip("-")
-                start, end = match.start(), match.end()
+                start, end = match.start(2), match.end(2)
                 words = match.group(0).strip()
                 if (value.isdigit() and len(value) == 4 and 1800 <= int(value) <= 2099
                         and marker == ""):
                     continue
                 if not any(ch.isdigit() for ch in value):
                     continue
-            if not value or not _valid_code(value):
+            if not value:
                 continue
             span_tokens = _token_span(tokens, start, end)
             if span_tokens and span_tokens <= date_tokens and value.isdigit() and len(value) == 4:
                 continue
             found.setdefault(value, Found(value, words))
             covered.update(span_tokens)
-            ids.add(value)
+            for part in id_parts(value):
+                ids.add(part)
     return (tuple(sorted(found.values(), key=lambda f: (f.value, f.words))), covered, ids)
 
 
-@cache
 def _street_tables() -> tuple[dict[str, str], set[str], set[str]]:
     raw = load_json("street_types.json")
     aliases = {tok: canon for canon, names in raw["street_types"].items()
@@ -177,7 +106,6 @@ def _street_tables() -> tuple[dict[str, str], set[str], set[str]]:
     return aliases, set(raw["type_first_words"]), set(raw["street_prepositions"])
 
 
-@cache
 def _name_stop() -> set[str]:
     common = load_json("common_words.json")
     stop = set(common["stop_words"]) | set(common["generic_record_words"])
@@ -199,8 +127,7 @@ def extract_addresses(tokens: list[tuple[str, int, int]], original: str,
 
     def add(number: str, names: list[int], type_idx: int, start: int, canon: str) -> None:
         core = " ".join(tokens[x][0] for x in names)
-        clean_number = str(int(number)) if number.isdigit() else number
-        value = f"{clean_number} {core} {canon}".strip()
+        value = f"{number} {core} {canon}".strip()
         words = original[tokens[start][1]:tokens[type_idx][2]]
         found.setdefault(value, Found(value, words))
         covered.update(range(start, type_idx + 1))
@@ -354,7 +281,6 @@ def capitalized_runs(tokens: list[tuple[str, int, int]], original: str,
     return runs
 
 
-@cache
 def _project_words() -> set[str]:
     raw = load_json("project_words.json")
     words: set[str] = set()
@@ -366,21 +292,19 @@ def _project_words() -> set[str]:
     return words
 
 
-@cache
-def _project_extract_data() -> tuple[set[str], set[str], set[str]]:
+def extract_projects(tokens: list[tuple[str, int, int]], original: str,
+                     blocked: set[int]) -> tuple[tuple[Found, ...], set[int]]:
     common = load_json("common_words.json")
     connectors = set(load_json("project_words.json")["connectors"]) | set(
         common["connector_words"])
     noise = set(common["capitalized_noise_words"]) - {
         "town", "public", "annual", "special", "meeting", "record", "records"}
-    word_set = set(load_json("project_words.json")["project_words"])
-    word_set.update(_project_words())
-    return connectors, noise, word_set
-
-
-def extract_projects(tokens: list[tuple[str, int, int]], original: str,
-                     blocked: set[int]) -> tuple[tuple[Found, ...], set[int]]:
-    connectors, noise, word_set = _project_extract_data()
+    project_words = load_json("project_words.json")["project_words"]
+    word_set = set(project_words)
+    for word in project_words:
+        for variant in expand_phrase(phrase_tokens(word)):
+            if len(variant) == 1:
+                word_set.add(variant[0])
     found: dict[str, Found] = {}
     covered: set[int] = set()
     for run in capitalized_runs(tokens, original, blocked):
@@ -423,7 +347,9 @@ def extract_projects(tokens: list[tuple[str, int, int]], original: str,
 
 def extract_boards(tokens: list[tuple[str, int, int]], original: str) -> tuple[
         tuple[Found, ...], set[int]]:
-    matches = match_phrases(tokens, original, boards_index())
+    raw = load_json("boards.json")
+    index = build_index(raw["boards"])
+    matches = match_phrases(tokens, original, index)
     by_canon = {m[2]: Found(m[2], m[3]) for m in matches}
     covered = {k for start, end, _, _ in matches for k in range(start, end)}
     return tuple(sorted(by_canon.values(), key=lambda f: (f.value, f.words))), covered
@@ -500,7 +426,7 @@ def extract_families(tokens: list[tuple[str, int, int]], original: str,
 def extract_records(tokens: list[tuple[str, int, int]], original: str,
                     blocked: set[int]) -> tuple[Found, ...]:
     raw = load_json("record_kinds.json")
-    index = records_index()
+    index = build_index(raw["record_kinds"])
     modifiers, heads = set(raw["permit_modifiers"]), set(raw["permit_heads"])
     n, i = len(tokens), 0
     covered: set[int] = set(blocked)

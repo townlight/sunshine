@@ -41,10 +41,10 @@ def _kept_sentence(label: str, kept_by: str) -> str:
 
 
 def _too_vague_mark(item: RequestText, ask) -> Mark | None:
-    has_record = bool(ask.families or ask.record_kinds or ask.ordinary_records)
+    has_record = bool(ask.families or ask.record_kinds)
     has_thing = bool(
         ask.addresses or ask.streets or ask.projects or ask.case_numbers
-        or ask.people or ask.identifiers or ask.boards
+        or ask.people or ask.identifiers
     )
     has_period = ask.period_start is not None or ask.period_end is not None
     if not ((not has_thing and not has_period) or (not has_record and not has_thing)):
