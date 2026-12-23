@@ -1,6 +1,7 @@
 """Read-only mailbox tests with a small fake IMAP server. Three database tests."""
 
 import asyncio
+import contextlib
 import hashlib
 import imaplib
 import json
@@ -82,6 +83,9 @@ class FakeIMAPServer:
 
     def stop(self) -> None:
         self._closed = True
+        # On Linux a waiting accept() still takes one call after close(). Wake it first.
+        with contextlib.suppress(OSError):
+            self._socket.shutdown(socket.SHUT_RDWR)
         try:
             self._socket.close()
         except OSError:
@@ -548,6 +552,9 @@ class TLSAttemptServer:
 
     def stop(self):
         self._closed = True
+        # On Linux a waiting accept() still takes one call after close(). Wake it first.
+        with contextlib.suppress(OSError):
+            self._socket.shutdown(socket.SHUT_RDWR)
         try:
             self._socket.close()
         except OSError:
@@ -856,6 +863,7 @@ async def test_mailbox_login_refusal_and_other_failure_texts(native_api, monkeyp
     headers = {"X-Townlight-Session": proof}
     assert (await _save_mailbox(api, headers)).status_code == 200
     server = FakeIMAPServer([], login_ok=False)
+    real_ssl = imaplib.IMAP4_SSL
     _patch_ssl(monkeypatch, server)
     try:
         failed = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
@@ -868,6 +876,7 @@ async def test_mailbox_login_refusal_and_other_failure_texts(native_api, monkeyp
     finally:
         server.stop()
 
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", real_ssl)
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
     probe.bind(("127.0.0.1", 0))
     closed_port = probe.getsockname()[1]
