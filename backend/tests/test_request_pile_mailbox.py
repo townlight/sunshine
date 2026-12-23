@@ -267,8 +267,8 @@ async def test_mailbox_read_only_preview_add_leave_out_and_no_send(native_api, m
         )
         assert added.status_code == 200, added.text
         result = added.json()
-        assert len(result["added"]) == 2
-        assert result["left_out"] == [newsletter["id"]]
+        assert result["added"] == 2
+        assert result["left_out"] == 1
         assert "No law rule is chosen yet" in result["message"]
 
         async with session_factory() as session:
@@ -331,7 +331,7 @@ async def test_mailbox_limits_uidvalidity_and_message_id_dedupe(native_api, monk
         added = await api.post(
             f"{PREFIX}/imports/{third['id']}/add", json={"leave_out": []}, headers=headers
         )
-        assert added.status_code == 200 and len(added.json()["added"]) == 1
+        assert added.status_code == 200 and added.json()["added"] == 1
 
         server.uidvalidity = 222
         server.messages = sorted([(1, raw1), (2, raw2), (3, raw3), (5, raw5), (10, raw4)])
@@ -353,8 +353,8 @@ async def test_mailbox_limits_uidvalidity_and_message_id_dedupe(native_api, monk
             f"{PREFIX}/imports/{body['id']}/add", json={"leave_out": []}, headers=headers
         )
         assert final_add.status_code == 200
-        assert len(final_add.json()["added"]) == 4
-        assert len(final_add.json()["already_here"]) == 1
+        assert final_add.json()["added"] == 4
+        assert final_add.json()["already_here"] == 1
         async with session_factory() as session:
             assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 5
             assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0

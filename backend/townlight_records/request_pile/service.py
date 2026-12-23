@@ -366,11 +366,13 @@ async def add_import_with_suggestions(
         new={"state": "added", "counts": result.counts, "added": len(result.added)},
     )
     return {
-        "added": [str(value) for value in result.added],
-        "left_out": [str(value) for value in result.left_out],
-        "already_here": [str(value) for value in result.already_here],
-        "problems": [str(value) for value in result.problems],
-        "piles": piles, "marks": marks, "message": message, "counts": result.counts,
+        "added": len(result.added),
+        "left_out": len(result.left_out),
+        "already_here": len(result.already_here),
+        "problems": len(result.problems),
+        "piles": len(piles),
+        "marks": len(marks),
+        "message": message,
     }
 
 

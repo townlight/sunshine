@@ -34,7 +34,7 @@ from townlight_records.request_pile.reading import NotKept, RequestText
 _CLOSED_STATUSES = (RequestStatus.CLOSED, RequestStatus.FULFILLED)
 _RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
 _DEFAULT_OPEN_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
-_VIEWS = ("due", "overdue", "needs_look", "too_vague", "not_kept", "repeats")
+_VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats")
 
 
 @dataclass(frozen=True)
@@ -179,7 +179,13 @@ def _needs_look_condition(row):
     )
 
 
-def _view_condition(view: str, row, today_start: datetime):
+def _view_condition(view: str, row, today_start: datetime, week_end_excl: datetime):
+    if view == "due_this_week":
+        return and_(
+            RecordsRequest.statutory_deadline.is_not(None),
+            RecordsRequest.statutory_deadline >= today_start,
+            RecordsRequest.statutory_deadline < week_end_excl,
+        )
     if view == "overdue":
         return RecordsRequest.statutory_deadline.is_not(None) & (
             RecordsRequest.statutory_deadline < today_start
@@ -225,6 +231,7 @@ def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soo
     else:
         due_state = "later"
     received_guessed = bool(row_info[0]) if row_info else False
+    received_unreadable = bool(row_info) and row_info[1] is None
     return {
         "id": str(request.id),
         "tracking_number": request.public_tracking_number or "",
@@ -232,6 +239,7 @@ def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soo
         "contact": request.requester_contact or "",
         "received_at": request.date_received.isoformat() if request.date_received else None,
         "received_guessed": received_guessed,
+        "received_unreadable": received_unreadable,
         "due_on": due_on.isoformat() if due_on else None,
         "days_left": (due_on - today).days if due_on else None,
         "due_state": due_state,
@@ -325,7 +333,8 @@ async def list_requests(
 ) -> dict:
     if view not in _VIEWS:
         raise ValueError(
-            "Unknown view. Use due, overdue, needs_look, too_vague, not_kept or repeats."
+            "Unknown view. Use due, due_this_week, overdue, needs_look, too_vague, "
+            "not_kept or repeats."
         )
     today = today_in(ctx)
     zone = ZoneInfo(ctx.timezone)
@@ -334,7 +343,7 @@ async def list_requests(
     week_end_excl = datetime.combine(week_end + timedelta(days=1), time.min, tzinfo=zone)
     row, row_join = _row_join()
     open_cond = _open_condition()
-    view_cond = _view_condition(view, row, today_start)
+    view_cond = _view_condition(view, row, today_start, week_end_excl)
     search_cond = _search_condition(search)
 
     due_in_range = and_(

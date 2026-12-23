@@ -514,6 +514,7 @@ async def import_read(
         "source_name": import_row.source_name or "", "state": import_row.state,
         "counts": counts, "mapping": import_row.mapping,
         "columns": list(import_row.columns or []), "total": counts["rows"],
+        "mailbox_left": None, "message": "",
         "rows": [{
             "id": str(row.id), "position": row.position, "sender": row.sender_name,
             "contact": row.sender_email or row.sender_phone or "",

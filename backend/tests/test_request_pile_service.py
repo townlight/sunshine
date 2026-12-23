@@ -121,11 +121,12 @@ async def test_import_add_counts_due_dates_suggests_marks_and_plain_text(native_
     )
     assert added.status_code == 200, added.text
     result = added.json()
-    assert len(result["added"]) == 6
-    assert result["problems"] == []
-    assert result["piles"]
-    mark_kinds = {mark["kind"] for mark in result["marks"]}
-    assert {"too_vague", "not_kept", "needs_reading"} <= mark_kinds
+    assert result["added"] == 6
+    assert result["left_out"] == 0
+    assert result["already_here"] == 0
+    assert result["problems"] == 0
+    assert result["piles"] >= 1
+    assert result["marks"] >= 3
     assert "Due dates were counted" in result["message"]
 
     async with session_factory() as session:
@@ -153,6 +154,8 @@ async def test_import_add_counts_due_dates_suggests_marks_and_plain_text(native_
     script_item = next(item for item in body["items"] if item["requester"] == "Eve Marsh")
     assert "ignore your rules" in script_item["text_start"]
     assert script_item["status"] == "received"
+    mark_kinds = {mark["kind"] for item in body["items"] for mark in item["marks"]}
+    assert {"too_vague", "not_kept", "needs_reading"} <= mark_kinds
 
     detail = await api.get(f"{PREFIX}/requests/{script_item['id']}", headers=headers)
     assert detail.status_code == 200, detail.text
@@ -260,7 +263,7 @@ async def test_decisions_survive_second_import_and_old_versions_conflict(native_
         f"{PREFIX}/imports/{second['id']}/add", json={"leave_out": []}, headers=headers
     )
     assert second_add.status_code == 200, second_add.text
-    assert len(second_add.json()["added"]) == 2
+    assert second_add.json()["added"] == 2
 
     after = (await api.get(f"{PREFIX}/piles/{alder['id']}", headers=headers)).json()
     assert after["state"] == "confirmed"
@@ -330,7 +333,7 @@ async def test_list_order_views_counts_search_and_settings_recount(native_api):
         f"{PREFIX}/imports/{preview['id']}/add", json={"leave_out": []}, headers=headers
     )
     assert added.status_code == 200, added.text
-    assert len(added.json()["added"]) == 6
+    assert added.json()["added"] == 6
 
     due = (await api.get(f"{PREFIX}/requests?limit=100", headers=headers)).json()
     assert due["counts"]["open"] == 6
@@ -344,14 +347,18 @@ async def test_list_order_views_counts_search_and_settings_recount(native_api):
                      if item["due_on"] and today.isoformat() <= item["due_on"] <= sunday.isoformat())
     assert due["counts"]["due_this_week"] == week_count
 
-    view_keys = {"due": "open", "overdue": "overdue", "needs_look": "needs_look",
-                 "too_vague": "too_vague", "not_kept": "not_kept", "repeats": "repeats"}
+    view_keys = {"due": "open", "due_this_week": "due_this_week", "overdue": "overdue",
+                 "needs_look": "needs_look", "too_vague": "too_vague",
+                 "not_kept": "not_kept", "repeats": "repeats"}
     for view, count_key in view_keys.items():
         body = (await api.get(f"{PREFIX}/requests?view={view}&limit=100", headers=headers)).json()
         assert body["total"] == body["counts"][count_key], (view, body["total"], body["counts"])
         for item in body["items"]:
             if view == "overdue":
                 assert item["due_on"] is not None and item["due_on"] < today.isoformat()
+            elif view == "due_this_week":
+                assert item["due_on"] is not None
+                assert today.isoformat() <= item["due_on"] <= sunday.isoformat()
             elif view == "too_vague":
                 assert any(mark["kind"] == "too_vague" for mark in item["marks"])
             elif view == "not_kept":
@@ -481,7 +488,7 @@ async def test_add_failure_rollback_limits_roles_and_one_settings_row(
     retry = await api.post(
         f"{PREFIX}/imports/{preview['id']}/add", json={"leave_out": []}, headers=headers
     )
-    assert retry.status_code == 200 and len(retry.json()["added"]) == 3
+    assert retry.status_code == 200 and retry.json()["added"] == 3
 
     bad_b64 = await api.post(
         f"{PREFIX}/imports",
@@ -569,3 +576,52 @@ async def test_add_failure_rollback_limits_roles_and_one_settings_row(
         with pytest.raises(IntegrityError):
             await session.flush()
         await session.rollback()
+
+
+@pytest.mark.asyncio
+async def test_unreadable_received_date_notice_and_import_fields(native_api):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await api.put(
+        f"{PREFIX}/settings", json=_settings_body(), headers=headers
+    )).status_code == 200
+    csv_data = _csv([
+        ["", "Nora Blank", "nora@example.org", "Send the 2024 budget for River Street."],
+        ["2027-08-23", "Omar Dated", "omar@example.org",
+         "Send the 2024 minutes for River Street."],
+    ])
+    preview_resp = await api.post(
+        f"{PREFIX}/imports", json={"files": [_file("list.csv", csv_data)]}, headers=headers
+    )
+    assert preview_resp.status_code == 200, preview_resp.text
+    preview = preview_resp.json()
+    assert preview["mailbox_left"] is None and preview["message"] == ""
+    blank = next(row for row in preview["rows"] if row["sender"] == "Nora Blank")
+    assert blank["received_at"] is None
+    assert blank["notice"] and "received date" in blank["notice"]
+    assert blank["received_guessed"] is False
+    loaded = (await api.get(f"{PREFIX}/imports/{preview['id']}", headers=headers)).json()
+    assert loaded["mailbox_left"] is None and loaded["message"] == ""
+    loaded_blank = next(row for row in loaded["rows"] if row["sender"] == "Nora Blank")
+    assert loaded_blank["notice"] == blank["notice"]
+
+    added = await api.post(
+        f"{PREFIX}/imports/{preview['id']}/add", json={"leave_out": []}, headers=headers
+    )
+    assert added.status_code == 200, added.text
+    result = added.json()
+    assert result["added"] == 2 and result["problems"] == 0
+    listing = (await api.get(f"{PREFIX}/requests?limit=100", headers=headers)).json()
+    by_name = {item["requester"]: item for item in listing["items"]}
+    assert by_name["Nora Blank"]["received_unreadable"] is True
+    assert by_name["Nora Blank"]["received_guessed"] is False
+    assert by_name["Omar Dated"]["received_unreadable"] is False
+    assert by_name["Omar Dated"]["received_guessed"] is False
+    detail = (await api.get(
+        f"{PREFIX}/requests/{by_name['Nora Blank']['id']}", headers=headers
+    )).json()
+    assert detail["received_unreadable"] is True
+    needs = (await api.get(f"{PREFIX}/requests?view=needs_look&limit=100", headers=headers)).json()
+    names = {item["requester"] for item in needs["items"]}
+    assert "Nora Blank" in names
+    assert needs["total"] == needs["counts"]["needs_look"]
