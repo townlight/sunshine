@@ -24,7 +24,7 @@ from sqlalchemy.pool import NullPool
 from tests.conftest import TEST_DATABASE_URL, override_get_session
 from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
-from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC414
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
 from townlight_records.main import create_app
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.request import RecordsRequest
@@ -830,12 +830,11 @@ async def test_create_import_parses_before_taking_pile_lock(client, monkeypatch)
         sync_url = TEST_DATABASE_URL.replace("postgresql+asyncpg", "postgresql+psycopg2")
         engine = create_engine(sync_url)
         try:
-            with engine.connect() as connection:
-                with connection.begin():
-                    locked = connection.execute(
-                        text("SELECT pg_try_advisory_xact_lock(:key)"),
-                        {"key": _PILE_LOCK_KEY},
-                    ).scalar()
+            with engine.connect() as connection, connection.begin():
+                locked = connection.execute(
+                    text("SELECT pg_try_advisory_xact_lock(:key)"),
+                    {"key": _PILE_LOCK_KEY},
+                ).scalar()
         finally:
             engine.dispose()
         assert locked is True

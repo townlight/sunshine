@@ -45,6 +45,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 
+### Native staff account reconciliation source candidate
+
 - Correct the private Records source candidate to 1.8.0.dev7 with a committed native-account reconciliation that runs only after validated mapping and rolls back on failure. This prevents fresh staff accounts from self-blocking during internal source lookup while preserving native-role and module restrictions. Source-candidate correction only; installed acceptance is pending a new signed Suite.
 
 ### Windows shared staff candidate source

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
+from functools import cache
 
 from .textbase import (
     build_index,
@@ -99,6 +100,7 @@ def extract_cases(masked: str, tokens: list[tuple[str, int, int]],
     return (tuple(sorted(found.values(), key=lambda f: (f.value, f.words))), covered, ids)
 
 
+@cache
 def _street_tables() -> tuple[dict[str, str], set[str], set[str]]:
     raw = load_json("street_types.json")
     aliases = {tok: canon for canon, names in raw["street_types"].items()
@@ -106,6 +108,13 @@ def _street_tables() -> tuple[dict[str, str], set[str], set[str]]:
     return aliases, set(raw["type_first_words"]), set(raw["street_prepositions"])
 
 
+@cache
+def _word_index(name: str, key: str) -> dict:
+    """Index of a fixed word list, built once. Do not change the result."""
+    return build_index(load_json(name)[key])
+
+
+@cache
 def _name_stop() -> set[str]:
     common = load_json("common_words.json")
     stop = set(common["stop_words"]) | set(common["generic_record_words"])
@@ -281,15 +290,12 @@ def capitalized_runs(tokens: list[tuple[str, int, int]], original: str,
     return runs
 
 
-def _project_words() -> set[str]:
-    raw = load_json("project_words.json")
-    words: set[str] = set()
-    for word in raw["project_words"]:
-        parts = phrase_tokens(word)
-        if parts:
-            for variant in expand_phrase(parts):
-                words.add(variant[-1] if len(variant) == 1 else word)
-    return words
+@cache
+def _project_words() -> frozenset[str]:
+    project_words = load_json("project_words.json")["project_words"]
+    variants = (variant for word in project_words
+                for variant in expand_phrase(phrase_tokens(word)))
+    return frozenset(project_words) | {v[0] for v in variants if len(v) == 1}
 
 
 def extract_projects(tokens: list[tuple[str, int, int]], original: str,
@@ -299,12 +305,7 @@ def extract_projects(tokens: list[tuple[str, int, int]], original: str,
         common["connector_words"])
     noise = set(common["capitalized_noise_words"]) - {
         "town", "public", "annual", "special", "meeting", "record", "records"}
-    project_words = load_json("project_words.json")["project_words"]
-    word_set = set(project_words)
-    for word in project_words:
-        for variant in expand_phrase(phrase_tokens(word)):
-            if len(variant) == 1:
-                word_set.add(variant[0])
+    word_set = _project_words()
     found: dict[str, Found] = {}
     covered: set[int] = set()
     for run in capitalized_runs(tokens, original, blocked):
@@ -347,8 +348,7 @@ def extract_projects(tokens: list[tuple[str, int, int]], original: str,
 
 def extract_boards(tokens: list[tuple[str, int, int]], original: str) -> tuple[
         tuple[Found, ...], set[int]]:
-    raw = load_json("boards.json")
-    index = build_index(raw["boards"])
+    index = _word_index("boards.json", "boards")
     matches = match_phrases(tokens, original, index)
     by_canon = {m[2]: Found(m[2], m[3]) for m in matches}
     covered = {k for start, end, _, _ in matches for k in range(start, end)}
@@ -426,7 +426,7 @@ def extract_families(tokens: list[tuple[str, int, int]], original: str,
 def extract_records(tokens: list[tuple[str, int, int]], original: str,
                     blocked: set[int]) -> tuple[Found, ...]:
     raw = load_json("record_kinds.json")
-    index = build_index(raw["record_kinds"])
+    index = _word_index("record_kinds.json", "record_kinds")
     modifiers, heads = set(raw["permit_modifiers"]), set(raw["permit_heads"])
     n, i = len(tokens), 0
     covered: set[int] = set(blocked)

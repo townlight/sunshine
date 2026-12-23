@@ -1,5 +1,6 @@
 """Read-only mailbox tests with a small fake IMAP server. Three database tests."""
 
+import asyncio
 import imaplib
 import json
 import logging
@@ -476,11 +477,12 @@ async def test_mailbox_failure_saves_plain_problem_and_never_leaks_password(nati
 
 
 def _self_signed_cert(directory):
+    import ipaddress
+
     from cryptography import x509
     from cryptography.hazmat.primitives import hashes, serialization
     from cryptography.hazmat.primitives.asymmetric import rsa
     from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
-    import ipaddress
 
     directory.mkdir(parents=True, exist_ok=True)
     cert_path = directory / "cert.pem"
@@ -611,7 +613,7 @@ async def test_mailbox_self_signed_server_is_refused_before_login(native_api, tm
         assert PASSWORD not in failed.text
         deadline = time.monotonic() + 3
         while server.connections == 0 and time.monotonic() < deadline:
-            time.sleep(0.05)
+            await asyncio.sleep(0.05)
         assert server.connections >= 1
         assert server.commands == []
         assert server.handshake_failures >= 1

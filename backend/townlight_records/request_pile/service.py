@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, date, datetime, time
-from functools import lru_cache
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from sqlalchemy import delete, func, select
@@ -20,7 +19,6 @@ from townlight_records.models.request_pile import (
     RequestPile,
     RequestPileMember,
 )
-from townlight_records.request_pile import entities as entities_module
 from townlight_records.request_pile import mailbox as mailbox_module
 from townlight_records.request_pile.grouping import Pile, suggest_piles
 from townlight_records.request_pile.importing import (
@@ -47,36 +45,6 @@ from townlight_records.request_pile.queries import (
     settings_snapshot,
 )
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
-
-
-def _cache_word_helpers() -> None:
-    """Cache pure word helpers that entities rebuilds from fixed word files.
-
-    entities.build_index, _street_tables, _name_stop and phrase_tokens all
-    return the same answer for the same input. Caching them keeps the finder's
-    results unchanged and stops a large add from recomputing them per request.
-    """
-    original = entities_module.build_index
-    if getattr(original, "_townlight_cached", False):
-        return
-    cache: dict[int, tuple[dict, dict]] = {}
-
-    def cached(mapping: dict) -> dict:
-        entry = cache.get(id(mapping))
-        if entry is not None and entry[0] is mapping:
-            return entry[1]
-        index = original(mapping)
-        cache[id(mapping)] = (mapping, index)
-        return index
-
-    cached._townlight_cached = True  # type: ignore[attr-defined]
-    entities_module.build_index = cached
-    entities_module._street_tables = lru_cache(maxsize=8)(entities_module._street_tables)
-    entities_module._name_stop = lru_cache(maxsize=8)(entities_module._name_stop)
-    entities_module.phrase_tokens = lru_cache(maxsize=65536)(entities_module.phrase_tokens)
-
-
-_cache_word_helpers()
 
 
 class NotFoundError(LookupError):
