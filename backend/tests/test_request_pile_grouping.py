@@ -166,12 +166,18 @@ def test_invented_input_has_at_least_sixty_requests():
 def test_identical_asks_find_one_same_request_pile():
     items = invented_requests()
     piles = suggest_piles(items)
-    assert _same_group(piles, {"A1a", "A1b"}, "same_request") is not None
+    # RUDE asks for the police log for April 2021: same family, identifiers and
+    # period as A1a/A1b, so under the family rule it is one same request too.
+    assert _same_group(piles, {"A1a", "A1b", "RUDE"}, "same_request") is not None
     assert _same_group(piles, {"A2a", "A2b"}, "same_request") is not None
-    assert _same_group(piles, {"A3a", "A3b"}, "same_request") is not None
+    # A3b adds no contractor name. A3a names Ostler Roofing, an identifier, and
+    # under the new identifier rule two texts with different identifiers are not
+    # one same request. They still share the project as one subject.
+    assert _same_group(piles, {"A3a", "A3b"}, "same_request") is None
+    assert _same_group(piles, {"A3a", "A3b"}, "same_subject") is not None
     assert _same_group(piles, {"A4a", "A4b"}, "same_request") is not None
     assert _same_group(piles, {"P1", "P2", "P3"}, "same_request") is not None
-    pile = _same_group(piles, {"A1a", "A1b"}, "same_request")
+    pile = _same_group(piles, {"A1a", "A1b", "RUDE"}, "same_request")
     assert pile is not None
     assert "Same period: April 2021." in pile.reasons["A1a"]
     assert "Same records: call sheets, officer notes, police logs." in pile.reasons["A1a"]

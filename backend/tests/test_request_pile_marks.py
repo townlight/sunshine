@@ -84,7 +84,9 @@ def test_short_rude_misspelled_spanish_machine_and_long_are_clear():
 
 
 def test_not_kept_whole_request():
-    item = _r("school", "Please send the student records for my daughter.")
+    # Added a period: under the new vague rule a record kind with no period and
+    # no identifier is too vague as well as not kept.
+    item = _r("school", "Please send the student records for my daughter for calendar year 2020.")
     marks = suggest_marks(item, LINES)
     assert len(marks) == 1
     mark = marks[0]
@@ -110,7 +112,10 @@ def test_not_kept_partial_request():
 
 
 def test_not_kept_multiple_lines_cover_whole_request():
-    item = _r("both", "Please send the school records and the court records.")
+    # Added a period: under the new vague rule a record kind with no period and
+    # no identifier is too vague as well as not kept.
+    item = _r("both", "Please send the school records and the court records "
+                      "for calendar year 2020.")
     marks = suggest_marks(item, LINES)
     assert len(marks) == 2
     assert all(mark.kind == "not_kept" for mark in marks)
@@ -123,7 +128,9 @@ def test_not_kept_multiple_lines_cover_whole_request():
 
 
 def test_not_kept_matches_singular_and_keeps_exact_words():
-    item = _r("sing", "Please send the Court Record for my case.")
+    # Added a period: under the new vague rule a record kind with no period and
+    # no identifier is too vague as well as not kept.
+    item = _r("sing", "Please send the Court Record for my case in calendar year 2020.")
     marks = suggest_marks(item, LINES)
     assert len(marks) == 1
     assert marks[0].kind == "not_kept"

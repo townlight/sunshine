@@ -5,7 +5,8 @@ import re
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from .reading import NotKept, RequestText, _norm_text, read_ask
+from .reading import NotKept, RequestText, read_ask
+from .textbase import norm_text
 
 
 @dataclass(frozen=True)
@@ -16,7 +17,7 @@ class Mark:
 
 
 def _phrase_pattern(phrase: str) -> re.Pattern[str] | None:
-    tokens = re.findall(r"[a-z0-9]+", _norm_text(phrase))
+    tokens = re.findall(r"[a-z0-9]+", norm_text(phrase))
     if not tokens:
         return None
     parts = []
@@ -40,24 +41,29 @@ def _kept_sentence(label: str, kept_by: str) -> str:
 
 
 def _too_vague_mark(item: RequestText, ask) -> Mark | None:
-    has_record = bool(ask.record_kinds)
+    has_record = bool(ask.families or ask.record_kinds)
     has_thing = bool(
         ask.addresses or ask.streets or ask.projects or ask.case_numbers
-        or ask.people or ask.boards
+        or ask.people or ask.identifiers
     )
-    if has_record or has_thing:
+    has_period = ask.period_start is not None or ask.period_end is not None
+    if not ((not has_thing and not has_period) or (not has_record and not has_thing)):
         return None
-    missing = ["which record"]
+    missing = []
+    if not has_record:
+        missing.append("which record")
     if not has_thing:
         missing.append("which place, project, case number or other thing")
-    if ask.period_start is None and ask.period_end is None:
+    if not has_period:
         missing.append("which dates")
+    if not missing:
+        return None
     if len(missing) == 1:
         need = missing[0]
     elif len(missing) == 2:
         need = f"{missing[0]} and {missing[1]}"
     else:
-        need = f"{missing[0]}, {missing[1]} and {missing[2]}"
+        need = ", ".join(missing[:-1]) + f" and {missing[-1]}"
     reason = f"Too vague: the request does not say {need}. A clerk cannot start a search."
     text = item.text or ""
     stripped = text.strip()
@@ -73,7 +79,7 @@ def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
     if vague is not None:
         marks.append(vague)
     text = item.text or ""
-    norm = _norm_text(text)
+    norm = norm_text(text)
     own_kinds = {found.value for found in ask.record_kinds}
     lines = sorted(not_kept, key=lambda line: (line.label, line.phrases, line.kept_by))
     hits: list[tuple[NotKept, re.Match[str], set[str]]] = []

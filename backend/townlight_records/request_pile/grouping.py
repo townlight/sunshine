@@ -2,13 +2,14 @@
 from __future__ import annotations
 
 import calendar
-from collections import Counter
+from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import date
-from math import isqrt
 
-from .reading import Ask, RequestText, _forbidden_tokens, _street_data, _tokenize, read_ask
+from .entities import project_key
+from .reading import Ask, RequestText, learn_vocabulary, read_ask_with_names
+from .textbase import load_json, phrase_tokens
 
 
 @dataclass(frozen=True)
@@ -28,7 +29,7 @@ _LABELS = {
     "board": "Same board",
     "token": "Same name",
 }
-_STRENGTH = {"address": 5, "street": 4, "project": 3, "case": 3, "name": 3, "token": 1}
+_STRENGTH = {"address": 6, "case": 5, "name": 5, "street": 4, "project": 3}
 _SMALL = {"of", "the", "and", "de", "del", "la", "las", "los", "y"}
 _UNC = {"correspondence", "information", "minutes"}
 _MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July",
@@ -89,120 +90,67 @@ def _records_text(records: Sequence[str]) -> str:
     return ", ".join(_plural(record) for record in sorted(records))
 
 
+def _family_labels() -> dict[str, str]:
+    return {family: info["label"]
+            for family, info in load_json("families.json")["families"].items()}
+
+
+def _item_records_text(item: _Item) -> str:
+    if item.ask.record_kinds:
+        return _records_text([found.value for found in item.ask.record_kinds])
+    labels = _family_labels()
+    names = [labels.get(family, family) for family in sorted(item.families)]
+    return ", ".join(names) if names else "records not named"
+
+
+def _street_types() -> set[str]:
+    raw = load_json("street_types.json")
+    return {tok for names in raw["street_types"].values()
+            for name in names for tok in phrase_tokens(name)}
+
+
 def _street_core(value: str) -> str:
-    types = _street_data()[0]
     parts = value.split()
+    types = _street_types()
     if len(parts) > 1 and parts[-1] in types:
         parts = parts[:-1]
     return " ".join(parts)
 
 
-def _period_text(ask: Ask) -> str:
-    return describe_period(ask.period_start, ask.period_end)
+def _case_anchor(value: str) -> str:
+    return "".join(ch for ch in value.lower() if ch.isalnum())
 
 
-def _clean(text: str) -> str:
-    return " ".join(text.split())
+def _name_anchor(value: str) -> str:
+    tokens = phrase_tokens(value)
+    return " ".join(sorted(tokens)) if tokens else value
 
 
-def proper_tokens(text: str) -> tuple[str, ...]:
-    """Return rare-name candidates: capitalized words not in the word lists."""
-    forbidden, found = _forbidden_tokens(), set()
-    for norm, start, _ in _tokenize(text):
-        if (len(norm) >= 3 and norm.isalpha() and norm not in forbidden
-                and start < len(text) and text[start].isupper()):
-            found.add(norm)
-    return tuple(sorted(found))
-
-
-@dataclass(frozen=True)
+@dataclass
 class _Item:
     key: str
     ask: Ask
-    records: tuple[str, ...]
-    targets: tuple[tuple[str, str], ...]
-    addresses: frozenset[str]
-    cases: frozenset[str]
-    projects: frozenset[str]
-    names: frozenset[str]
+    families: frozenset[str]
+    ids: frozenset[str]
     boards: frozenset[str]
-    street_cores: frozenset[str]
-    raw_anchors: frozenset[tuple[str, str]]
-    proper: frozenset[str]
+    addresses: frozenset[str]
+    streets: frozenset[str]
+    cases: frozenset[str]
+    names: frozenset[str]
+    projects: frozenset[str]
+    project_sigs: tuple[tuple[str, frozenset[str]], ...]
 
 
 @dataclass(frozen=True)
 class _Unit:
-    item_idxs: tuple[int, ...]
+    idxs: tuple[int, ...]
+    families: frozenset[str]
     addresses: frozenset[str]
+    streets: frozenset[str]
     cases: frozenset[str]
-    projects: frozenset[str]
     names: frozenset[str]
-    anchors: frozenset[tuple[str, str]]
-
-
-class _RequestCluster:
-    def __init__(self, index: int, item: _Item) -> None:
-        self.idxs = [index]
-        self.boards: set[frozenset[str]] = {item.boards} if item.boards else set()
-        self.names: set[frozenset[str]] = {item.names} if item.names else set()
-
-    def accepts(self, item: _Item) -> bool:
-        if item.boards and self.boards and item.boards not in self.boards:
-            return False
-        bad_names = item.names and self.names and not all(
-            item.names & other for other in self.names)
-        return not bad_names
-
-    def add(self, index: int, item: _Item) -> None:
-        self.idxs.append(index)
-        if item.boards:
-            self.boards.add(item.boards)
-        if item.names:
-            self.names.add(item.names)
-
-class _Cluster:
-    def __init__(self, uid: int, unit: _Unit) -> None:
-        self.units = [unit]
-        self.uids = [uid]
-        self.addresses = unit.addresses
-        self.cases = unit.cases
-        self.projects = set(unit.projects)
-        self.names: set[frozenset[str]] = {unit.names} if unit.names else set()
-
-    def accepts(self, unit: _Unit) -> bool:
-        if unit.addresses != self.addresses or unit.cases != self.cases:
-            return False
-        if self.projects and unit.projects and self.projects != set(unit.projects):
-            return False
-        if unit.names and self.names:
-            wanted = frozenset(unit.names)
-            if not all(wanted & existing for existing in self.names):
-                return False
-        return True
-
-    def add(self, uid: int, unit: _Unit) -> None:
-        self.units.append(unit)
-        self.uids.append(uid)
-        self.projects.update(unit.projects)
-        if unit.names:
-            self.names.add(frozenset(unit.names))
-
-
-def _target_values(ask: Ask, kind: str) -> list[str]:
-    if kind == "address":
-        return [found.value for found in ask.addresses]
-    if kind == "project":
-        return [found.value for found in ask.projects]
-    if kind == "case":
-        return [found.value for found in ask.case_numbers]
-    if kind == "name":
-        return [found.value for found in ask.people]
-    if kind == "street":
-        return [found.value for found in ask.streets]
-    if kind == "board":
-        return [found.value for found in ask.boards]
-    return []
+    projects: frozenset[str]
+    project_sigs: tuple[tuple[str, frozenset[str]], ...]
 
 
 def _build_items(items: Sequence[RequestText]) -> list[_Item]:
@@ -211,49 +159,98 @@ def _build_items(items: Sequence[RequestText]) -> list[_Item]:
         key=lambda item: (item.key, item.text or "",
                           item.received_on.isoformat() if item.received_on else ""),
     )
+    learned_names, learned_projects, town = learn_vocabulary(ordered)
     result: list[_Item] = []
+    street_types = _street_types()
     for item in ordered:
-        ask = read_ask(item)
-        targets: set[tuple[str, str]] = set()
-        raw_anchors: set[tuple[str, str]] = set()
-        for kind in ("address", "project", "case", "name", "street", "board"):
-            for value in _target_values(ask, kind):
-                targets.add((kind, value))
-                if kind == "street":
-                    raw_anchors.add(("street", _street_core(value)))
-                elif kind != "board":
-                    raw_anchors.add((kind, value))
-        found_words = [
-            found.words
-            for group in (ask.record_kinds, ask.addresses, ask.streets, ask.projects,
-                          ask.case_numbers, ask.people, ask.boards)
-            for found in group
-        ]
-        excluded = {tok for text in found_words for tok, _, _ in _tokenize(text)}
-        tokens = frozenset(
-            token for token in proper_tokens(item.text or "") if token not in excluded)
-        for token in tokens:
-            raw_anchors.add(("token", token))
+        ask = read_ask_with_names(item, learned_names, learned_projects, town)
+        addresses = {found.value for found in ask.addresses}
+        streets: set[str] = set()
+        for found in ask.streets:
+            streets.add(_street_core(found.value))
+        cases = {_case_anchor(found.value) for found in ask.case_numbers}
+        names = {_name_anchor(found.value) for found in ask.people}
+        projects = {project_key(found.value) for found in ask.projects}
+        street_tokens: set[str] = set()
+        for core in streets:
+            street_tokens.update(core.split())
+        sigs: list[tuple[str, frozenset[str]]] = []
+        for pkey in sorted(projects):
+            tokens = [tok for tok in pkey.split()
+                      if tok not in street_tokens and tok not in street_types]
+            sigs.append((pkey, frozenset(tokens or pkey.split())))
         result.append(_Item(
             key=item.key,
             ask=ask,
-            records=tuple(sorted({found.value for found in ask.record_kinds})),
-            targets=tuple(sorted(targets)),
-            addresses=frozenset(found.value for found in ask.addresses),
-            cases=frozenset(found.value for found in ask.case_numbers),
-            projects=frozenset(found.value for found in ask.projects),
-            names=frozenset(found.value for found in ask.people),
+            families=frozenset(found.value for found in ask.families),
+            ids=frozenset(found.value for found in ask.identifiers),
             boards=frozenset(found.value for found in ask.boards),
-            street_cores=frozenset(_street_core(found.value) for found in ask.streets),
-            raw_anchors=frozenset(raw_anchors),
-            proper=tokens,
+            addresses=frozenset(addresses),
+            streets=frozenset(streets),
+            cases=frozenset(cases),
+            names=frozenset(names),
+            projects=frozenset(projects),
+            project_sigs=tuple(sigs),
         ))
     return result
 
 
-def _anchor_sentence(kind: str, key: str) -> str:
-    label = _LABELS.get(kind, "Same name")
-    return f"{label}: {_display(key)}."
+def _project_sets_compatible(left: tuple[tuple[str, frozenset[str]], ...],
+                             right: tuple[tuple[str, frozenset[str]], ...]) -> bool:
+    if not left or not right:
+        return True
+    for _lk, lsig in left:
+        for _rk, rsig in right:
+            if not lsig or not rsig or lsig <= rsig or rsig <= lsig:
+                return True
+    return False
+
+
+class _ReqCluster:
+    def __init__(self, index: int, item: _Item) -> None:
+        self.idxs = [index]
+        self.boards: list[frozenset[str]] = [item.boards] if item.boards else []
+        self.project_sigs: list[tuple[tuple[str, frozenset[str]], ...]] = (
+            [item.project_sigs] if item.projects else [])
+
+    def accepts(self, item: _Item) -> bool:
+        if item.boards and self.boards and not any(item.boards & other for other in self.boards):
+            return False
+        if item.projects:
+            for other in self.project_sigs:
+                if not _project_sets_compatible(item.project_sigs, other):
+                    return False
+        return True
+
+    def add(self, index: int, item: _Item) -> None:
+        self.idxs.append(index)
+        if item.boards:
+            self.boards.append(item.boards)
+        if item.projects:
+            self.project_sigs.append(item.project_sigs)
+
+
+class _UnionFind:
+    def __init__(self, size: int) -> None:
+        self.parent = list(range(size))
+
+    def find(self, a: int) -> int:
+        while self.parent[a] != a:
+            self.parent[a] = self.parent[self.parent[a]]
+            a = self.parent[a]
+        return a
+
+    def union(self, a: int, b: int) -> None:
+        ra, rb = self.find(a), self.find(b)
+        if ra != rb:
+            if ra < rb:
+                self.parent[rb] = ra
+            else:
+                self.parent[ra] = rb
+
+    def union_all(self, members: list[int]) -> None:
+        for other in members[1:]:
+            self.union(members[0], other)
 
 
 def _same_request_pile(members: list[_Item]) -> Pile:
@@ -261,43 +258,134 @@ def _same_request_pile(members: list[_Item]) -> Pile:
     thing = "No place or name named."
     primary = ""
     for kind in ("address", "project", "case", "name", "street", "board"):
-        values = sorted(set(_target_values(first.ask, kind)))
+        if kind == "address":
+            values = sorted({found.value for found in first.ask.addresses})
+        elif kind == "project":
+            values = sorted({found.value for found in first.ask.projects})
+        elif kind == "case":
+            values = sorted({found.value for found in first.ask.case_numbers})
+        elif kind == "name":
+            values = sorted({found.value for found in first.ask.people})
+        elif kind == "street":
+            values = sorted({found.value for found in first.ask.streets})
+        else:
+            values = sorted({found.value for found in first.ask.boards})
         if values:
-            thing = _anchor_sentence(kind, values[0]) if len(values) == 1 else (
-                f"{_LABELS[kind]}: {', '.join(_display(value) for value in values)}.")
+            thing = (f"{_LABELS[kind]}: {_display(values[0])}." if len(values) == 1
+                     else f"{_LABELS[kind]}: {', '.join(_display(v) for v in values)}.")
             primary = _display(values[0])
             break
-    period = _period_text(first.ask)
-    records = _records_text(first.records)
+    period = describe_period(first.ask.period_start, first.ask.period_end)
+    records = _item_records_text(first)
     if not primary:
         primary = records
-    label = f"{primary}, {period}" if first.ask.period_start or first.ask.period_end else primary
+    label = f"{primary}, {period}" if (first.ask.period_start or first.ask.period_end) else primary
     reason = f"{thing} Same period: {period}. Same records: {records}."
     keys = tuple(sorted(item.key for item in members))
     return Pile("same_request", keys, label[:90], {key: reason for key in keys})
 
 
-def _anchor_display(anchor: tuple[str, str], members: list[_Item]) -> str:
-    kind, key = anchor
-    if kind == "street":
-        values = [found.value for item in members for found in item.ask.streets
-                  if _street_core(found.value) == key]
-        if values:
-            return _display(max(values, key=lambda value: (len(value), value)))
-    return _display(key)
+def _anchor_value(kind: str, key: str, members: list[_Item]) -> str:
+    if kind == "address":
+        return _display(key)
+    if kind == "case":
+        for item in members:
+            for found in item.ask.case_numbers:
+                if _case_anchor(found.value) == key:
+                    return found.value
+        return key.upper()
+    if kind == "name":
+        values = [found.value for item in members for found in item.ask.people
+                  if _name_anchor(found.value) == key]
+        return _display(max(values, key=lambda v: (len(v), v))) if values else _display(key)
+    if kind == "project":
+        values = [found.value for item in members for found in item.ask.projects
+                  if project_key(found.value) == key]
+        return _display(max(values, key=lambda v: (len(v), v))) if values else _display(key)
+    values = [found.value for item in members for found in item.ask.streets
+              if _street_core(found.value) == key]
+    return _display(max(values, key=lambda v: (len(v), v))) if values else _display(key)
 
 
-def _subject_pile(anchor: tuple[str, str], members: list[_Item]) -> Pile:
-    kind, _ = anchor
-    display = _anchor_display(anchor, members)
+def _subject_pile(kind: str, key: str, members: list[_Item]) -> Pile:
+    display = _anchor_value(kind, key, members)
     sentence = f"{_LABELS.get(kind, 'Same name')}: {display}."
     keys = tuple(sorted(item.key for item in members))
     reasons = {}
-    for item in sorted(members, key=lambda m: m.key):
-        detail = (f"This request asks for {_records_text(item.records)}; "
-                  f"{_period_text(item.ask)}.")
+    for item in members:
+        detail = (f"This request asks for {_item_records_text(item)}; "
+                  f"{describe_period(item.ask.period_start, item.ask.period_end)}.")
         reasons[item.key] = f"{sentence} {detail}"
     return Pile("same_subject", keys, display[:90], reasons)
+
+
+def _unit_anchors(unit: _Unit) -> set[tuple[str, str]]:
+    anchors: set[tuple[str, str]] = set()
+    anchors.update(("address", key) for key in unit.addresses)
+    anchors.update(("case", key) for key in unit.cases)
+    anchors.update(("name", key) for key in unit.names)
+    anchors.update(("project", key) for key in unit.projects)
+    anchors.update(("street", key) for key in unit.streets)
+    return anchors
+
+
+def _street_clusters(uidxs: list[int], units: list[_Unit]) -> list[list[int]]:
+    named = [uid for uid in uidxs if units[uid].projects]
+    empty = [uid for uid in uidxs if not units[uid].projects]
+    groups: list[list[int]] = []
+    if named:
+        local = _UnionFind(len(named))
+        key_groups: dict[str, list[int]] = defaultdict(list)
+        for pos, uid in enumerate(named):
+            for pkey in units[uid].projects:
+                key_groups[pkey].append(pos)
+        for positions in key_groups.values():
+            local.union_all(positions)
+        keys = sorted(key_groups)
+        for a in range(len(keys)):
+            rep_a = key_groups[keys[a]][0]
+            sigs_a = units[named[rep_a]].project_sigs
+            for b in range(a + 1, len(keys)):
+                rep_b = key_groups[keys[b]][0]
+                sigs_b = units[named[rep_b]].project_sigs
+                if _project_sets_compatible(sigs_a, sigs_b):
+                    local.union(rep_a, rep_b)
+        named_groups: dict[int, list[int]] = defaultdict(list)
+        for pos, uid in enumerate(named):
+            named_groups[local.find(pos)].append(uid)
+        roots = sorted(named_groups.values(), key=lambda g: min(g))
+        if empty:
+            if len(roots) == 1:
+                group_families: set[str] = set()
+                for uid in roots[0]:
+                    group_families.update(units[uid].families)
+                attach = [uid for uid in empty if units[uid].families & group_families]
+                rest = [uid for uid in empty if uid not in set(attach)]
+                if attach:
+                    roots[0] = roots[0] + attach
+                if rest:
+                    groups.extend(_empty_family_groups(rest, units))
+            else:
+                groups.extend(_empty_family_groups(empty, units))
+        groups.extend(roots)
+    else:
+        groups.extend(_empty_family_groups(empty, units))
+    return sorted((sorted(group) for group in groups), key=lambda g: (min(g), len(g)))
+
+
+def _empty_family_groups(group: list[int], units: list[_Unit]) -> list[list[int]]:
+    local = _UnionFind(len(group))
+    family_owner: dict[str, int] = {}
+    for pos, uid in enumerate(group):
+        for family in units[uid].families:
+            if family in family_owner:
+                local.union(pos, family_owner[family])
+            else:
+                family_owner[family] = pos
+    clusters: dict[int, list[int]] = defaultdict(list)
+    for pos, uid in enumerate(group):
+        clusters[local.find(pos)].append(uid)
+    return [sorted(members) for members in clusters.values()]
 
 
 def suggest_piles(items: Sequence[RequestText]) -> list[Pile]:
@@ -308,34 +396,19 @@ def suggest_piles(items: Sequence[RequestText]) -> list[Pile]:
     if len(parsed) < 2:
         return []
 
-    count = len(parsed)
-    rare_limit = max(3, isqrt(count))
-    anchor_df: Counter[tuple[str, str]] = Counter()
-    for item in parsed:
-        anchor_df.update(item.raw_anchors)
-
-    allowed = {"address", "project", "case", "name"}
-    item_anchors: list[frozenset[tuple[str, str]]] = []
-    for item in parsed:
-        anchors = set()
-        for anchor in item.raw_anchors:
-            degree = anchor_df[anchor]
-            if anchor[0] in allowed or 2 <= degree <= rare_limit:
-                anchors.add(anchor)
-        item_anchors.append(frozenset(anchors))
-
-    # A same-request pile needs the same records, period, place and thing.
-    buckets: dict[tuple, list[int]] = {}
+    buckets: dict[tuple, list[int]] = defaultdict(list)
     for index, item in enumerate(parsed):
-        if not item.records:
+        has_content = bool(item.families or item.ids)
+        has_anchor = bool(item.ids or item.ask.period_start or item.ask.period_end)
+        if not (has_content and has_anchor):
             continue
-        signature = (item.records, item.ask.period_start, item.ask.period_end,
-                     item.addresses, item.cases, item.projects, item.street_cores)
-        buckets.setdefault(signature, []).append(index)
+        signature = (item.families, item.ids, item.ask.period_start, item.ask.period_end)
+        buckets[signature].append(index)
+
     request_groups: list[list[int]] = []
     piles: list[Pile] = []
     for signature in sorted(buckets, key=lambda sig: repr(sig)):
-        clusters: list[_RequestCluster] = []
+        clusters: list[_ReqCluster] = []
         for index in buckets[signature]:
             item = parsed[index]
             for cluster in clusters:
@@ -343,7 +416,7 @@ def suggest_piles(items: Sequence[RequestText]) -> list[Pile]:
                     cluster.add(index, item)
                     break
             else:
-                clusters.append(_RequestCluster(index, item))
+                clusters.append(_ReqCluster(index, item))
         for cluster in clusters:
             if len(cluster.idxs) < 2:
                 continue
@@ -351,54 +424,55 @@ def suggest_piles(items: Sequence[RequestText]) -> list[Pile]:
             request_groups.append(idxs)
             piles.append(_same_request_pile([parsed[index] for index in idxs]))
 
-    # Units are same-request groups (kept together) or single requests.
     in_group: dict[int, list[int]] = {}
     for group in request_groups:
         for index in group:
             in_group[index] = group
     seen: set[int] = set()
     units: list[_Unit] = []
-    for index in range(count):
+    for index in range(len(parsed)):
         if index in seen:
             continue
         group = in_group.get(index, [index])
         seen.update(group)
-        first = parsed[group[0]]
-        anchors = frozenset.intersection(*(item_anchors[idx] for idx in group))
+        group_items = [parsed[idx] for idx in group]
+        first = group_items[0]
         units.append(_Unit(
-            item_idxs=tuple(group),
-            addresses=first.addresses,
-            cases=first.cases,
-            projects=first.projects,
-            names=first.names,
-            anchors=anchors,
+            idxs=tuple(group),
+            families=first.families,
+            addresses=frozenset.intersection(*(item.addresses for item in group_items)),
+            streets=frozenset.intersection(*(item.streets for item in group_items)),
+            cases=frozenset.intersection(*(item.cases for item in group_items)),
+            names=frozenset.intersection(*(item.names for item in group_items)),
+            projects=frozenset.intersection(*(item.projects for item in group_items)),
+            project_sigs=first.project_sigs,
         ))
 
-    anchor_units: dict[tuple[str, str], list[int]] = {}
-    for unit_idx, unit in enumerate(units):
-        for anchor in unit.anchors:
-            anchor_units.setdefault(anchor, []).append(unit_idx)
-    order = sorted(anchor_units, key=lambda a: (-_STRENGTH.get(a[0], 0), a[0], a[1]))
+    candidates: list[tuple[str, str, list[int]]] = []
+    flat_anchors: dict[tuple[str, str], list[int]] = defaultdict(list)
+    for uid, unit in enumerate(units):
+        for anchor in _unit_anchors(unit):
+            if anchor[0] != "street":
+                flat_anchors[anchor].append(uid)
+    for (kind, key), members in flat_anchors.items():
+        candidates.append((kind, key, sorted(set(members))))
+    street_groups: dict[str, list[int]] = defaultdict(list)
+    for uid, unit in enumerate(units):
+        for core in unit.streets:
+            street_groups[core].append(uid)
+    for core, members in street_groups.items():
+        for cluster in _street_clusters(sorted(set(members)), units):
+            candidates.append(("street", core, cluster))
+    candidates.sort(key=lambda item: (-_STRENGTH.get(item[0], 0), item[0], item[1],
+                                      item[2][0] if item[2] else 0))
     assigned: set[int] = set()
-    for anchor in order:
-        candidates = sorted(uid for uid in anchor_units[anchor] if uid not in assigned)
-        if len(candidates) < 2:
+    for kind, key, members in candidates:
+        remaining = [uid for uid in members if uid not in assigned]
+        if len(remaining) < 2:
             continue
-        clusters: list[_Cluster] = []
-        for uid in candidates:
-            unit = units[uid]
-            for cluster in clusters:
-                if cluster.accepts(unit):
-                    cluster.add(uid, unit)
-                    break
-            else:
-                clusters.append(_Cluster(uid, unit))
-        for cluster in clusters:
-            if len(cluster.units) < 2:
-                continue
-            member_idxs = sorted(idx for unit in cluster.units for idx in unit.item_idxs)
-            assigned.update(cluster.uids)
-            piles.append(_subject_pile(anchor, [parsed[idx] for idx in member_idxs]))
+        assigned.update(remaining)
+        member_idxs = sorted(idx for uid in remaining for idx in units[uid].idxs)
+        piles.append(_subject_pile(kind, key, [parsed[idx] for idx in member_idxs]))
 
     piles.sort(key=lambda pile: (pile.relation, pile.label, pile.member_keys))
     return piles

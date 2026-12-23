@@ -1,0 +1,557 @@
+{
+  "families": {
+    "personnel_pay": {
+      "label": "personnel and pay",
+      "strong": [
+        "personnel", "personnel file", "personnel files", "personnel record", "personnel records",
+        "payroll", "payroll record", "payroll records", "pay record", "pay records",
+        "pay stub", "pay stubs", "paystub", "paystubs", "paycheck", "paychecks",
+        "pay rate", "pay rates", "salary", "salaries", "wage", "wages", "compensation",
+        "overtime", "timesheet", "timesheets", "time sheet", "time sheets", "time card",
+        "time cards", "employee record", "employee records", "employee file", "employee files",
+        "employment record", "employment records", "staff record", "staff records",
+        "job history", "job histories", "leave record", "leave records", "sick leave",
+        "vacation record", "vacation records", "vacation time", "sick time", "benefits",
+        "pension", "pensions", "retirement record", "retirement records", "grievance",
+        "grievances", "disciplinary record", "disciplinary records", "hiring record",
+        "hiring records", "human resources", "hr file", "attendance record",
+        "attendance records", "time clock", "nomina", "nominas", "salario", "salarios",
+        "sueldo", "sueldos", "personal", "empleado", "empleados", "vacaciones",
+        "licencia por enfermedad", "registros de personal", "registro de personal"
+      ]
+    },
+    "building_permits": {
+      "label": "building permits and inspections",
+      "strong": [
+        "permit", "permits", "permiso", "permisos", "building permit", "building permits",
+        "wiring permit", "wiring permits", "plumbing permit", "plumbing permits",
+        "electrical permit", "electrical permits", "demolition permit", "demolition permits",
+        "solar permit", "solar permits", "mechanical permit", "mechanical permits",
+        "fire permit", "fire permits", "construction permit", "construction permits",
+        "remodel permit", "remodel permits", "renovation permit", "renovation permits",
+        "permit file", "permit files", "permit application", "permit applications",
+        "permit record", "permit records", "inspection card", "inspection cards",
+        "building inspection", "building inspections", "electrical inspection",
+        "electrical inspections", "plumbing inspection", "plumbing inspections",
+        "mechanical inspection", "mechanical inspections", "wiring inspection",
+        "wiring inspections", "construction inspection", "construction inspections",
+        "building inspection report", "building inspection reports",
+        "certificate of occupancy", "certificates of occupancy", "occupancy certificate",
+        "occupancy certificates", "construction record", "construction records",
+        "construccion", "registros de construccion", "registro de construccion",
+        "permiso de construccion", "permisos de construccion", "tarjeta de inspeccion",
+        "tarjetas de inspeccion", "certificado de ocupacion", "certificados de ocupacion",
+        "sign off", "sign offs", "signoff", "signoffs"
+      ]
+    },
+    "police_incidents": {
+      "label": "police incidents",
+      "strong": [
+        "incident", "incidents", "incident report", "incident reports", "police incident",
+        "police incidents", "police report", "police reports", "arrest", "arrests",
+        "arrest record", "arrest records", "arrest report", "arrest reports", "crime report",
+        "crime reports", "offense report", "offense reports", "accident report",
+        "accident reports", "crash report", "crash reports", "motor vehicle crash",
+        "motor vehicle crashes", "police investigation", "police investigations",
+        "investigation report", "investigation reports", "detective report",
+        "detective reports", "supplemental report", "supplemental reports", "use of force",
+        "use of force report", "use of force reports", "citation", "citations",
+        "criminal complaint", "criminal complaints", "police complaint", "police complaints",
+        "informe policial", "informes policiales", "informe de incidente",
+        "informes de incidente", "reporte policial", "reportes policiales",
+        "registro de arresto", "registros de arresto", "arresto", "arrestos"
+      ]
+    },
+    "police_log": {
+      "label": "police log",
+      "strong": [
+        "police log", "police logs", "police log entry", "police log entries", "log entry",
+        "log entries", "call sheet", "call sheets", "officer note", "officer notes",
+        "dispatch log", "dispatch logs", "911 call log", "911 call logs", "911 log",
+        "911 logs", "incident log", "incident logs", "daily log", "daily logs",
+        "radio log", "radio logs", "cad log", "cad logs", "cad report", "cad reports",
+        "patrol log", "patrol logs", "shift log", "shift logs", "blotter", "blotters",
+        "calls for service", "run sheet", "run sheets", "registro policial",
+        "registros policiales", "hoja de llamadas", "hojas de llamadas", "nota de oficial",
+        "notas de oficial", "notas del oficial", "bitacora", "bitacoras"
+      ]
+    },
+    "body_camera": {
+      "label": "body camera",
+      "strong": [
+        "body camera", "body cameras", "body cam", "body cams", "bodycam", "bodycams",
+        "body worn camera", "body worn cameras", "body-worn camera", "body-worn cameras",
+        "body worn", "body-worn", "dash cam", "dash cams", "dashcam", "dashcams",
+        "dash camera", "dash cameras", "cruiser camera", "cruiser cameras", "cruiser video",
+        "in car video", "in-car video", "police video", "police videos",
+        "body camera footage", "body camera video", "camera footage", "camara corporal",
+        "camaras corporales", "video corporal", "camara del patrullero",
+        "video del patrullero"
+      ]
+    },
+    "fire_incidents": {
+      "label": "fire incidents",
+      "strong": [
+        "fire incident", "fire incidents", "fire report", "fire reports", "fire call",
+        "fire calls", "fire department report", "fire department reports",
+        "fire investigation", "fire investigations", "fire marshal", "fire marshal report",
+        "fire marshal reports", "fire log", "fire logs", "fire record", "fire records",
+        "fire response", "fire responses", "structure fire", "structure fires",
+        "burn permit", "burn permits", "ambulance report", "ambulance reports", "ems report",
+        "ems reports", "ems record", "ems records", "rescue report", "rescue reports",
+        "incendio", "incendios", "bomberos", "reporte de bomberos", "reportes de bomberos"
+      ]
+    },
+    "minutes_packets": {
+      "label": "minutes and packets",
+      "strong": [
+        "minute", "minutes", "agenda", "agendas", "meeting agenda", "meeting agendas",
+        "meeting minute", "meeting minutes", "meeting packet", "meeting packets", "packet",
+        "packets", "board packet", "board packets", "selectboard packet",
+        "selectboard packets", "meeting record", "meeting records", "meeting recording",
+        "meeting recordings", "meeting video", "meeting videos", "recording", "recordings",
+        "transcript", "transcripts", "hearing transcript", "hearing transcripts",
+        "town meeting warrant", "town meeting warrants", "annual town meeting warrant",
+        "annual town meeting warrants", "warrant article", "warrant articles",
+        "annual town report", "annual town reports", "town report", "town reports",
+        "annual report", "annual reports", "special town meeting", "special town meetings",
+        "annual town meeting", "annual town meetings", "town meeting", "town meetings",
+        "historical commission", "historical commission record", "historical commission records",
+        "historical commission minute", "historical commission minutes", "acta", "actas",
+        "minuta", "minutas", "orden del dia", "ordenes del dia", "agenda de reunion",
+        "paquete de reunion", "paquetes de reunion", "informe anual", "informes anuales"
+      ]
+    },
+    "purchasing_invoices": {
+      "label": "purchasing and invoices",
+      "strong": [
+        "invoice", "invoices", "purchase order", "purchase orders", "po", "pos",
+        "warrant approval", "warrant approvals", "warrant", "warrants", "payment",
+        "payments", "payment record", "payment records", "accounts payable",
+        "account payable", "payable", "payables", "check register", "check registers",
+        "purchase requisition", "purchase requisitions", "requisition", "requisitions",
+        "purchasing", "purchasing record", "purchasing records", "purchasing department",
+        "expense report", "expense reports", "receipt", "receipts", "voucher", "vouchers",
+        "billing record", "billing records", "factura", "facturas", "orden de compra",
+        "ordenes de compra", "aprobacion de orden", "aprobaciones de orden", "pago", "pagos",
+        "comprobante", "comprobantes"
+      ]
+    },
+    "contracts_bids": {
+      "label": "contracts and bids",
+      "strong": [
+        "contract", "contracts", "contract record", "contract records", "bid", "bids",
+        "bid document", "bid documents", "bid package", "bid packages", "bid packet",
+        "bid packets", "bid tabulation", "bid tabulations", "bid result", "bid results",
+        "rfp", "rfps", "rfq", "rfqs", "rfb", "rfbs", "request for proposal",
+        "request for proposals", "request for bid", "request for bids", "proposal",
+        "proposals", "quote", "quotes", "quotation", "quotations", "award", "awards",
+        "award letter", "award letters", "agreement", "agreements",
+        "memorandum of understanding", "memorandums of understanding", "mou", "mous",
+        "lease", "leases", "professional services agreement",
+        "professional services agreements", "purchase and sale agreement", "contrato",
+        "contratos", "licitacion", "licitaciones", "propuesta", "propuestas", "oferta",
+        "ofertas", "adjudicacion", "adjudicaciones"
+      ]
+    },
+    "road_utility_projects": {
+      "label": "road and utility projects",
+      "strong": [
+        "project", "projects", "proyecto", "proyectos", "job", "jobs", "trabajo",
+        "trabajos", "work on", "obra", "obras", "road work", "street work", "utility work",
+        "construction work", "public works", "public works project", "public works projects",
+        "capital project", "capital projects", "infrastructure", "road project",
+        "road projects", "street project", "street projects", "utility project",
+        "utility projects", "drainage", "drainages", "drenaje", "culvert", "culverts",
+        "guardrail", "guardrails", "sidewalk", "sidewalks", "acera", "aceras", "curb",
+        "curbs", "paving", "repaving", "resurfacing", "pavimentacion", "repavimentacion",
+        "water main", "water mains", "water line", "water lines", "sewer line",
+        "sewer lines", "sewer main", "sewer mains", "sewer", "sewers", "alcantarillado",
+        "storm drain", "storm drains", "catch basin", "catch basins", "manhole",
+        "manholes", "pipe", "pipes", "tuberia", "tuberias", "pipe crew", "pipe crews",
+        "trench", "trenches", "zanja", "zanjas", "excavation", "excavations", "ramp",
+        "ramps", "rampa", "rampas", "bridge", "bridges", "retaining wall",
+        "retaining walls", "main lining", "lining", "tree removal", "tree removals",
+        "tree trimming", "roof repair", "roof repairs", "roof replacement",
+        "roof replacements", "building repair", "building repairs",
+        "sidewalk replacement", "sidewalk repair", "culvert repair", "street light",
+        "street lights", "streetlight", "streetlights", "traffic signal",
+        "traffic signals", "crosswalk", "crosswalks", "speed bump", "speed bumps",
+        "salt shed", "replacement", "replacements", "repair", "repairs", "reemplazo",
+        "reparacion", "reparaciones", "renovation", "renovations", "remodel", "remodels",
+        "reconstruction", "installation", "installations", "upgrade", "upgrades",
+        "expansion", "expansions", "demolition", "demolitions", "painting", "lighting",
+        "widening", "extension", "extensions", "remodelacion", "instalacion",
+        "ampliacion", "demolicion", "iluminacion", "techo", "techos"
+      ]
+    },
+    "water_quality": {
+      "label": "water quality",
+      "strong": [
+        "water quality", "water test", "water tests", "water testing",
+        "water test result", "water test results", "water sample", "water samples",
+        "water sampling", "water analysis", "water report", "water reports",
+        "water monitoring", "water system report", "drinking water", "well water",
+        "well test", "well tests", "well testing", "coliform", "coliform test",
+        "coliform tests", "bacteria test", "bacteria tests", "lead test", "lead tests",
+        "lead testing", "pfas", "pfas test", "pfas tests", "nitrate", "nitrates",
+        "turbidity", "chlorine", "water department test results",
+        "water department testing", "calidad del agua", "prueba de agua",
+        "pruebas de agua", "analisis de agua", "muestra de agua", "muestras de agua",
+        "agua potable", "analisis de agua potable"
+      ]
+    },
+    "utility_accounts": {
+      "label": "utility accounts",
+      "strong": [
+        "utility account", "utility accounts", "water account", "water accounts",
+        "water bill", "water bills", "sewer bill", "sewer bills", "utility bill",
+        "utility bills", "water meter", "water meters", "meter reading",
+        "meter readings", "water meter reading", "water meter readings",
+        "service record", "service records", "account history", "account histories",
+        "billing history", "billing histories", "water usage", "water consumption",
+        "water service", "water service record", "water service records", "shutoff",
+        "shutoffs", "shut off", "shut offs", "delinquent account",
+        "delinquent accounts", "customer account", "customer accounts",
+        "water department records", "water department record", "cuenta de agua",
+        "cuentas de agua", "recibo de agua", "recibos de agua", "medidor", "medidores",
+        "lectura del medidor", "lecturas del medidor", "servicio de agua",
+        "consumo de agua"
+      ]
+    },
+    "assessing": {
+      "label": "assessing",
+      "strong": [
+        "assessor", "assessors", "assessing", "assessing department",
+        "assessor property card", "assessor property cards", "property card",
+        "property cards", "property record", "property records", "abatement record",
+        "abatement records", "abatement history", "tax abatement", "tax abatements",
+        "tax assessment", "tax assessments", "assessment record", "assessment records",
+        "tax record", "tax records", "tax map", "tax maps", "tax bill", "tax bills",
+        "deed", "deeds", "parcel card", "parcel cards", "parcel record",
+        "parcel records", "valuation", "valuations", "appraisal", "appraisals",
+        "property valuation", "property valuations", "real estate record",
+        "real estate records", "gis", "gis records", "lot line", "lot lines",
+        "ownership record", "ownership records", "survey", "surveys", "catastro",
+        "tasacion", "tarjeta de propiedad", "tarjetas de propiedad",
+        "registro de propiedad", "registros de propiedad", "registro de evaluacion",
+        "registros de evaluacion", "reduccion de impuestos", "exencion", "escritura",
+        "escrituras", "agrimensura"
+      ]
+    },
+    "health_septic": {
+      "label": "health and septic",
+      "strong": [
+        "board of health", "health department", "health inspection",
+        "health inspections", "health inspection report", "health inspection reports",
+        "health complaint", "health complaints", "health permit", "health permits",
+        "health record", "health records", "nuisance complaint", "nuisance complaints",
+        "septic", "septics", "septic system", "septic systems", "septic record",
+        "septic records", "septic design", "septic design plan", "septic design plans",
+        "septic plan", "septic plans", "septic inspection", "septic inspections",
+        "septic inspection report", "septic inspection reports", "septic permit",
+        "septic permits", "septic file", "septic files", "title 5", "title 5 report",
+        "title 5 reports", "title v report", "title v reports", "well permit",
+        "well permits", "food inspection", "food inspections",
+        "food service inspection", "food service inspections", "restaurant inspection",
+        "restaurant inspections", "health agent", "board of health inspection", "salud",
+        "departamento de salud", "inspeccion de salud", "inspecciones de salud",
+        "queja de salud", "quejas de salud", "septico", "sistema septico",
+        "tanque septico", "registro septico", "registros septicos",
+        "inspeccion septica", "inspecciones septicas", "aprobacion de salud"
+      ]
+    },
+    "zoning_planning": {
+      "label": "zoning and planning",
+      "strong": [
+        "zoning", "zba", "zoning board", "zoning board of appeals",
+        "zoning board appeal", "zoning board appeals", "planning board",
+        "planning boards", "planning department", "planning commission",
+        "planning office", "planning director", "planning application",
+        "planning applications", "zoning application", "zoning applications",
+        "zba application", "zba applications", "site plan", "site plans",
+        "subdivision", "subdivisions", "subdivision plan", "subdivision plans",
+        "subdivision approval", "special permit", "special permits", "variance",
+        "variances", "special exception", "special exceptions", "conditional use",
+        "conditional uses", "zoning permit", "zoning permits", "sign permit",
+        "sign permits", "zoning decision", "zoning decisions", "zoning hearing",
+        "zoning hearings", "planning decision", "planning decisions",
+        "planning hearing", "planning hearings", "zoning bylaw", "zoning bylaws",
+        "zoning ordinance", "zoning ordinances", "comprehensive plan",
+        "comprehensive plans", "master plan", "master plans", "design review",
+        "design reviews", "hearing notice", "hearing notices", "historic district",
+        "historic district commission", "junta de planificacion", "zonificacion",
+        "planificacion", "solicitud de zonificacion", "solicitudes de zonificacion",
+        "junta de apelaciones de zonificacion", "plano del sitio", "planos del sitio",
+        "subdivision de terreno", "variacion", "permiso especial",
+        "permisos especiales"
+      ]
+    },
+    "conservation": {
+      "label": "conservation",
+      "strong": [
+        "conservation", "conservation commission", "conservation commission filing",
+        "conservation commission filings", "conservation filing", "conservation filings",
+        "conservation order", "conservation orders", "conservation restriction",
+        "conservation restrictions", "wetland", "wetlands", "wetland delineation",
+        "wetland delineations", "wetlands protection", "notice of intent",
+        "notices of intent", "order of conditions", "orders of conditions",
+        "order of resource area delineation", "resource area", "buffer zone",
+        "buffer zones", "open space", "open space record", "open space records",
+        "erosion control", "wildlife habitat", "habitat", "riverfront",
+        "riverfront area", "comision de conservacion", "conservacion", "humedal",
+        "humedales", "terreno humedo", "terrenos humedos"
+      ]
+    },
+    "licences": {
+      "label": "licences",
+      "strong": [
+        "license", "licenses", "licence", "licences", "licensing", "license record",
+        "license records", "licensing record", "licensing records", "license application",
+        "license applications", "license renewal", "license renewals",
+        "business certificate", "business certificates", "dba", "dba filing",
+        "dba filings", "trade name", "trade names", "dog license", "dog licenses",
+        "dog licence", "dog licences", "dog license record", "dog license records",
+        "kennel permit", "kennel permits", "kennel license", "kennel licenses",
+        "alcohol license", "alcohol licenses", "liquor license", "liquor licenses",
+        "liquor licence", "liquor licences", "beer and wine license",
+        "beer and wine licenses", "all alcohol license", "all alcohol licenses",
+        "malt beverage license", "malt beverage licenses", "common victualler",
+        "common victualler license", "common victualler licenses", "food license",
+        "food licenses", "food permit", "food permits", "food service license",
+        "food service licenses", "hawker peddler license", "junk dealer license",
+        "trash hauling license", "amusement license", "licencia", "licencias",
+        "licencia de perro", "licencias de perro", "certificado de negocio",
+        "certificados de negocio", "permiso de perrera", "permisos de perrera",
+        "licencia de alcohol", "licencias de alcohol"
+      ]
+    },
+    "elections": {
+      "label": "elections",
+      "strong": [
+        "election", "elections", "election result", "election results",
+        "election notice", "election notices", "election record", "election records",
+        "voter list", "voter lists", "voter registration", "voter registrations",
+        "voter record", "voter records", "ballot", "ballots", "absentee ballot",
+        "absentee ballots", "sample ballot", "sample ballots", "voting record",
+        "voting records", "voting list", "voting lists", "town election",
+        "town elections", "annual election", "annual elections", "special election",
+        "special elections", "candidate", "candidates", "nominating paper",
+        "nominating papers", "nomination paper", "nomination papers",
+        "campaign finance", "campaign finance report", "campaign finance reports",
+        "polling place", "polling places", "poll pad", "poll pads", "town census",
+        "town census records", "eleccion", "elecciones", "resultado electoral",
+        "resultados electorales", "aviso de eleccion", "avisos de eleccion",
+        "lista de votantes", "listas de votantes", "papeleta", "papeletas",
+        "votante", "votantes"
+      ]
+    },
+    "housing": {
+      "label": "housing",
+      "strong": [
+        "housing", "housing authority", "housing authorities", "affordable housing",
+        "housing trust", "housing committee", "housing production plan",
+        "housing production plans", "low income housing", "section 8", "rental",
+        "rentals", "rental registration", "rental registrations", "rental inspection",
+        "rental inspections", "rental property", "rental properties", "landlord",
+        "landlords", "tenant", "tenants", "tenancy", "eviction", "evictions",
+        "short term rental", "short term rentals", "rooming house", "rooming houses",
+        "mobile home", "mobile homes", "trailer park", "trailer parks", "vivienda",
+        "viviendas", "autoridad de vivienda", "vivienda asequible", "alquiler",
+        "alquileres", "inquilino", "inquilinos", "propietario", "propietarios"
+      ]
+    },
+    "library": {
+      "label": "library",
+      "strong": [
+        "library", "libraries", "library trustee", "library trustees", "library board",
+        "library commission", "library record", "library records", "library program",
+        "library programs", "library program record", "library program records",
+        "library file", "library files", "library report", "library reports",
+        "friends of the library", "biblioteca", "bibliotecas",
+        "fideicomisarios de la biblioteca", "programa de biblioteca",
+        "programas de biblioteca", "registros de biblioteca"
+      ]
+    },
+    "parks_programs": {
+      "label": "parks programs",
+      "strong": [
+        "parks", "parks department", "park department", "parks commission",
+        "park commission", "recreation", "recreation department",
+        "recreation commission", "recreation program", "recreation programs",
+        "rec department", "rec programs", "park program", "park programs",
+        "youth program", "youth programs", "summer camp", "summer camps",
+        "camp record", "camp records", "swim lesson", "swim lessons", "pool",
+        "pools", "beach", "beaches", "playground", "playgrounds", "ball field",
+        "ball fields", "athletic field", "athletic fields", "field permit",
+        "field permits", "field use", "field uses", "sports program",
+        "sports programs", "little league", "parques", "departamento de parques",
+        "recreacion", "programa de recreacion", "programas de recreacion",
+        "campamento de verano", "parque"
+      ]
+    },
+    "senior_services": {
+      "label": "senior services",
+      "strong": [
+        "senior", "seniors", "senior center", "senior centers", "senior service",
+        "senior services", "senior program", "senior programs", "council on aging",
+        "coa", "aging", "aging services", "elder", "elders", "elderly",
+        "elder affairs", "meal program", "meal programs", "meals on wheels",
+        "senior van", "senior transportation", "senior trip", "senior trips",
+        "personas mayores", "tercera edad", "consejo sobre el envejecimiento",
+        "servicios para personas mayores", "centro de personas mayores",
+        "programa para personas mayores"
+      ]
+    },
+    "cemetery": {
+      "label": "cemetery",
+      "strong": [
+        "cemetery", "cemeteries", "cemetery commission", "cemetery department",
+        "cemetery record", "cemetery records", "cemetery lot", "cemetery lots",
+        "cemetery plot", "cemetery plots", "plot record", "plot records",
+        "burial plot", "burial plots", "burial", "burials", "burial permit",
+        "burial permits", "burial record", "burial records", "grave", "graves",
+        "gravestone", "gravestones", "headstone", "headstones", "interment",
+        "interments", "cremation", "cremations", "columbarium", "sexton", "sextons",
+        "cemetery deed", "cemetery deeds", "cementerio", "cementerios",
+        "comision de cementerio", "entierro", "entierros", "permiso de entierro",
+        "permisos de entierro", "tumba", "tumbas", "parcela de cementerio"
+      ]
+    },
+    "legal": {
+      "label": "legal",
+      "strong": [
+        "town counsel", "town attorney", "town counsel opinion", "town counsel opinions",
+        "town counsel memo", "town counsel memos", "counsel opinion", "counsel opinions",
+        "counsel memo", "counsel memos", "legal", "legal opinion", "legal opinions",
+        "legal memo", "legal memos", "legal advice", "legal record", "legal records",
+        "legal bill", "legal bills", "legal fee", "legal fees", "legal notice",
+        "legal notices", "litigation", "law suit", "lawsuit", "lawsuits", "settlement",
+        "settlements", "settlement agreement", "settlement agreements", "subpoena",
+        "subpoenas", "judgment", "judgments", "judgement", "judgements", "injunction",
+        "injunctions", "bond counsel", "special counsel", "attorney", "attorneys",
+        "lawyer", "lawyers", "asesor legal", "abogado municipal", "opinion legal",
+        "opiniones legales", "demanda", "demandas", "juicio", "juicios",
+        "acuerdo legal", "acuerdos legales"
+      ]
+    },
+    "insurance_claims": {
+      "label": "insurance and claims",
+      "strong": [
+        "insurance", "insurance policy", "insurance policies", "insurance claim",
+        "insurance claims", "insurance record", "insurance records",
+        "certificate of insurance", "certificates of insurance", "liability insurance",
+        "liability claim", "liability claims", "workers compensation", "workers comp",
+        "workmans comp", "workers compensation claim", "workers compensation claims",
+        "deductible", "deductibles", "coverage", "risk management", "accident claim",
+        "accident claims", "damage claim", "damage claims", "tort claim", "tort claims",
+        "notice of claim", "notices of claim", "claim", "claims", "seguro", "seguros",
+        "poliza", "polizas", "reclamo", "reclamos", "reclamacion", "reclamaciones",
+        "seguro de responsabilidad"
+      ]
+    },
+    "budget_finance": {
+      "label": "budget and finance",
+      "strong": [
+        "budget", "budgets", "presupuesto", "presupuestos", "financial report",
+        "financial reports", "finance report", "finance reports", "finance committee",
+        "finance department", "finance office", "finance", "financials",
+        "financial statement", "financial statements", "annual financial report",
+        "annual financial reports", "audit", "audits", "audit report", "audit reports",
+        "auditor", "auditors", "auditor report", "auditor reports", "treasurer",
+        "treasurer report", "treasurer reports", "treasurer records", "tax rate",
+        "tax rates", "tax levy", "tax levies", "tax collection", "tax collections",
+        "tax collector", "tax collectors", "revenue", "revenues", "expenditure",
+        "expenditures", "expense", "expenses", "appropriation", "appropriations",
+        "reserve fund", "reserve funds", "stabilization fund", "stabilization funds",
+        "free cash", "capital plan", "capital plans", "capital budget",
+        "capital budgets", "general fund", "general funds", "enterprise fund",
+        "enterprise funds", "ledger", "ledgers", "libro mayor", "informe financiero",
+        "informes financieros", "finanzas", "comite de finanzas", "auditoria",
+        "auditorias", "tesorero", "tesorera", "tesoreria", "impuesto", "impuestos",
+        "recaudacion de impuestos"
+      ]
+    },
+    "email": {
+      "label": "email",
+      "strong": [
+        "email", "emails", "e mail", "e mails", "electronic mail", "correspondence",
+        "correspondences", "letter", "letters", "memo", "memos", "memorandum",
+        "memorandums", "communication", "communications", "text message",
+        "text messages", "texting record", "texting records", "voicemail",
+        "voicemails", "voice mail", "voice mails", "correo", "correos",
+        "correo electronico", "correos electronicos", "correspondencia", "carta",
+        "cartas", "memorando", "memorandos"
+      ]
+    },
+    "ordinances": {
+      "label": "ordinances",
+      "strong": [
+        "ordinance", "ordinances", "bylaw", "bylaws", "by law", "by laws",
+        "town code", "town codes", "code book", "code books", "general bylaw",
+        "general bylaws", "general ordinance", "general ordinances", "ordinance book",
+        "ordinance books", "regulation", "regulations", "rule and regulation",
+        "rules and regulations", "town policy", "town policies", "municipal policy",
+        "municipal policies", "ordenanza", "ordenanzas", "reglamento", "reglamentos",
+        "regulacion", "regulaciones", "codigo municipal", "ley municipal"
+      ]
+    },
+    "code_enforcement": {
+      "label": "code enforcement",
+      "strong": [
+        "code enforcement", "code enforcement officer", "code officer",
+        "code enforcement record", "code enforcement records", "enforcement action",
+        "enforcement actions", "violation", "violations", "violation notice",
+        "violation notices", "zoning violation", "zoning violations",
+        "building violation", "building violations", "housing violation",
+        "housing violations", "nuisance abatement", "nuisance abatements", "blight",
+        "blight complaint", "blight complaints", "blight record", "blight records",
+        "stop work order", "stop work orders", "unsafe building", "unsafe buildings",
+        "condemnation", "condemnations", "condemned building", "condemned buildings",
+        "cease and desist", "housing code", "housing codes", "health code",
+        "health codes", "building code", "building codes",
+        "aplicacion del codigo", "oficial de codigo", "infraccion", "infracciones",
+        "aviso de infraccion", "avisos de infraccion", "orden de cese",
+        "demolicion ordenada"
+      ]
+    },
+    "animal_control": {
+      "label": "animal control",
+      "strong": [
+        "animal control", "animal control officer", "animal control officers", "aco",
+        "animal officer", "dog officer", "dog catcher", "animal control call log",
+        "animal control call logs", "animal control log", "animal control logs",
+        "animal call", "animal calls", "animal complaint", "animal complaints",
+        "dog complaint", "dog complaints", "barking dog", "barking dogs", "loose dog",
+        "loose dogs", "dog bite", "dog bites", "dog attack", "dog attacks", "stray",
+        "strays", "stray dog", "stray dogs", "leash law", "dangerous dog",
+        "dangerous dogs", "vicious dog", "vicious dogs", "wild animal",
+        "wild animals", "nuisance animal", "nuisance animals", "animal bite",
+        "animal bites", "kennel inspection", "kennel inspections", "rabies",
+        "animal impound", "animal pound", "control de animales",
+        "oficial de control de animales", "queja de perro", "quejas de perro",
+        "perro suelto", "perros sueltos", "perro ladrador", "mordida de perro",
+        "mordidas de perro", "animales callejeros", "perrera"
+      ]
+    }
+  },
+  "weak_words": [
+    "report", "reports", "informe", "informes", "notice", "notices", "aviso", "avisos",
+    "note", "notes", "nota", "notas", "inspection", "inspections", "inspeccion",
+    "inspecciones", "application", "applications", "solicitud", "solicitudes", "file",
+    "files", "expediente", "expedientes", "record", "records", "registro", "registros",
+    "document", "documents", "documento", "documentos", "copy", "copies", "copia",
+    "copias", "paperwork", "paper", "papers", "form", "forms", "formulario", "request",
+    "requests", "reply", "response", "decision", "decisions", "decision", "decisiones",
+    "order", "orders", "orden", "ordenes", "approval", "approvals", "aprobacion",
+    "aprobaciones", "renewal", "renewals", "renovacion", "plan", "plans", "plano",
+    "planos", "design", "designs", "diseno", "sketch", "sketches", "croquis", "drawing",
+    "drawings", "blueprint", "blueprints", "map", "maps", "mapa", "mapas", "list",
+    "lists", "lista", "listas", "log", "logs", "data", "information", "info",
+    "informacion", "detail", "details", "detalle", "detalles", "summary", "summaries",
+    "resumen", "history", "historial", "archive", "archives", "archivo", "archivos",
+    "material", "materials", "materiales", "anything", "everything", "something",
+    "todo", "todos", "toda", "todas", "program", "programs", "programa", "programas",
+    "bill", "bills", "facturacion"
+  ]
+}
