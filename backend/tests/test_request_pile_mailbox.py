@@ -2,9 +2,14 @@
 
 import imaplib
 import json
+import logging
 import smtplib
 import socket
+import ssl
 import threading
+import time
+import uuid
+from datetime import UTC, datetime
 
 import pytest
 from sqlalchemy import func, select
@@ -49,10 +54,13 @@ def _html_eml(sender: str, email: str, date: str, message_id: str, html: str) ->
 class FakeIMAPServer:
     """Small socket server that speaks enough IMAP and records every command."""
 
-    def __init__(self, messages, *, uidvalidity=111, login_ok=True):
+    def __init__(self, messages, *, uidvalidity=111, login_ok=True,
+                 fail_body=(), fail_headers=()):
         self.messages = sorted(messages, key=lambda item: item[0])
         self.uidvalidity = uidvalidity
         self.login_ok = login_ok
+        self.fail_body = set(fail_body)
+        self.fail_headers = set(fail_headers)
         self.commands: list[str] = []
         self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
         self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
@@ -148,7 +156,20 @@ class FakeIMAPServer:
             if "RFC822.SIZE" in item:
                 line = f"* {uid} FETCH (UID {uid} RFC822.SIZE {len(raw)})\r\n".encode()
                 self._send(conn, line + tag + b" OK done\r\n")
+            elif "HEADER.FIELDS" in item:
+                if uid in self.fail_headers:
+                    self._send(conn, tag + b" OK done\r\n")
+                    return
+                headers = raw.split(b"\r\n\r\n", 1)[0] + b"\r\n\r\n"
+                head = (
+                    f"* {uid} FETCH (UID {uid} BODY[HEADER.FIELDS (FROM DATE SUBJECT MESSAGE-ID)] "
+                    f"{{{len(headers)}}}\r\n"
+                ).encode()
+                self._send(conn, head + headers + b")\r\n" + tag + b" OK done\r\n")
             elif "BODY.PEEK[]" in item:
+                if uid in self.fail_body:
+                    self._send(conn, tag + b" OK done\r\n")
+                    return
                 head = f"* {uid} FETCH (UID {uid} BODY[] {{{len(raw)}}}\r\n".encode()
                 self._send(conn, head + raw + b")\r\n" + tag + b" OK done\r\n")
             else:
@@ -159,7 +180,7 @@ class FakeIMAPServer:
 
 def _patch_ssl(monkeypatch, server: FakeIMAPServer) -> None:
     class FakeSSL(imaplib.IMAP4):
-        def __init__(self, host, port, timeout=None):
+        def __init__(self, host, port, timeout=None, ssl_context=None):
             super().__init__("127.0.0.1", server.port, timeout=timeout or 30)
 
     monkeypatch.setattr(imaplib, "IMAP4_SSL", FakeSSL)
@@ -231,28 +252,43 @@ async def test_mailbox_read_only_preview_add_leave_out_and_no_send(native_api, m
         assert len(body_fetches) == 3
         assert all("UID FETCH" in line for line in body_fetches)
 
-        again = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
-        assert again.status_code == 200, again.text
-        assert again.json()["counts"]["rows"] == 0
-        assert "0 messages were read" in again.json()["message"]
-
         async with session_factory() as session:
             settings_row = await session.scalar(select(RequestPileSettings))
-            assert settings_row.mailbox_last_uid == 3
-            assert settings_row.mailbox_uidvalidity == 111
+            # The read mark moves only when the preview is added.
+            assert settings_row.mailbox_last_uid is None
+            assert settings_row.mailbox_uidvalidity is None
             assert settings_row.mailbox_last_read_at is not None
             assert settings_row.mailbox_last_problem is None
             stored = settings_row.mailbox_password
             assert isinstance(stored, dict) and PASSWORD not in json.dumps(stored)
             assert decrypt_json(stored)["password"] == PASSWORD
+            import_row = await session.get(RequestImport, uuid.UUID(first["id"]))
+            assert import_row.mailbox_last_uid == 3
+            assert import_row.mailbox_uidvalidity == 111
             assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0
 
+        # Discard the preview: the same mail is offered again.
+        discarded = await api.post(f"{PREFIX}/imports/{first['id']}/discard", headers=headers)
+        assert discarded.status_code == 200, discarded.text
+        assert discarded.json()["state"] == "discarded"
+        again = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert again.status_code == 200, again.text
+        second = again.json()
+        assert second["counts"]["rows"] == 3 and second["counts"]["ready"] == 3
+        assert "3 messages were read" in second["message"]
         old_preview = await api.get(f"{PREFIX}/imports/{first['id']}", headers=headers)
-        assert old_preview.json()["state"] == "preview"
-        empty_preview = await api.get(f"{PREFIX}/imports/{again.json()['id']}", headers=headers)
-        assert empty_preview.json()["rows"] == []
+        assert old_preview.json()["state"] == "discarded"
 
-        preview = await api.get(f"{PREFIX}/imports/{first['id']}", headers=headers)
+        # A replaced preview offers the same mail again; the old preview is discarded.
+        replaced_response = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert replaced_response.status_code == 200, replaced_response.text
+        replaced = replaced_response.json()
+        assert replaced["counts"]["rows"] == 3 and replaced["counts"]["ready"] == 3
+        replaced_old = await api.get(f"{PREFIX}/imports/{second['id']}", headers=headers)
+        assert replaced_old.json()["state"] == "discarded"
+        second = replaced
+
+        preview = await api.get(f"{PREFIX}/imports/{second['id']}", headers=headers)
         assert preview.status_code == 200, preview.text
         rows = preview.json()["rows"]
         assert len(rows) == 3
@@ -262,7 +298,7 @@ async def test_mailbox_read_only_preview_add_leave_out_and_no_send(native_api, m
         assert "ignore your rules" in html_row["text_start"]
 
         added = await api.post(
-            f"{PREFIX}/imports/{first['id']}/add",
+            f"{PREFIX}/imports/{second['id']}/add",
             json={"leave_out": [newsletter["id"]]}, headers=headers,
         )
         assert added.status_code == 200, added.text
@@ -272,6 +308,11 @@ async def test_mailbox_read_only_preview_add_leave_out_and_no_send(native_api, m
         assert "No law rule is chosen yet" in result["message"]
 
         async with session_factory() as session:
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            assert settings_row.mailbox_last_uid == 3
+            assert settings_row.mailbox_uidvalidity == 111
             requests = (await session.execute(select(RecordsRequest))).scalars().all()
             assert len(requests) == 2
             assert all(req.status == RequestStatus.RECEIVED for req in requests)
@@ -282,6 +323,19 @@ async def test_mailbox_read_only_preview_add_leave_out_and_no_send(native_api, m
             )).scalars().all())
             assert {"request-pile-save-mailbox", "request-pile-read-mailbox",
                     "request-pile-add-import"} <= actions
+
+        # The left-out row stays listed in the added import as "left out".
+        added_preview = await api.get(f"{PREFIX}/imports/{second['id']}", headers=headers)
+        added_rows = added_preview.json()["rows"]
+        left_row = next(row for row in added_rows if "festival" in row["text_start"])
+        assert left_row["state"] == "left_out"
+        assert added_preview.json()["counts"]["left_out"] == 1
+
+        # The left-out message counts as seen: a new read starts after it.
+        third = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert third.status_code == 200, third.text
+        assert third.json()["counts"]["rows"] == 0
+        assert "0 messages were read" in third.json()["message"]
 
         eve = next(item for item in
                    (await api.get(f"{PREFIX}/requests", headers=headers)).json()["items"]
@@ -318,6 +372,12 @@ async def test_mailbox_limits_uidvalidity_and_message_id_dedupe(native_api, monk
         assert first["counts"]["rows"] == 2 and first["mailbox_left"] == 2
         assert "2 messages are left" in first["message"]
         async with session_factory() as session:
+            assert (await session.scalar(select(RequestPileSettings))).mailbox_last_uid is None
+        first_add = await api.post(
+            f"{PREFIX}/imports/{first['id']}/add", json={"leave_out": []}, headers=headers
+        )
+        assert first_add.status_code == 200 and first_add.json()["added"] == 2
+        async with session_factory() as session:
             assert (await session.scalar(select(RequestPileSettings))).mailbox_last_uid == 2
 
         monkeypatch.setattr(mailbox, "MAX_MESSAGES_PER_CALL", 500)
@@ -325,6 +385,10 @@ async def test_mailbox_limits_uidvalidity_and_message_id_dedupe(native_api, monk
         second = (await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)).json()
         assert second["counts"]["rows"] == 1 and second["mailbox_left"] == 1
         assert "1 message is left" in second["message"]
+        second_add = await api.post(
+            f"{PREFIX}/imports/{second['id']}/add", json={"leave_out": []}, headers=headers
+        )
+        assert second_add.status_code == 200 and second_add.json()["added"] == 1
         monkeypatch.setattr(mailbox, "MAX_BYTES_PER_CALL", 24 * 1024 * 1024)
         third = (await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)).json()
         assert third["counts"]["rows"] == 1 and third["mailbox_left"] == 0
@@ -339,23 +403,31 @@ async def test_mailbox_limits_uidvalidity_and_message_id_dedupe(native_api, monk
         assert reset.status_code == 200, reset.text
         body = reset.json()
         assert body["counts"]["rows"] == 5
-        assert body["counts"]["already_here"] == 1
-        assert body["counts"]["ready"] == 4
+        assert body["counts"]["already_here"] == 4
+        assert body["counts"]["ready"] == 1
         assert body["mailbox_left"] == 0
         states = {row["position"]: row["state"] for row in body["rows"]}
         assert states[5] == "already_here"
         async with session_factory() as session:
-            settings_row = await session.scalar(select(RequestPileSettings))
-            assert settings_row.mailbox_uidvalidity == 222
-            assert settings_row.mailbox_last_uid == 10
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            # Still the old mark until this preview is added.
+            assert settings_row.mailbox_uidvalidity == 111
+            assert settings_row.mailbox_last_uid == 4
 
         final_add = await api.post(
             f"{PREFIX}/imports/{body['id']}/add", json={"leave_out": []}, headers=headers
         )
         assert final_add.status_code == 200
-        assert final_add.json()["added"] == 4
-        assert final_add.json()["already_here"] == 1
+        assert final_add.json()["added"] == 1
+        assert final_add.json()["already_here"] == 4
         async with session_factory() as session:
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            assert settings_row.mailbox_uidvalidity == 222
+            assert settings_row.mailbox_last_uid == 10
             assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 5
             assert await session.scalar(select(func.count()).select_from(NotificationLog)) == 0
     finally:
@@ -401,3 +473,432 @@ async def test_mailbox_failure_saves_plain_problem_and_never_leaks_password(nati
     async with session_factory() as session:
         settings_row = await session.scalar(select(RequestPileSettings))
         assert settings_row.mailbox_password is None
+
+
+def _self_signed_cert(directory):
+    from cryptography import x509
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import rsa
+    from cryptography.x509.oid import ExtendedKeyUsageOID, NameOID
+    import ipaddress
+
+    directory.mkdir(parents=True, exist_ok=True)
+    cert_path = directory / "cert.pem"
+    key_path = directory / "key.pem"
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "127.0.0.1")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(x509.random_serial_number())
+        .not_valid_before(now - __import__("datetime").timedelta(days=1))
+        .not_valid_after(now + __import__("datetime").timedelta(days=365))
+        .add_extension(
+            x509.SubjectAlternativeName(
+                [x509.DNSName("localhost"), x509.IPAddress(ipaddress.ip_address("127.0.0.1"))]
+            ),
+            critical=False,
+        )
+        .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+        .add_extension(
+            x509.ExtendedKeyUsage([ExtendedKeyUsageOID.SERVER_AUTH]), critical=False
+        )
+        .sign(key, hashes.SHA256())
+    )
+    key_path.write_bytes(
+        key.private_bytes(
+            encoding=serialization.Encoding.PEM,
+            format=serialization.PrivateFormat.TraditionalOpenSSL,
+            encryption_algorithm=serialization.NoEncryption(),
+        )
+    )
+    cert_path.write_bytes(cert.public_bytes(serialization.Encoding.PEM))
+    return cert_path, key_path
+
+
+class TLSAttemptServer:
+    """Real TLS IMAP server with a self-signed certificate, for the trust test."""
+
+    def __init__(self, cert_path, key_path):
+        self.connections = 0
+        self.handshake_failures = 0
+        self.commands: list[str] = []
+        self._context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        self._context.load_cert_chain(certfile=str(cert_path), keyfile=str(key_path))
+        self._socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        self._socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        self._socket.bind(("127.0.0.1", 0))
+        self._socket.listen(5)
+        self.port = self._socket.getsockname()[1]
+        self._closed = False
+        threading.Thread(target=self._accept_loop, daemon=True).start()
+
+    def stop(self):
+        self._closed = True
+        try:
+            self._socket.close()
+        except OSError:
+            pass
+
+    def _accept_loop(self):
+        while not self._closed:
+            try:
+                raw, _ = self._socket.accept()
+            except OSError:
+                break
+            self.connections += 1
+            try:
+                conn = self._context.wrap_socket(raw, server_side=True)
+            except ssl.SSLError:
+                self.handshake_failures += 1
+                try:
+                    raw.close()
+                except OSError:
+                    pass
+                continue
+            threading.Thread(target=self._handle, args=(conn,), daemon=True).start()
+
+    def _handle(self, conn):
+        try:
+            conn.sendall(b"* OK fake TLS IMAP ready\r\n")
+            reader = conn.makefile("rb")
+            while True:
+                line = reader.readline()
+                if not line:
+                    break
+                text = line.decode("utf-8", "replace").rstrip("\r\n")
+                self.commands.append(text)
+                parts = text.split(" ")
+                if len(parts) >= 2 and parts[1].upper() == "LOGIN":
+                    conn.sendall(parts[0].encode() + b" OK done\r\n")
+                elif len(parts) >= 2 and parts[1].upper() == "LOGOUT":
+                    conn.sendall(parts[0].encode() + b" OK done\r\n")
+                    break
+                elif len(parts) >= 2:
+                    conn.sendall(parts[0].encode() + b" BAD unexpected\r\n")
+        except OSError:
+            pass
+        finally:
+            try:
+                conn.close()
+            except OSError:
+                pass
+
+
+@pytest.mark.asyncio
+async def test_mailbox_self_signed_server_is_refused_before_login(native_api, tmp_path):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    cert_path, key_path = _self_signed_cert(tmp_path / "tls")
+    server = TLSAttemptServer(cert_path, key_path)
+    try:
+        saved = await api.put(
+            f"{PREFIX}/mailbox",
+            json={"host": "127.0.0.1", "port": server.port,
+                  "username": "clerk@example.invalid", "folder": "INBOX",
+                  "password": PASSWORD},
+            headers=headers,
+        )
+        assert saved.status_code == 200, saved.text
+        failed = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert failed.status_code == 422, failed.text
+        detail = failed.json()["detail"]
+        assert detail == mailbox._TLS_MESSAGE
+        assert "certificate" in detail.lower()
+        assert PASSWORD not in failed.text
+        deadline = time.monotonic() + 3
+        while server.connections == 0 and time.monotonic() < deadline:
+            time.sleep(0.05)
+        assert server.connections >= 1
+        assert server.commands == []
+        assert server.handshake_failures >= 1
+        settings = (await api.get(f"{PREFIX}/settings", headers=headers)).json()
+        assert settings["mailbox"]["last_problem"] == detail
+        assert PASSWORD not in json.dumps(settings)
+    finally:
+        server.stop()
+
+
+@pytest.mark.asyncio
+async def test_mailbox_too_large_is_a_problem_row_with_sender_subject_date(
+    native_api, monkeypatch
+):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    big = _eml("Big Sender", "big@example.org", "Mon, 23 Aug 2027 09:00:00 -0400",
+               "<big@example.org>", "Big file request",
+               "Please send the long plan. " + ("x" * 4000))
+    small = _eml("Small Sender", "small@example.org", "Mon, 23 Aug 2027 10:00:00 -0400",
+                 "<small@example.org>", "Small request", "Send the short plan.")
+    monkeypatch.setattr(mailbox, "MAX_BYTES_PER_CALL", len(big) - 1)
+    server = FakeIMAPServer([(1, big), (2, small)])
+    _patch_ssl(monkeypatch, server)
+    try:
+        read = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert read.status_code == 200, read.text
+        body = read.json()
+        assert body["counts"]["rows"] == 2
+        assert body["counts"]["problem"] == 1
+        assert body["counts"]["ready"] == 1
+        problem = next(row for row in body["rows"] if row["state"] == "problem")
+        assert problem["sender"] == "Big Sender"
+        assert problem["contact"] == "big@example.org"
+        assert problem["received_at"] and problem["received_at"].startswith("2027-08-23")
+        assert "Big file request" in problem["problem"]
+        assert "too large" in problem["problem"]
+        header_fetches = [line for line in server.commands if "HEADER.FIELDS" in line]
+        assert any(" 1 " in line for line in header_fetches)
+        body_fetches = [line for line in server.commands if "BODY.PEEK[]" in line]
+        assert not any(" 1 " in line for line in body_fetches)
+        added = await api.post(
+            f"{PREFIX}/imports/{body['id']}/add", json={"leave_out": []}, headers=headers
+        )
+        assert added.status_code == 200
+        assert added.json()["added"] == 1 and added.json()["problems"] == 1
+    finally:
+        server.stop()
+
+
+@pytest.mark.asyncio
+async def test_mailbox_failed_body_fetch_is_a_problem_or_stays_for_next_read(
+    native_api, monkeypatch
+):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    raw1 = _eml("Ann One", "one@example.org", "Mon, 23 Aug 2027 09:00:00 -0400",
+                "<one@example.org>", "One", "Send the plan for Alder Street.")
+    raw2 = _eml("Ben Two", "two@example.org", "Mon, 23 Aug 2027 09:05:00 -0400",
+                "<two@example.org>", "Two", "Send the budget for Oak Road.")
+    server = FakeIMAPServer([(1, raw1), (2, raw2)], fail_body={1})
+    _patch_ssl(monkeypatch, server)
+    try:
+        read = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert read.status_code == 200, read.text
+        body = read.json()
+        problem_rows = [row for row in body["rows"] if row["state"] == "problem"]
+        assert len(problem_rows) == 1
+        problem = problem_rows[0]
+        assert problem["sender"] == "Ann One"
+        assert "One" in (problem["problem"] or "")
+        assert "did not send" in (problem["problem"] or "")
+        ready_rows = [row for row in body["rows"] if row["state"] == "ready"]
+        assert len(ready_rows) == 1 and ready_rows[0]["sender"] == "Ben Two"
+    finally:
+        server.stop()
+
+    # A message the server does not give at all stays for the next read.
+    server = FakeIMAPServer([(1, raw1), (2, raw2)], fail_body={1}, fail_headers={1})
+    _patch_ssl(monkeypatch, server)
+    try:
+        read = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert read.status_code == 200, read.text
+        body = read.json()
+        assert body["counts"]["rows"] == 0
+        assert body["mailbox_left"] == 2
+        async with session_factory() as session:
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            assert settings_row.mailbox_last_uid is None
+        server.fail_body.clear()
+        server.fail_headers.clear()
+        retry = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert retry.status_code == 200, retry.text
+        assert retry.json()["counts"]["rows"] == 2
+    finally:
+        server.stop()
+
+
+@pytest.mark.asyncio
+async def test_mailbox_save_resets_marks_and_asks_for_password_again(native_api):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    async with session_factory() as session:
+        settings_row = await session.scalar(select(RequestPileSettings))
+        settings_row.mailbox_uidvalidity = 111
+        settings_row.mailbox_last_uid = 7
+        await session.commit()
+
+    folder_change = await api.put(
+        f"{PREFIX}/mailbox",
+        json={"host": "mail.example.invalid", "port": 993,
+              "username": "clerk@example.invalid", "folder": "Sent Items", "password": None},
+        headers=headers,
+    )
+    assert folder_change.status_code == 200, folder_change.text
+    assert folder_change.json()["folder"] == "Sent Items"
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert settings_row.mailbox_uidvalidity is None
+        assert settings_row.mailbox_last_uid is None
+        assert decrypt_json(settings_row.mailbox_password)["password"] == PASSWORD
+
+    async with session_factory() as session:
+        settings_row = await session.scalar(select(RequestPileSettings))
+        settings_row.mailbox_uidvalidity = 111
+        settings_row.mailbox_last_uid = 7
+        await session.commit()
+
+    for change in (
+        {"host": "new.example.invalid"},
+        {"port": 1993},
+        {"username": "other@example.invalid"},
+    ):
+        body = {"host": "mail.example.invalid", "port": 993,
+                "username": "clerk@example.invalid", "folder": "Sent Items",
+                "password": None, **change}
+        refused = await api.put(f"{PREFIX}/mailbox", json=body, headers=headers)
+        assert refused.status_code == 422, (change, refused.text)
+        assert refused.json()["detail"] == "Enter the password again."
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert settings_row.mailbox_host == "mail.example.invalid"
+        assert settings_row.mailbox_port == 993
+        assert settings_row.mailbox_username == "clerk@example.invalid"
+        assert settings_row.mailbox_uidvalidity == 111
+        assert settings_row.mailbox_last_uid == 7
+        assert decrypt_json(settings_row.mailbox_password)["password"] == PASSWORD
+
+    changed = await api.put(
+        f"{PREFIX}/mailbox",
+        json={"host": "new.example.invalid", "port": 993,
+              "username": "clerk@example.invalid", "folder": "Sent Items",
+              "password": PASSWORD},
+        headers=headers,
+    )
+    assert changed.status_code == 200, changed.text
+    async with session_factory() as session:
+        settings_row = await session.scalar(
+            select(RequestPileSettings).execution_options(populate_existing=True)
+        )
+        assert settings_row.mailbox_uidvalidity is None
+        assert settings_row.mailbox_last_uid is None
+
+    for change in ({"port": 1993}, {"username": "other2@example.invalid"}):
+        async with session_factory() as session:
+            settings_row = await session.scalar(select(RequestPileSettings))
+            settings_row.mailbox_uidvalidity = 222
+            settings_row.mailbox_last_uid = 9
+            await session.commit()
+        body = {"host": "new.example.invalid", "port": 993,
+                "username": "clerk@example.invalid", "folder": "Sent Items",
+                "password": PASSWORD, **change}
+        reset = await api.put(f"{PREFIX}/mailbox", json=body, headers=headers)
+        assert reset.status_code == 200, (change, reset.text)
+        async with session_factory() as session:
+            settings_row = await session.scalar(
+                select(RequestPileSettings).execution_options(populate_existing=True)
+            )
+            assert settings_row.mailbox_uidvalidity is None
+            assert settings_row.mailbox_last_uid is None
+
+
+@pytest.mark.asyncio
+async def test_mailbox_folder_name_is_quoted_and_encoded(native_api, monkeypatch):
+    assert mailbox._imap_mailbox_name("Sent Items") == '"Sent Items"'
+    assert mailbox._modified_utf7("Café") == "Caf&AOk-"
+    assert mailbox._modified_utf7("Entwürfe") == "Entw&APw-rfe"
+    assert mailbox._imap_mailbox_name("Café") == '"Caf&AOk-"'
+
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    server = FakeIMAPServer([])
+    _patch_ssl(monkeypatch, server)
+    try:
+        saved = await api.put(
+            f"{PREFIX}/mailbox",
+            json={"host": "mail.example.invalid", "port": 993,
+                  "username": "clerk@example.invalid", "folder": "Sent Items",
+                  "password": None},
+            headers=headers,
+        )
+        assert saved.status_code == 200, saved.text
+        assert (await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)).status_code == 200
+        assert any('EXAMINE "Sent Items"' in line for line in server.commands)
+        saved = await api.put(
+            f"{PREFIX}/mailbox",
+            json={"host": "mail.example.invalid", "port": 993,
+                  "username": "clerk@example.invalid", "folder": "Café",
+                  "password": None},
+            headers=headers,
+        )
+        assert saved.status_code == 200, saved.text
+        assert (await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)).status_code == 200
+        assert any('EXAMINE "Caf&AOk-"' in line for line in server.commands)
+    finally:
+        server.stop()
+
+
+@pytest.mark.asyncio
+async def test_mailbox_login_refusal_and_other_failure_texts(native_api, monkeypatch):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    assert (await _save_mailbox(api, headers)).status_code == 200
+    server = FakeIMAPServer([], login_ok=False)
+    _patch_ssl(monkeypatch, server)
+    try:
+        failed = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+        assert failed.status_code == 422
+        detail = failed.json()["detail"]
+        assert detail == mailbox._LOGIN_FAILED_MESSAGE
+        assert "Microsoft 365" in detail and "Google" in detail and ".eml" in detail
+        settings = (await api.get(f"{PREFIX}/settings", headers=headers)).json()
+        assert settings["mailbox"]["last_problem"] == detail
+    finally:
+        server.stop()
+
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.bind(("127.0.0.1", 0))
+    closed_port = probe.getsockname()[1]
+    probe.close()
+    saved = await api.put(
+        f"{PREFIX}/mailbox",
+        json={"host": "127.0.0.1", "port": closed_port,
+              "username": "clerk@example.invalid", "folder": "INBOX",
+              "password": PASSWORD},
+        headers=headers,
+    )
+    assert saved.status_code == 200, saved.text
+    other = await api.post(f"{PREFIX}/imports/mailbox", json={}, headers=headers)
+    assert other.status_code == 422
+    assert other.json()["detail"] == mailbox._FAILED_MESSAGE
+
+
+@pytest.mark.asyncio
+async def test_put_mailbox_validation_never_echoes_password(native_api, caplog):
+    api, proof, _actor_id, _app = native_api
+    headers = {"X-Townlight-Session": proof}
+    caplog.set_level(logging.DEBUG)
+    secret = "S3cret-pass-91"
+    bad = await api.put(
+        f"{PREFIX}/mailbox",
+        json={"host": "mail.example.invalid", "port": 0,
+              "username": "clerk@example.invalid", "folder": "INBOX", "password": secret},
+        headers=headers,
+    )
+    assert bad.status_code == 422
+    assert secret not in bad.text
+    assert bad.json()["detail"] == (
+        "The information sent was not valid. Check each field and try again."
+    )
+    extra = await api.put(
+        f"{PREFIX}/mailbox",
+        json={"host": "mail.example.invalid", "port": 993,
+              "username": "clerk@example.invalid", "folder": "INBOX",
+              "password": secret, "unknown": "field"},
+        headers=headers,
+    )
+    assert extra.status_code == 422
+    assert secret not in extra.text
+    assert secret not in caplog.text

@@ -10,6 +10,7 @@ from email import policy
 from email.parser import BytesParser
 from email.utils import parseaddr, parsedate_to_datetime
 from pathlib import Path
+from urllib.parse import unquote
 from zoneinfo import ZoneInfo
 
 from bs4 import BeautifulSoup
@@ -180,7 +181,7 @@ def _problem_row(position: int, problem: str, data: bytes, *,
                  needs_reading: bool = False) -> ReadRow:
     row = ReadRow(position=position, problem=problem, request_text="",
                   needs_reading=needs_reading, original_bytes=data if needs_reading else None)
-    row.source_hash = _row_hash(data, row)
+    row.source_hash = _row_hash(data, row, include_file=True)
     return row
 def _cut_notice(text: str) -> str | None:
     t = (text or "").rstrip()
@@ -189,12 +190,14 @@ def _join_notice(a: str | None, b: str | None) -> str | None:
     return f"{a} {b}" if a and b else (a or b)
 def _failed(name: str, data: bytes, message: str) -> FileReading:
     return FileReading(name=name, rows=[_problem_row(1, message, data)], problem=message)
-def _row_hash(data: bytes, row: ReadRow) -> str:
+def _row_hash(data: bytes, row: ReadRow, *, include_file: bool = False) -> str:
+    """Identity of a row: its own content as written, not file, place or notice."""
     parts = [row.sender_name or "", row.sender_email or "", row.sender_phone or "",
-             row.received_at.isoformat() if row.received_at else "", row.received_text or "",
-             row.request_text, row.message_id or "", row.problem or "", str(row.position)]
-    digest = hashlib.sha256(data).digest()
-    return hashlib.sha256(digest + "\x1f".join(parts).encode("utf-8", "surrogatepass")).hexdigest()
+             row.received_text or "", row.request_text, row.message_id or ""]
+    payload = "\x1f".join(parts).encode("utf-8", "surrogatepass")
+    if include_file:
+        payload = hashlib.sha256(data).digest() + b"\x1e" + payload
+    return hashlib.sha256(payload).hexdigest()
 def _clean_text(value: str | None) -> str | None:
     return None if value is None else (value.replace("\x00", "").strip() or None)
 def _decode(data: bytes) -> str:
@@ -240,7 +243,7 @@ def html_to_text(html: str) -> str:
                 lines.append("")
     return "\n".join(lines).strip()
 def _collect_parts(part, plain: list[str], html: list[str],
-                   attachments: list[tuple[str, bool]]):
+                   attachments: list[tuple[str, bool, str, str]]):
     if part.is_multipart():
         for child in part.get_payload():
             _collect_parts(child, plain, html, attachments)
@@ -249,16 +252,32 @@ def _collect_parts(part, plain: list[str], html: list[str],
     if part.get_content_disposition() == "attachment" or filename:
         display = (filename or "unnamed attachment").strip()
         content_type = (part.get_content_type() or "").lower()
+        content_id = str(part.get("Content-ID", "") or "").strip().strip("<>")
         is_scan = content_type.startswith("image/") or content_type == "application/pdf"
         if not is_scan and filename:
             is_scan = Path(filename).suffix.lower() in READ_AS_SCAN
-        attachments.append((display, is_scan))
+        attachments.append((display, is_scan, content_type, content_id))
         return
     content_type = (part.get_content_type() or "").lower()
     if content_type == "text/plain":
         plain.append(_part_text(part))
     elif content_type == "text/html":
         html.append(_part_text(part))
+
+
+def _body_attachment_names(html: list[str], attachments: list[tuple[str, bool, str, str]]):
+    """Drop small body pictures a Content-ID ties to the HTML (a signature image)."""
+    referenced: set[str] = set()
+    for text in html:
+        for match in re.finditer(r"cid:([^\"'<>\s)]+)", text, re.IGNORECASE):
+            referenced.add(unquote(match.group(1)).strip("<>").lower())
+    real: list[tuple[str, bool]] = []
+    for display, is_scan, content_type, content_id in attachments:
+        if (content_type.startswith("image/") and content_id
+                and content_id.lower() in referenced):
+            continue
+        real.append((display, is_scan))
+    return real
 def _parse_email_date(value: str, tz: ZoneInfo) -> tuple[datetime | None, str]:
     text = " ".join((value or "").split())
     if not text:
@@ -309,12 +328,14 @@ def _read_eml(name: str, data: bytes, timezone: str) -> FileReading:
             received_text, received_source = raw, "Date header"
     plain: list[str] = []
     html: list[str] = []
-    attachments: list[tuple[str, bool]] = []
+    attachments: list[tuple[str, bool, str, str]] = []
     try:
         _collect_parts(message, plain, html, attachments)
     except Exception:  # noqa: BLE001
         row = _problem_row(1, failed, data)
         return FileReading(name=name, rows=[row], problem=row.problem)
+    real_attachments = _body_attachment_names(html, attachments)
+    attachment_names = [attachment_name for attachment_name, _ in real_attachments]
     body = next((text.strip() for text in plain if text and text.strip()), "")
     if not body:
         for text in html:
@@ -325,14 +346,15 @@ def _read_eml(name: str, data: bytes, timezone: str) -> FileReading:
         position=1, sender_name=_clean_text(sender_name), sender_email=_clean_text(sender_email),
         received_at=received_at, received_text=received_text or None, request_text=body,
         message_id=message_id, received_source=received_source,
-        attachment_names=[attachment_name for attachment_name, _ in attachments],
+        attachment_names=attachment_names,
     )
-    if not body:
-        if any(is_scan for _, is_scan in attachments):
-            row.needs_reading, row.original_bytes = True, data
-        else:
-            row.problem = "This email has no text in the message body."
-    else:
+    if real_attachments:
+        # Text alone cannot show what the files say. Keep the whole message for a person.
+        row.needs_reading = True
+        row.original_bytes = data
+    elif not body:
+        row.problem = "This email has no text in the message body."
+    if body:
         row.notice = _join_notice(row.notice, _cut_notice(body))
         if received_at is None:
             row.notice = _join_notice(row.notice, "The received date is missing.")
@@ -593,7 +615,7 @@ def read_file(name: str, data: bytes, *, timezone: str = "UTC",
         return readers[suffix]()
     if suffix in READ_AS_SCAN:
         row = ReadRow(position=1, needs_reading=True, original_bytes=data, request_text="")
-        row.source_hash = _row_hash(data, row)
+        row.source_hash = _row_hash(data, row, include_file=True)
         return FileReading(name=display_name, rows=[row])
     return _failed(display_name, data,
         "This file type cannot be read. Use .eml, .csv, .xlsx, .txt, .pdf, or a picture.")

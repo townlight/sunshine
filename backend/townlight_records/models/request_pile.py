@@ -56,6 +56,11 @@ class RequestImport(Base):
     counts: Mapped[dict] = mapped_column(JSONB, nullable=False, default=dict)
     mapping: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     columns: Mapped[list] = mapped_column(JSONB, nullable=False, default=list)
+    source_checksums: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    mailbox_uidvalidity: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
+    mailbox_last_uid: Mapped[int | None] = mapped_column(BigInteger, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -76,20 +81,8 @@ class RequestImportRow(Base):
         Index("ix_request_import_rows_import_position", "import_id", "position"),
         Index("ix_request_import_rows_state", "state"),
         Index("ix_request_import_rows_request_id", "request_id"),
-        # One added row per source hash.
-        Index(
-            "uq_request_import_rows_added_hash",
-            "source_hash",
-            unique=True,
-            postgresql_where=text("state = 'added'"),
-        ),
-        # One added row per message id.
-        Index(
-            "uq_request_import_rows_added_message_id",
-            "message_id",
-            unique=True,
-            postgresql_where=text("state = 'added' AND message_id IS NOT NULL"),
-        ),
+        Index("ix_request_import_rows_source_hash", "source_hash"),
+        Index("ix_request_import_rows_message_id", "message_id"),
         Index(
             "uq_request_import_rows_request_id",
             "request_id",
@@ -158,13 +151,6 @@ class RequestPileMember(Base):
             "uq_request_pile_members_live",
             "pile_id",
             "request_id",
-            unique=True,
-            postgresql_where=text("state <> 'removed'"),
-        ),
-        Index(
-            "uq_request_pile_members_live_relation",
-            "request_id",
-            "relation",
             unique=True,
             postgresql_where=text("state <> 'removed'"),
         ),

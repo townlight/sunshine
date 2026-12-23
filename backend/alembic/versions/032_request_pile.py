@@ -28,6 +28,11 @@ def upgrade() -> None:
         sa.Column("mapping", postgresql.JSONB(), nullable=True),
         sa.Column("columns", postgresql.JSONB(), nullable=False, server_default="[]"),
         sa.Column(
+            "source_checksums", postgresql.JSONB(), nullable=False, server_default="[]"
+        ),
+        sa.Column("mailbox_uidvalidity", sa.BigInteger(), nullable=True),
+        sa.Column("mailbox_last_uid", sa.BigInteger(), nullable=True),
+        sa.Column(
             "created_by",
             postgresql.UUID(as_uuid=True),
             sa.ForeignKey("users.id", ondelete="SET NULL"),
@@ -94,18 +99,10 @@ def upgrade() -> None:
     )
     op.create_index("ix_request_import_rows_state", "request_import_rows", ["state"])
     op.create_index(
-        "uq_request_import_rows_added_hash",
-        "request_import_rows",
-        ["source_hash"],
-        unique=True,
-        postgresql_where=sa.text("state = 'added'"),
+        "ix_request_import_rows_source_hash", "request_import_rows", ["source_hash"]
     )
     op.create_index(
-        "uq_request_import_rows_added_message_id",
-        "request_import_rows",
-        ["message_id"],
-        unique=True,
-        postgresql_where=sa.text("state = 'added' AND message_id IS NOT NULL"),
+        "ix_request_import_rows_message_id", "request_import_rows", ["message_id"]
     )
     op.create_index(
         "ix_request_import_rows_request_id", "request_import_rows", ["request_id"]
@@ -178,13 +175,6 @@ def upgrade() -> None:
         unique=True,
         postgresql_where=sa.text("state <> 'removed'"),
     )
-    op.create_index(
-        "uq_request_pile_members_live_relation",
-        "request_pile_members",
-        ["request_id", "relation"],
-        unique=True,
-        postgresql_where=sa.text("state <> 'removed'"),
-    )
 
     op.create_table(
         "request_marks",
@@ -249,7 +239,12 @@ def upgrade() -> None:
         ),
         sa.CheckConstraint("version >= 1", name="ck_request_pile_settings_version"),
         sa.CheckConstraint("singleton = 1", name="ck_request_pile_settings_singleton"),
-        sa.UniqueConstraint("singleton", name="uq_request_pile_settings_singleton"),
+    )
+    op.create_index(
+        "uq_request_pile_settings_singleton",
+        "request_pile_settings",
+        ["singleton"],
+        unique=True,
     )
 
     op.create_index(
@@ -261,10 +256,10 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_index("ix_records_requests_deadline_status", table_name="records_requests")
+    op.drop_index("uq_request_pile_settings_singleton", table_name="request_pile_settings")
     op.drop_table("request_pile_settings")
     op.drop_index("ix_request_marks_request_state", table_name="request_marks")
     op.drop_table("request_marks")
-    op.drop_index("uq_request_pile_members_live_relation", table_name="request_pile_members")
     op.drop_index("uq_request_pile_members_live", table_name="request_pile_members")
     op.drop_index("ix_request_pile_members_request_state", table_name="request_pile_members")
     op.drop_table("request_pile_members")
@@ -272,8 +267,8 @@ def downgrade() -> None:
     op.drop_table("request_piles")
     op.drop_index("uq_request_import_rows_request_id", table_name="request_import_rows")
     op.drop_index("ix_request_import_rows_request_id", table_name="request_import_rows")
-    op.drop_index("uq_request_import_rows_added_message_id", table_name="request_import_rows")
-    op.drop_index("uq_request_import_rows_added_hash", table_name="request_import_rows")
+    op.drop_index("ix_request_import_rows_message_id", table_name="request_import_rows")
+    op.drop_index("ix_request_import_rows_source_hash", table_name="request_import_rows")
     op.drop_index("ix_request_import_rows_state", table_name="request_import_rows")
     op.drop_index("ix_request_import_rows_import_position", table_name="request_import_rows")
     op.drop_table("request_import_rows")

@@ -298,3 +298,94 @@ def test_unpack_files_accepts_only_name_and_bytes_pairs(tmp_path):
         else:
             raise AssertionError(f"should have refused {bad!r}")
     assert _unpack_files([("note.eml", b"hello")]) == [("note.eml", b"hello")]
+
+
+def test_row_hash_is_the_row_content_not_file_position_or_town_zone():
+    csv_one = (
+        b"Date Received,Name,Email,Request\n"
+        b"2027-07-05,Ada Quill,ada@example.org,Send the plan.\n"
+    )
+    csv_two = (
+        b"Date Received,Name,Email,Request\n"
+        b"2027-07-05,Ada Quill,ada@example.org,Send the plan.\n"
+        b"2027-07-06,Ben Quill,ben@example.org,Send the budget.\n"
+    )
+    csv_shifted = (
+        b"Date Received,Name,Email,Request\n"
+        b"2027-07-04,Cal Quill,cal@example.org,Send the minutes.\n"
+        b"2027-07-05,Ada Quill,ada@example.org,Send the plan.\n"
+    )
+    one = read_file("one.csv", csv_one, timezone="America/Denver").rows[0]
+    two = read_file("two.csv", csv_two, timezone="America/New_York").rows[0]
+    shifted = read_file("shifted.csv", csv_shifted, timezone="America/New_York").rows[1]
+    assert one.source_hash == two.source_hash == shifted.source_hash
+    assert one.position != shifted.position
+
+
+def test_eml_with_text_and_attachment_keeps_original_and_needs_reading():
+    data = (
+        b"From: Bea Ordway <bea.ordway@example.com>\r\n"
+        b"Date: Mon, 23 Aug 2027 09:00:00 -0400\r\n"
+        b"Message-ID: <bea-attach@example.com>\r\n"
+        b"Content-Type: multipart/mixed; boundary=\"b1\"\r\n\r\n"
+        b"--b1\r\n"
+        b"Content-Type: text/plain; charset=\"utf-8\"\r\n\r\n"
+        b"Please see the attached request.\r\n"
+        b"--b1\r\n"
+        b"Content-Type: application/pdf; name=\"scan.pdf\"\r\n"
+        b"Content-Disposition: attachment; filename=\"scan.pdf\"\r\n"
+        b"Content-Transfer-Encoding: base64\r\n\r\nJVBERi0=\r\n"
+        b"--b1--\r\n"
+    )
+    row = read_file("with-attachment.eml", data, timezone=NY).rows[0]
+    assert row.problem is None
+    assert "Please see the attached request." in row.request_text
+    assert row.needs_reading is True
+    assert row.original_bytes == data
+    assert row.attachment_names == ["scan.pdf"]
+
+
+def test_html_signature_content_id_image_does_not_need_reading():
+    data = (
+        b"From: Cal Vose <cal.vose@example.com>\r\n"
+        b"Date: Mon, 23 Aug 2027 09:00:00 -0400\r\n"
+        b"Message-ID: <sig-image@example.com>\r\n"
+        b"Content-Type: multipart/related; boundary=\"rel\"\r\n\r\n"
+        b"--rel\r\n"
+        b"Content-Type: text/html; charset=\"utf-8\"\r\n\r\n"
+        b"<html><body><p>Send the 2024 budget for Oak Road.</p>"
+        b"<img src=\"cid:logo123@example.com\" width=\"90\"></body></html>\r\n"
+        b"--rel\r\n"
+        b"Content-Type: image/png; name=\"logo.png\"\r\n"
+        b"Content-Disposition: inline; filename=\"logo.png\"\r\n"
+        b"Content-ID: <logo123@example.com>\r\n"
+        b"Content-Transfer-Encoding: base64\r\n\r\naGVsbG8=\r\n"
+        b"--rel--\r\n"
+    )
+    row = read_file("signature.eml", data, timezone=NY).rows[0]
+    assert row.problem is None
+    assert "2024 budget for Oak Road" in row.request_text
+    assert row.needs_reading is False
+    assert row.attachment_names == []
+    assert row.original_bytes is None
+
+
+def test_real_image_attachment_with_plain_text_needs_reading():
+    data = (
+        b"From: Dee Marsh <dee.marsh@example.com>\r\n"
+        b"Date: Mon, 23 Aug 2027 09:00:00 -0400\r\n"
+        b"Message-ID: <real-image@example.com>\r\n"
+        b"Content-Type: multipart/mixed; boundary=\"m1\"\r\n\r\n"
+        b"--m1\r\n"
+        b"Content-Type: text/plain; charset=\"utf-8\"\r\n\r\n"
+        b"See the scan below.\r\n"
+        b"--m1\r\n"
+        b"Content-Type: image/png; name=\"page1.png\"\r\n"
+        b"Content-Disposition: attachment; filename=\"page1.png\"\r\n"
+        b"Content-Transfer-Encoding: base64\r\n\r\naGVsbG8=\r\n"
+        b"--m1--\r\n"
+    )
+    row = read_file("scan-note.eml", data, timezone=NY).rows[0]
+    assert row.needs_reading is True
+    assert row.attachment_names == ["page1.png"]
+    assert row.original_bytes == data

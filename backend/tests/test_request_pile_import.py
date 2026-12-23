@@ -401,3 +401,237 @@ async def test_migration_032_upgrade_downgrade_keeps_old_request(client):
         ), {"id": old_id}).one()
         assert tuple(row) == ("Old Request", "Old description", 1)
     engine.dispose()
+
+
+async def test_one_more_row_keeps_identity_and_equal_rows_are_two_requests(client):
+    header = "Date Received,Name,Email,Request\n"
+    row_a = "2027-07-05,Ada Quill,ada@example.org,Send the 2015 plan for Alder Street.\n"
+    row_b = "2027-07-05,Ben Quill,ben@example.org,Send the 2016 budget for Oak Road.\n"
+    row_c = "2027-07-06,Cal Quill,cal@example.org,Send the 2017 minutes for Pine Lane.\n"
+    async with session_factory() as session:
+        actor = await _actor(session)
+        first = await preview_import(
+            session, [("one.csv", (header + row_a + row_b).encode())],
+            actor=actor, settings=SETTINGS,
+        )
+        await session.commit()
+        first_add = await add_import(session, first.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(first_add.added) == 2
+
+        second = await preview_import(
+            session, [("two.csv", (header + row_a + row_b + row_c).encode())],
+            actor=actor, settings=SETTINGS,
+        )
+        await session.commit()
+        second_rows = (await session.execute(
+            select(RequestImportRow)
+            .where(RequestImportRow.import_id == second.id)
+            .order_by(RequestImportRow.position)
+        )).scalars().all()
+        assert [row.state for row in second_rows] == ["already_here", "already_here", "ready"]
+        second_add = await add_import(session, second.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(second_add.added) == 1 and len(second_add.already_here) == 2
+
+        dup_row = "2027-07-07,Dee Quill,dee@example.org,Send the 2018 filings for Elm Street.\n"
+        dup_one = await preview_import(
+            session, [("dup.csv", (header + dup_row + dup_row).encode())],
+            actor=actor, settings=SETTINGS,
+        )
+        await session.commit()
+        dup_rows = (await session.execute(
+            select(RequestImportRow)
+            .where(RequestImportRow.import_id == dup_one.id)
+            .order_by(RequestImportRow.position)
+        )).scalars().all()
+        assert [row.state for row in dup_rows] == ["ready", "ready"]
+        dup_add = await add_import(session, dup_one.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(dup_add.added) == 2
+
+        dup_again = await preview_import(
+            session, [("dup2.csv", (header + dup_row + dup_row).encode())],
+            actor=actor, settings=SETTINGS,
+        )
+        await session.commit()
+        again_rows = (await session.execute(
+            select(RequestImportRow)
+            .where(RequestImportRow.import_id == dup_again.id)
+            .order_by(RequestImportRow.position)
+        )).scalars().all()
+        assert [row.state for row in again_rows] == ["already_here", "already_here"]
+
+        dup_three = await preview_import(
+            session, [("dup3.csv", (header + dup_row + dup_row + dup_row).encode())],
+            actor=actor, settings=SETTINGS,
+        )
+        await session.commit()
+        three_rows = (await session.execute(
+            select(RequestImportRow)
+            .where(RequestImportRow.import_id == dup_three.id)
+            .order_by(RequestImportRow.position)
+        )).scalars().all()
+        assert [row.state for row in three_rows] == ["already_here", "already_here", "ready"]
+        three_add = await add_import(session, dup_three.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(three_add.added) == 1
+        assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 6
+
+
+async def test_replace_old_preview_only_matches_exact_checksums_with_audit(client):
+    batch_one = [
+        ("a.txt", b"Name: Ada Quill\n\nSend the 2015 plan for Alder Street.\n"),
+        ("b.txt", b"Name: Ben Quill\n\nSend the 2016 budget for Oak Road.\n"),
+        ("c.txt", b"Name: Cal Quill\n\nSend the 2017 minutes for Pine Lane.\n"),
+    ]
+    batch_two = [
+        ("a.csv", b"Date Received,Name,Request\n2027-07-05,Dee Quill,Send the 2018 filings for Elm Street.\n"),
+        ("b.csv", b"Date Received,Name,Request\n2027-07-05,Eve Quill,Send the 2019 plan for Birch Lane.\n"),
+        ("c.csv", b"Date Received,Name,Request\n2027-07-05,Fay Quill,Send the 2020 budget for River Road.\n"),
+    ]
+    async with session_factory() as session:
+        actor = await _actor(session)
+        p1 = await preview_import(session, batch_one, actor=actor, settings=SETTINGS)
+        await session.commit()
+        assert p1.source_name == "3 files"
+        p2 = await preview_import(session, batch_two, actor=actor, settings=SETTINGS)
+        await session.commit()
+        assert p2.source_name == "3 files"
+        p1_row = await session.get(RequestImport, p1.id)
+        await session.refresh(p1_row)
+        assert p1_row.state == "preview"
+
+        p3 = await preview_import(session, batch_one, actor=actor, settings=SETTINGS)
+        await session.commit()
+        await session.refresh(p1_row)
+        assert p1_row.state == "discarded"
+        p2_row = await session.get(RequestImport, p2.id)
+        await session.refresh(p2_row)
+        assert p2_row.state == "preview"
+        audit = await session.scalar(
+            select(AuditLog).where(
+                AuditLog.action == "request-pile-replace-preview",
+                AuditLog.resource_id == str(p1.id),
+            )
+        )
+        assert audit is not None
+        assert audit.details["new_import_id"] == str(p3.id)
+
+        p2_add = await add_import(session, p2.id, actor=actor, native_role="clerk")
+        await session.commit()
+        assert len(p2_add.added) == 3
+        p4 = await preview_import(session, batch_two, actor=actor, settings=SETTINGS)
+        await session.commit()
+        await session.refresh(p2_row)
+        assert p2_row.state == "added"
+        assert p4.state == "preview"
+
+
+async def test_two_adds_of_different_imports_with_equal_rows(client):
+    csv_a = (
+        b"Date Received,Name,Request\n"
+        b"2027-07-05,Ada Quill,Send the plan.\n"
+        b"2027-07-06,Ben Quill,Send the budget.\n"
+    )
+    csv_b = (
+        b"Date Received,Name,Email,Request\n"
+        b"2027-07-05,Ada Quill,,Send the plan.\n"
+        b"2027-07-06,Ben Quill,,Send the budget.\n"
+    )
+    async with session_factory() as session:
+        actor = await _actor(session)
+        one = await preview_import(session, [("a.csv", csv_a)], actor=actor, settings=SETTINGS)
+        two = await preview_import(session, [("b.csv", csv_b)], actor=actor, settings=SETTINGS)
+        await session.commit()
+        one_id, two_id = one.id, two.id
+
+    async def run_add(import_id):
+        async with session_factory() as session:
+            actor = await _actor(session)
+            result = await add_import(session, import_id, actor=actor, native_role="clerk")
+            await session.commit()
+            return result
+
+    first, second = await asyncio.gather(run_add(one_id), run_add(two_id))
+    added = [len(first.added), len(second.added)]
+    already = [len(first.already_here), len(second.already_here)]
+    assert sorted(added) == [0, 2]
+    assert sorted(already) == [0, 2]
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 2
+
+
+async def test_migration_032_matches_models_and_repeats_with_rows(client):
+    from alembic.autogenerate import compare_metadata
+    from alembic.migration import MigrationContext
+
+    import townlight_records.models  # noqa: F401 - register every model
+    from townlight_records.models.user import Base
+
+    def pile_diffs():
+        engine = _sync_engine()
+        try:
+            with engine.connect() as conn:
+                ctx = MigrationContext.configure(conn)
+                relevant = []
+                tables = {
+                    "request_imports", "request_import_rows", "request_piles",
+                    "request_pile_members", "request_marks", "request_pile_settings",
+                }
+                for diff in compare_metadata(ctx, Base.metadata):
+                    text = str(diff)
+                    if any(table in text for table in tables) or (
+                        "ix_records_requests_deadline_status" in text
+                    ):
+                        relevant.append(diff)
+                return relevant
+        finally:
+            engine.dispose()
+
+    assert pile_diffs() == []
+    _run_alembic("downgrade", "031_m365_source_types")
+    engine = _sync_engine()
+    with engine.connect() as conn:
+        user_id = conn.execute(text("SELECT id FROM users LIMIT 1")).scalar()
+        old_id = conn.execute(text(
+            "INSERT INTO records_requests (id, requester_name, description, created_by) "
+            "VALUES (gen_random_uuid(), 'Old Request', 'Old description', :uid) "
+            "RETURNING id"
+        ), {"uid": user_id}).scalar()
+        conn.commit()
+    _run_alembic("upgrade", "032_request_pile")
+    engine.dispose()
+    assert pile_diffs() == []
+    engine = _sync_engine()
+    with engine.connect() as conn:
+        # Rows present in the pile tables before a downgrade.
+        conn.execute(text(
+            "INSERT INTO request_pile_settings (id, singleton) "
+            "VALUES (gen_random_uuid(), 1)"
+        ))
+        conn.execute(text(
+            "INSERT INTO request_imports (id, source_kind, source_name, state) "
+            "VALUES (gen_random_uuid(), 'files', 'a.csv', 'preview')"
+        ))
+        conn.commit()
+    engine.dispose()
+    _run_alembic("downgrade", "031_m365_source_types")
+    engine = _sync_engine()
+    with engine.connect() as conn:
+        assert not _table_exists(conn, "request_pile_settings")
+        row = conn.execute(text(
+            "SELECT requester_name, description, version FROM records_requests WHERE id = :id"
+        ), {"id": old_id}).one()
+        assert tuple(row) == ("Old Request", "Old description", 1)
+    engine.dispose()
+    _run_alembic("upgrade", "head")
+    engine = _sync_engine()
+    with engine.connect() as conn:
+        assert _table_exists(conn, "request_pile_settings")
+        row = conn.execute(text(
+            "SELECT requester_name, description, version FROM records_requests WHERE id = :id"
+        ), {"id": old_id}).one()
+        assert tuple(row) == ("Old Request", "Old description", 1)
+    engine.dispose()
+    assert pile_diffs() == []

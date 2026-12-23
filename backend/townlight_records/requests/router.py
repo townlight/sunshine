@@ -336,6 +336,7 @@ async def update_request(
         replace_response_text(req, data.response_draft)
     if data.statutory_deadline is not None:
         req.statutory_deadline = data.statutory_deadline
+        req.deadline_reviewed_at = datetime.now(UTC)
     if data.scope_assessment is not None:
         req.scope_assessment = data.scope_assessment
 
@@ -345,7 +346,7 @@ async def update_request(
     await write_audit_log(
         session=session, action="update_request", resource_type="request",
         resource_id=str(req.id), user_id=user.id,
-        details=data.model_dump(exclude_none=True),
+        details=data.model_dump(exclude_none=True, mode="json"),
     )
     return req
 

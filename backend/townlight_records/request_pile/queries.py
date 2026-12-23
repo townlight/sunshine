@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import base64
+import uuid
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import and_, case, func, or_, select
+from sqlalchemy import Date, Time, and_, case, cast, func, or_, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
@@ -30,11 +32,31 @@ from townlight_records.request_pile.deadlines import (
     load_rules,
 )
 from townlight_records.request_pile.reading import NotKept, RequestText
+from townlight_records.request_pile.town_time import due_day, town_iso
 
 _CLOSED_STATUSES = (RequestStatus.CLOSED, RequestStatus.FULFILLED)
 _RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
 _DEFAULT_OPEN_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
 _VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats")
+_PILE_LOCK_KEY = 1346985029
+
+
+async def pile_lock(session: AsyncSession) -> None:
+    """One transaction lock for every write of the request pile. Read rows after it."""
+    await session.execute(
+        text("SELECT pg_advisory_xact_lock(:key)"), {"key": _PILE_LOCK_KEY}
+    )
+
+
+def _due_day_sql(zone_name: str):
+    """The one due-day rule, in SQL: midnight UTC keeps its UTC date, else town date."""
+    column = RecordsRequest.statutory_deadline
+    utc_local = func.timezone("UTC", column)
+    town_local = func.timezone(zone_name, column)
+    return case(
+        (cast(utc_local, Time) == time(0, 0), cast(utc_local, Date)),
+        else_=cast(town_local, Date),
+    )
 
 
 @dataclass(frozen=True)
@@ -179,16 +201,16 @@ def _needs_look_condition(row):
     )
 
 
-def _view_condition(view: str, row, today_start: datetime, week_end_excl: datetime):
+def _view_condition(view: str, row, today: date, week_end: date, due_sql):
     if view == "due_this_week":
         return and_(
             RecordsRequest.statutory_deadline.is_not(None),
-            RecordsRequest.statutory_deadline >= today_start,
-            RecordsRequest.statutory_deadline < week_end_excl,
+            due_sql >= today,
+            due_sql <= week_end,
         )
     if view == "overdue":
-        return RecordsRequest.statutory_deadline.is_not(None) & (
-            RecordsRequest.statutory_deadline < today_start
+        return and_(
+            RecordsRequest.statutory_deadline.is_not(None), due_sql < today
         )
     if view == "needs_look":
         return _needs_look_condition(row)
@@ -207,18 +229,12 @@ def _row_join():
     return row, condition
 
 
-def _due_on(request: RecordsRequest, zone: ZoneInfo) -> date | None:
-    if request.statutory_deadline is None:
-        return None
-    value = request.statutory_deadline
-    if value.tzinfo is None:
-        value = value.replace(tzinfo=ZoneInfo("UTC"))
-    return value.astimezone(zone).date()
+def _due_on(request: RecordsRequest, ctx: PileContext) -> date | None:
+    return due_day(request.statutory_deadline, ctx.timezone)
 
 
 def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soon_until):
-    zone = ZoneInfo(ctx.timezone)
-    due_on = _due_on(request, zone)
+    due_on = _due_on(request, ctx)
     status = request.status.value if hasattr(request.status, "value") else str(request.status)
     if status in ("closed", "fulfilled"):
         due_state = "closed"
@@ -237,7 +253,7 @@ def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soo
         "tracking_number": request.public_tracking_number or "",
         "requester": request.requester_name or "",
         "contact": request.requester_contact or "",
-        "received_at": request.date_received.isoformat() if request.date_received else None,
+        "received_at": town_iso(request.date_received, ctx.timezone),
         "received_guessed": received_guessed,
         "received_unreadable": received_unreadable,
         "due_on": due_on.isoformat() if due_on else None,
@@ -337,23 +353,21 @@ async def list_requests(
             "not_kept or repeats."
         )
     today = today_in(ctx)
-    zone = ZoneInfo(ctx.timezone)
-    today_start = datetime.combine(today, time.min, tzinfo=zone)
     week_end = today + timedelta(days=(6 - today.weekday()))
-    week_end_excl = datetime.combine(week_end + timedelta(days=1), time.min, tzinfo=zone)
+    due_sql = _due_day_sql(ctx.timezone)
     row, row_join = _row_join()
     open_cond = _open_condition()
-    view_cond = _view_condition(view, row, today_start, week_end_excl)
+    view_cond = _view_condition(view, row, today, week_end, due_sql)
     search_cond = _search_condition(search)
 
     due_in_range = and_(
         RecordsRequest.statutory_deadline.is_not(None),
-        RecordsRequest.statutory_deadline >= today_start,
-        RecordsRequest.statutory_deadline < week_end_excl,
+        due_sql >= today,
+        due_sql <= week_end,
     )
     overdue = and_(
         RecordsRequest.statutory_deadline.is_not(None),
-        RecordsRequest.statutory_deadline < today_start,
+        due_sql < today,
     )
     counts_row = (await session.execute(
         select(
@@ -390,7 +404,7 @@ async def list_requests(
         .outerjoin(row, row_join).where(*conditions)
         .order_by(
             case((RecordsRequest.statutory_deadline.is_(None), 1), else_=0),
-            RecordsRequest.statutory_deadline.asc(),
+            due_sql.asc(),
             RecordsRequest.date_received.asc(),
             RecordsRequest.id.asc(),
         )
@@ -423,7 +437,9 @@ async def pile_detail(session: AsyncSession, pile: RequestPile, ctx: PileContext
         })
     return {
         "id": str(pile.id), "relation": pile.relation, "label": pile.label,
-        "state": pile.state, "version": pile.version, "members": members,
+        "state": pile.state, "version": pile.version,
+        "new_members": sum(1 for member, _ in member_rows if member.state == "suggested"),
+        "members": members,
     }
 
 
@@ -438,14 +454,23 @@ _MEDIA_TYPES = {
 async def get_settings_row(session: AsyncSession) -> RequestPileSettings:
     row = await session.scalar(
         select(RequestPileSettings).order_by(RequestPileSettings.id).limit(1)
+        .execution_options(populate_existing=True)
     )
     if row is None:
-        row = RequestPileSettings(
-            rule_id="", timezone="", open_weekdays=[0, 1, 2, 3, 4], closed_dates=[],
-            not_kept=[], version=1,
+        # Two first calls can arrive together. One row wins; the other reads it.
+        await session.execute(
+            pg_insert(RequestPileSettings)
+            .values(
+                id=uuid.uuid4(), singleton=1, rule_id="", timezone="",
+                count_only_open_weekdays=False, open_weekdays=[0, 1, 2, 3, 4],
+                closed_dates=[], not_kept=[], version=1,
+            )
+            .on_conflict_do_nothing()
         )
-        session.add(row)
-        await session.flush()
+        row = await session.scalar(
+            select(RequestPileSettings).order_by(RequestPileSettings.id).limit(1)
+            .execution_options(populate_existing=True)
+        )
     return row
 
 
@@ -477,6 +502,7 @@ def settings_read(settings: RequestPileSettings) -> dict:
         })
     return {
         "version": settings.version,
+        "first_visit": int(settings.version or 1) <= 1,
         "rule_id": settings.rule_id or None,
         "timezone": ctx.timezone,
         "after_hours_cutoff": cutoff_text(settings.after_hours_cutoff),
@@ -492,6 +518,8 @@ def settings_read(settings: RequestPileSettings) -> dict:
 async def open_requests(session: AsyncSession) -> list[RecordsRequest]:
     return list((await session.execute(
         select(RecordsRequest).where(_open_condition())
+        .order_by(RecordsRequest.id)
+        .execution_options(populate_existing=True)
     )).scalars().all())
 
 

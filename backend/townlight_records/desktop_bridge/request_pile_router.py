@@ -71,39 +71,43 @@ async def get_settings(
 
 @router.put("/settings")
 async def put_settings(
+    request: Request,
     data: SettingsIn,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
 ):
     return await _commit_call(
         session, service.update_settings(session, data, actor=actor,
-                                        native_role="records-staff")
+                                        native_role=request.state.native_role)
     )
 
 
 @router.put("/mailbox")
 async def put_mailbox(
+    request: Request,
     data: MailboxIn,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
 ):
     return await _commit_call(
-        session, service.save_mailbox(session, data, actor=actor, native_role="records-staff")
+        session, service.save_mailbox(session, data, actor=actor, native_role=request.state.native_role)
     )
 
 
 @router.delete("/mailbox")
 async def delete_mailbox(
+    request: Request,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
 ):
     return await _commit_call(
-        session, service.forget_mailbox(session, actor=actor, native_role="records-staff")
+        session, service.forget_mailbox(session, actor=actor, native_role=request.state.native_role)
     )
 
 
 @router.post("/imports")
 async def post_import(
+    request: Request,
     data: ImportIn,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
@@ -112,19 +116,20 @@ async def post_import(
         session,
         service.create_import(
             session, files=data.files, mapping=data.mapping, actor=actor,
-            native_role="records-staff",
+            native_role=request.state.native_role,
         ),
     )
 
 
 @router.post("/imports/mailbox")
 async def post_mailbox_import(
+    request: Request,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
 ):
     try:
         result = await service.read_mailbox(
-            session, actor=actor, native_role="records-staff"
+            session, actor=actor, native_role=request.state.native_role
         )
         await session.commit()
         return result
@@ -163,6 +168,7 @@ async def get_import_route(
 
 @router.post("/imports/{import_id}/add")
 async def post_import_add(
+    request: Request,
     import_id: uuid.UUID,
     data: AddIn,
     session: AsyncSession = Depends(get_async_session),
@@ -171,7 +177,7 @@ async def post_import_add(
     return await _commit_call(
         session,
         service.add_import_with_suggestions(
-            session, import_id, actor=actor, native_role="records-staff",
+            session, import_id, actor=actor, native_role=request.state.native_role,
             leave_out=data.leave_out,
         ),
     )
@@ -179,13 +185,14 @@ async def post_import_add(
 
 @router.post("/imports/{import_id}/discard")
 async def post_import_discard(
+    request: Request,
     import_id: uuid.UUID,
     session: AsyncSession = Depends(get_async_session),
     actor: User = Depends(pile_user),
 ):
     return await _commit_call(
         session,
-        service.discard_import(session, import_id, actor=actor, native_role="records-staff"),
+        service.discard_import(session, import_id, actor=actor, native_role=request.state.native_role),
     )
 
 
@@ -238,6 +245,7 @@ async def get_request_original(
 
 @router.post("/requests/{request_id}/due-date")
 async def post_due_date(
+    request: Request,
     request_id: uuid.UUID,
     data: DueDateIn,
     session: AsyncSession = Depends(get_async_session),
@@ -247,7 +255,7 @@ async def post_due_date(
         session,
         service.set_due_date(
             session, request_id, data.due_on, data.version, actor=actor,
-            native_role="records-staff",
+            native_role=request.state.native_role,
         ),
     )
 
@@ -268,6 +276,7 @@ async def get_pile_route(
 
 @router.post("/piles/{pile_id}/decide")
 async def post_pile_decide(
+    request: Request,
     pile_id: uuid.UUID,
     data: PileDecideIn,
     session: AsyncSession = Depends(get_async_session),
@@ -277,13 +286,14 @@ async def post_pile_decide(
         session,
         service.decide_pile(
             session, pile_id, data.decision, data.remove, data.version,
-            actor=actor, native_role="records-staff",
+            actor=actor, native_role=request.state.native_role,
         ),
     )
 
 
 @router.post("/marks/{mark_id}/decide")
 async def post_mark_decide(
+    request: Request,
     mark_id: uuid.UUID,
     data: MarkDecideIn,
     session: AsyncSession = Depends(get_async_session),
@@ -292,6 +302,6 @@ async def post_mark_decide(
     return await _commit_call(
         session,
         service.decide_mark(
-            session, mark_id, data.decision, actor=actor, native_role="records-staff"
+            session, mark_id, data.decision, actor=actor, native_role=request.state.native_role
         ),
     )

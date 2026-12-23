@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from sqlalchemy import and_, delete, func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
@@ -38,6 +38,7 @@ from townlight_records.request_pile.queries import (
     list_requests,
     open_requests,
     pile_detail,
+    pile_lock,
     request_texts,
     settings_read,
     settings_snapshot,
@@ -71,6 +72,7 @@ async def _audit(
 
 
 async def update_settings(session: AsyncSession, data, *, actor, native_role: str) -> dict:
+    await pile_lock(session)
     settings = await get_settings_row(session)
     if int(data.version) != settings.version:
         raise ConflictError("The settings were changed by someone else. Reload and try again.")
@@ -153,23 +155,41 @@ def _due_fields(request: RecordsRequest, ctx: PileContext) -> tuple:
 async def _recount_due_dates(
     session: AsyncSession, ctx: PileContext, request_ids: list | None = None
 ) -> None:
-    statement = select(RecordsRequest)
+    statement = select(RecordsRequest).execution_options(populate_existing=True)
     if request_ids is not None:
         if not request_ids:
             return
         statement = statement.where(RecordsRequest.id.in_(request_ids))
     else:
-        statement = statement.join(
-            RequestImportRow,
-            and_(RequestImportRow.request_id == RecordsRequest.id, RequestImportRow.state == "added"),
+        statement = statement.where(
+            RecordsRequest.id.in_(
+                select(RequestImportRow.request_id).where(
+                    RequestImportRow.state == "added",
+                    RequestImportRow.request_id.is_not(None),
+                )
+            )
         )
-    statement = statement.where(RecordsRequest.deadline_reviewed_at.is_(None)).distinct()
+    statement = (
+        statement.where(RecordsRequest.deadline_reviewed_at.is_(None))
+        .order_by(RecordsRequest.id)
+        .with_for_update()
+    )
     requests = (await session.execute(statement)).scalars().all()
     for request in requests:
+        # An older Records screen may have set the date while we waited for the lock.
+        if request.deadline_reviewed_at is not None:
+            continue
         deadline, label, basis = _due_fields(request, ctx)
+        if (
+            request.statutory_deadline == deadline
+            and request.deadline_label == label
+            and request.deadline_basis == basis
+        ):
+            continue
         request.statutory_deadline = deadline
         request.deadline_label = label
         request.deadline_basis = basis
+        request.version = request.version + 1
     await session.flush()
 
 
@@ -185,6 +205,7 @@ async def _refresh_marks(
     ids = [req.id for req in requests]
     existing = list((await session.execute(
         select(RequestMark).where(RequestMark.request_id.in_(ids))
+        .execution_options(populate_existing=True)
     )).scalars().all())
     locked: dict[uuid.UUID, set[str]] = {}
     for mark in existing:
@@ -214,7 +235,11 @@ async def _refresh_marks(
             )
             session.add(mark)
             created.append(mark)
-        for mark in suggest_marks(texts[str(request.id)], ctx.not_kept):
+        text_item = texts[str(request.id)]
+        if not (text_item.text or "").strip():
+            # No readable text: only "a person must read this", never "too vague".
+            continue
+        for mark in suggest_marks(text_item, ctx.not_kept):
             if mark.kind in blocked:
                 continue
             row = RequestMark(
@@ -231,7 +256,9 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
     requests = await open_requests(session)
     items = request_texts(requests, ctx)
     suggestions: list[Pile] = suggest_piles(items) if len(items) >= 2 else []
-    existing_piles = list((await session.execute(select(RequestPile))).scalars().all())
+    existing_piles = list((await session.execute(
+        select(RequestPile).execution_options(populate_existing=True)
+    )).scalars().all())
     suggested_piles = [pile for pile in existing_piles if pile.state == "suggested"]
     if suggested_piles:
         suggested_ids = [pile.id for pile in suggested_piles]
@@ -240,16 +267,46 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
         )
         await session.execute(delete(RequestPile).where(RequestPile.id.in_(suggested_ids)))
         existing_piles = [pile for pile in existing_piles if pile.state != "suggested"]
+    pile_by_id = {pile.id: pile for pile in existing_piles}
     decided_members = list((await session.execute(
         select(RequestPileMember, RequestPile)
         .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
-        .where(RequestPile.state.in_(("confirmed", "dismissed")),
-               RequestPileMember.state != "removed")
+        .where(RequestPile.state.in_(("confirmed", "dismissed")))
+        .execution_options(populate_existing=True)
     )).all())
-    pile_by_id = {pile.id: pile for pile in existing_piles}
-    decided: dict[tuple, RequestPile] = {}
+    confirmed_live: dict[tuple, RequestPile] = {}
+    occupied: set[tuple] = set()
+    removed_by_pile: dict[uuid.UUID, set] = {}
+    dismissed_groups: dict[str, list[list]] = {}
     for member, pile in decided_members:
-        decided[(member.request_id, pile.relation)] = pile
+        key = (member.request_id, pile.relation)
+        if member.state == "removed":
+            if pile.state == "confirmed":
+                removed_by_pile.setdefault(pile.id, set()).add(member.request_id)
+            continue
+        if pile.state == "confirmed":
+            occupied.add(key)
+            if member.state != "removed":
+                if member.state == "confirmed":
+                    confirmed_live[key] = pile
+            else:
+                removed_by_pile.setdefault(pile.id, set()).add(member.request_id)
+        else:
+            dismissed_groups.setdefault(pile.relation, []).append(
+                [pile.id, member.request_id]
+            )
+    dismissed_pairs: dict[str, set[frozenset]] = {}
+    for relation, entries in dismissed_groups.items():
+        by_pile: dict[uuid.UUID, list] = {}
+        for pile_id, request_id in entries:
+            by_pile.setdefault(pile_id, []).append(request_id)
+        for members in by_pile.values():
+            for index, first in enumerate(members):
+                for second in members[index + 1:]:
+                    dismissed_pairs.setdefault(relation, set()).add(
+                        frozenset((first, second))
+                    )
+    assigned: set[tuple] = set()
     touched: list[RequestPile] = []
     for suggestion in suggestions:
         relation = suggestion.relation
@@ -262,11 +319,10 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
                 continue
         if len(pairs) < 2:
             continue
-        in_decided = [pile for rid, _ in pairs
-                      if (rid, relation) in decided for pile in [decided[(rid, relation)]]]
         confirmed_counts: dict = {}
-        for pile in in_decided:
-            if pile.state == "confirmed":
+        for rid, _key in pairs:
+            pile = confirmed_live.get((rid, relation))
+            if pile is not None:
                 confirmed_counts[pile.id] = confirmed_counts.get(pile.id, 0) + 1
         if confirmed_counts:
             target_id = max(confirmed_counts, key=lambda pid: (confirmed_counts[pid], str(pid)))
@@ -275,32 +331,56 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
                 select(RequestPileMember.request_id).where(
                     RequestPileMember.pile_id == target.id,
                     RequestPileMember.state != "removed",
-                )
+                ).execution_options(populate_existing=True)
             )).scalars().all())
+            removed = removed_by_pile.get(target.id, set())
             added_any = False
             for rid, key in pairs:
-                if (rid, relation) in decided or rid in current_members:
+                if (rid, relation) in occupied or (rid, relation) in assigned:
+                    continue
+                if rid in current_members or rid in removed:
+                    continue
+                if any(
+                    frozenset((rid, other)) in dismissed_pairs.get(relation, set())
+                    for other in current_members
+                ):
                     continue
                 session.add(RequestPileMember(
                     pile_id=target.id, relation=relation, request_id=rid,
                     reason=suggestion.reasons.get(key, ""), state="suggested",
                 ))
+                current_members.add(rid)
+                assigned.add((rid, relation))
                 added_any = True
             if added_any:
                 target.version = target.version + 1
                 touched.append(target)
             continue
-        eligible = [(rid, key) for rid, key in pairs if (rid, relation) not in decided]
+        eligible = [
+            (rid, key) for rid, key in pairs
+            if (rid, relation) not in occupied and (rid, relation) not in assigned
+        ]
         if len(eligible) < 2:
+            continue
+        clean: list[tuple] = []
+        for rid, key in eligible:
+            if any(
+                frozenset((rid, other)) in dismissed_pairs.get(relation, set())
+                for other, _ in clean
+            ):
+                continue
+            clean.append((rid, key))
+        if len(clean) < 2:
             continue
         pile = RequestPile(relation=relation, label=suggestion.label, state="suggested", version=1)
         session.add(pile)
         await session.flush()
-        for rid, key in eligible:
+        for rid, key in clean:
             session.add(RequestPileMember(
                 pile_id=pile.id, relation=relation, request_id=rid,
                 reason=suggestion.reasons.get(key, ""), state="suggested",
             ))
+            assigned.add((rid, relation))
         touched.append(pile)
     await session.flush()
     return touched
@@ -379,8 +459,10 @@ async def add_import_with_suggestions(
 async def discard_import(
     session: AsyncSession, import_id: uuid.UUID, *, actor, native_role: str
 ) -> dict:
+    await pile_lock(session)
     import_row = await session.scalar(
         select(RequestImport).where(RequestImport.id == import_id).with_for_update()
+        .execution_options(populate_existing=True)
     )
     if import_row is None:
         raise NotFoundError("This import was not found.")
@@ -398,6 +480,7 @@ async def discard_import(
 
 
 async def save_mailbox(session: AsyncSession, data, *, actor, native_role: str) -> dict:
+    await pile_lock(session)
     settings = await get_settings_row(session)
     return await mailbox_module.save_mailbox(
         session, settings, host=data.host, port=data.port, username=data.username,
@@ -406,6 +489,7 @@ async def save_mailbox(session: AsyncSession, data, *, actor, native_role: str) 
 
 
 async def forget_mailbox(session: AsyncSession, *, actor, native_role: str) -> dict:
+    await pile_lock(session)
     settings = await get_settings_row(session)
     return await mailbox_module.forget_mailbox(
         session, settings, actor=actor, native_role=native_role
@@ -437,8 +521,10 @@ async def set_due_date(
     session: AsyncSession, request_id: uuid.UUID, due_on: str | None, version: int, *,
     actor, native_role: str,
 ) -> dict:
+    await pile_lock(session)
     request = await session.scalar(
         select(RecordsRequest).where(RecordsRequest.id == request_id).with_for_update()
+        .execution_options(populate_existing=True)
     )
     if request is None:
         raise NotFoundError("This request was not found.")
@@ -507,19 +593,21 @@ async def decide_pile(
     session: AsyncSession, pile_id: uuid.UUID, decision: str, remove: list, version: int, *,
     actor, native_role: str,
 ) -> dict:
+    await pile_lock(session)
     pile = await session.scalar(
         select(RequestPile).where(RequestPile.id == pile_id).with_for_update()
+        .execution_options(populate_existing=True)
     )
     if pile is None:
         raise NotFoundError("This pile was not found.")
     if int(version) != pile.version:
         raise ConflictError("This pile was changed by someone else. Reload and try again.")
-    if pile.state != "suggested":
+    if pile.state == "dismissed":
         raise ConflictError("This pile was already decided.")
     members = list((await session.execute(
         select(RequestPileMember).where(
             RequestPileMember.pile_id == pile.id, RequestPileMember.state != "removed"
-        )
+        ).execution_options(populate_existing=True)
     )).scalars().all())
     member_ids = {member.request_id for member in members}
     remove_ids = set(remove or [])
@@ -529,16 +617,30 @@ async def decide_pile(
         "state": pile.state, "version": pile.version,
         "members": {str(m.request_id): m.state for m in members},
     }
-    for member in members:
-        if member.request_id in remove_ids:
-            member.state = "removed"
-    if decision == "confirm":
-        for member in members:
-            if member.state != "removed":
-                member.state = "confirmed"
-        pile.state = "confirmed"
+    if pile.state == "confirmed":
+        new_members = [member for member in members if member.state == "suggested"]
+        if not new_members:
+            raise ConflictError("This pile was already decided.")
+        new_ids = {member.request_id for member in new_members}
+        if not remove_ids <= new_ids:
+            raise ValueError("One of the removed requests is not a new request in this pile.")
+        if decision == "confirm":
+            for member in new_members:
+                member.state = "removed" if member.request_id in remove_ids else "confirmed"
+        else:
+            for member in new_members:
+                member.state = "removed"
     else:
-        pile.state = "dismissed"
+        for member in members:
+            if member.request_id in remove_ids:
+                member.state = "removed"
+        if decision == "confirm":
+            for member in members:
+                if member.state != "removed":
+                    member.state = "confirmed"
+            pile.state = "confirmed"
+        else:
+            pile.state = "dismissed"
     pile.decided_by = _actor_id(actor)
     pile.decided_at = datetime.now(UTC)
     pile.version = pile.version + 1
@@ -559,8 +661,10 @@ async def decide_pile(
 async def decide_mark(
     session: AsyncSession, mark_id: uuid.UUID, decision: str, *, actor, native_role: str
 ) -> dict:
+    await pile_lock(session)
     mark = await session.scalar(
         select(RequestMark).where(RequestMark.id == mark_id).with_for_update()
+        .execution_options(populate_existing=True)
     )
     if mark is None:
         raise NotFoundError("This mark was not found.")
@@ -589,9 +693,11 @@ async def create_import(
     items = decode_import_files(files)
     if not items:
         raise ValueError("Add at least one file.")
+    await pile_lock(session)
     settings = await get_settings_row(session)
     import_row = await preview_import(
-        session, items, actor=actor, settings=settings, mapping=mapping, source_kind="files"
+        session, items, actor=actor, settings=settings, mapping=mapping, source_kind="files",
+        native_role=native_role,
     )
     await _audit(
         session, "request-pile-create-preview", resource_type="request_import",

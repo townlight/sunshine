@@ -3,7 +3,10 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import FastAPI, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from townlight_records.audit import AuditMiddleware, audit_router
@@ -135,6 +138,17 @@ def create_app(
         version=APP_VERSION,
         lifespan=lifespan,
     )
+
+    @app.exception_handler(RequestValidationError)
+    async def validation_error(request: Request, exc: RequestValidationError):
+        # The normal FastAPI 422 answer repeats the request body, which can hold
+        # the mailbox password. The request pile answers with one plain sentence.
+        if request.url.path.startswith("/desktop/v1/request-pile"):
+            return JSONResponse(
+                status_code=422,
+                content={"detail": "The information sent was not valid. Check each field and try again."},
+            )
+        return await request_validation_exception_handler(request, exc)
 
     app.add_middleware(
         CORSMiddleware,
