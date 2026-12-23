@@ -9,7 +9,6 @@ from .textbase import known_vocab, tokenize
 
 SHORTEST = 5
 SEEN_OFTEN = 3
-LONG = 6
 WORD_FORMS = ("ed", "ing", "ly", "er")  # "filed" is a word form, not a slip of "field"
 
 
@@ -44,16 +43,15 @@ def _known_shelves() -> dict[str, list[str]]:
     return _shelves({word for word in known_vocab() if len(word) >= SHORTEST and word.isalpha()})
 
 
-def _repair(word: str, shelves: dict[str, list[str]], other_letter: bool,
-            used: Counter[str]) -> str | None:
+def _repair(word: str, shelves: dict[str, list[str]], used: Counter[str]) -> str | None:
     """The only close word. Of two close words, the one that other requests use more.
 
-    With `other_letter` off, one letter may be missing, extra or swapped, but not replaced:
-    "story" must not turn into "storm".
+    One letter may be missing, extra or swapped, but not replaced: "story" must not turn
+    into "storm", and Burton Lane must not turn into Barton Lane.
     """
     near = {other for cut in _cuts(word) for other in shelves.get(cut, ())
             if other[0] == word[0] and _one_slip(word, other)
-            and (other_letter or len(other) != len(word) or sorted(other) == sorted(word))}
+            and (len(other) != len(word) or sorted(other) == sorted(word))}
     stems: Counter[str] = Counter()
     for other in near:
         stems[other.rstrip("s")] += used[other]
@@ -84,8 +82,8 @@ def repair_texts(texts: Sequence[str]) -> list[str]:
                 continue
             if tok not in fixes:
                 fixes[tok] = None if capital[tok] or tok.endswith(WORD_FORMS) else (
-                    _repair(tok, _known_shelves(), False, used)
-                    or _repair(tok, names, len(tok) >= LONG, used))
+                    _repair(tok, _known_shelves(), used)
+                    or _repair(tok, names, used))
             if fixes[tok]:
                 parts += [text[last:start], fixes[tok]]
                 last = end

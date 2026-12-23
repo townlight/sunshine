@@ -4,8 +4,7 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Iterable, Sequence
 
-from sqlalchemy import Text, any_, cast, select
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy import select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.models.document import Document, DocumentChunk
@@ -15,26 +14,34 @@ from townlight_records.request_pile.reading import RequestText
 MOST_PARTS = 20_000
 
 
-def _like(value: str) -> str:
-    for mark in ("\\", "%", "_"):
-        value = value.replace(mark, "\\" + mark)
-    return f"%{value}%"
+# Each value is one phrase. The records table keeps a word index (migration 004), so the
+# database does not read every record. PostgreSQL itself builds and escapes each phrase.
+_HAS_ONE = text("""
+    document_chunks.content_tsvector @@ (
+        SELECT string_agg('(' || phrase::text || ')', ' | ')::tsquery
+        FROM (SELECT phraseto_tsquery('english', value) AS phrase
+              FROM unnest(CAST(:wanted AS text[])) AS value) AS phrases
+        WHERE numnode(phrase) > 0)
+""")
 
 
 async def _parts_with(session: AsyncSession, words: Iterable[str]) -> dict:
-    """Parts of town records that hold one of the words, without records of one department."""
-    wanted = sorted({_like(word) for word in words if word})
+    """Parts of town records that hold one of the words, as (name, text).
+
+    A record of one department gets no name: it can stop a link, and never makes one.
+    """
+    wanted = sorted({word.strip() for word in words if word.strip()})
     if not wanted:
         return {}
     rows = await session.execute(
         select(DocumentChunk.id, Document.display_name, Document.filename,
-               DocumentChunk.content_text)
+               Document.department_id, DocumentChunk.content_text)
         .join(Document, Document.id == DocumentChunk.document_id)
-        .where(Document.department_id.is_(None),
-               DocumentChunk.content_text.ilike(any_(cast(wanted, ARRAY(Text)))))
+        .where(_HAS_ONE.bindparams(wanted=wanted))
         .order_by(DocumentChunk.id).limit(MOST_PARTS + 1)
     )
-    found = {row.id: (row.display_name or row.filename, row.content_text) for row in rows}
+    found = {row.id: (None if row.department_id else row.display_name or row.filename,
+                      row.content_text) for row in rows}
     # Half of the records can point the wrong way, so too many means no link at all.
     return {} if len(found) > MOST_PARTS else found
 
@@ -49,4 +56,4 @@ async def record_links(session: AsyncSession, items: Sequence[RequestText]) -> t
         return ()
     # Other codes at the same address decide if a link is safe, so read those parts too.
     parts |= await _parts_with(session, addresses)
-    return await asyncio.to_thread(learn_links, sorted(parts.values()), set(codes))
+    return await asyncio.to_thread(learn_links, list(parts.values()), set(codes))

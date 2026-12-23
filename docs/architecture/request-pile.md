@@ -75,7 +75,7 @@ wrong answer. When in doubt, the software does not join them.
 Two requests are the same request when they share the thing, the period and the
 papers. The words may differ, and a side remark ("I want to see who voted")
 does not count. A conflict always wins, and no pile may hold one: another house
-number, street, case number, name, board, project, phase or kind of permit.
+number, street, case number, name, board, project, phase, period, subject or kind of permit.
 
 - **Part of a request is not the same request.** Body camera records alone do not
   join a request for the incident report, the arrest report and the camera records.
@@ -87,12 +87,13 @@ number, street, case number, name, board, project, phase or kind of permit.
   with the address can join. The records must agree on one address. If the address
   has more numbers of the same kind, the requests must also name the day of the
   event. The **Why** line names the record.
-- **A record that one department owns is not used** for this, because every Records
-  user can read the **Why** line.
+- **A record that one department owns never makes a link**, because every Records
+  user can read the **Why** line. It can only stop a link, when it shows that the
+  address has another case.
 
 The word lists are in `request_pile/words/`. The look-up runs when requests are
-added, and reads only the parts of records that name a code or an address from an
-open request. If more than 20,000 parts match, it makes no link.
+added, and uses the word index to read only the parts of records that name a code or an address
+from an open request. If more than 20,000 parts match, it makes no link.
 
 ## Marks
 

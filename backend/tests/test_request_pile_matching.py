@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import itertools
+import time
 from datetime import date
 
 import pytest
@@ -67,6 +68,41 @@ def test_other_words_for_the_same_request_join(texts):
      "Please send the Conservation Commission minutes for March 2026."),
     ("Please send the building permits for 14 Merrowby Lane for 2024.",
      "Please send the building permits for 14 Merrowby Lane for 2025."),
+    # Same papers and dates, another subject.
+    ("Please send all emails that mention fireworks for May 2026.",
+     "Please send all emails that mention drones for May 2026."),
+    ("Please send all emails about fireworks for May 2026.",
+     "Please send all emails about drones for May 2026."),
+    ("Please send the Planning Board emails about the gravel pit for March 2026.",
+     "Please send the Planning Board emails about the cell tower for March 2026."),
+    ("Please send the emails from Orrin Vantwell about the gravel pit for March 2026.",
+     "Please send the emails from Orrin Vantwell about the cell tower for March 2026."),
+    # One name only.
+    ("Please send the body camera video of Officer Brandt for July 2025.",
+     "Please send the body camera video of Officer Kell for July 2025."),
+    ("Please send the emails from Vantwell for May 2026.",
+     "Please send the emails from Dunmarrow for May 2026."),
+    # One shared number does not hide another number that differs.
+    ("Please send the building permit BP-2024-0118 for parcel MB-0204.",
+     "Please send the building permit BP-2024-0119 for parcel MB-0204."),
+    # One request asks for more places, cases or kinds than the other.
+    ("Please send the building permits for 14 Merrowby Lane for 2024.",
+     "Please send the building permits for 14 Merrowby Lane and 16 Merrowby Lane for 2024."),
+    ("Please send the police report for incident 25-0712-0447.",
+     "Please send the police reports for incidents 25-0712-0447 and 25-0712-0448."),
+    ("Please send all food truck permits issued in 2025.",
+     "Please send all permits issued in 2025."),
+    ("Please send the invoices by email and the purchase orders for 14 Merrowby Lane for 2024.",
+     "Please send the invoices for 14 Merrowby Lane for 2024."),
+    # All bills of an account are not the bills of one year.
+    ("Please send the water bills for account AC-1003.",
+     "Please send the water bills for account AC-1003 for 2023.",
+     "Please send the water bills for account AC-1003 for 2024."),
+    ("Please send the police logs for January and March 2026.",
+     "Please send the police logs for January through March 2026."),
+    # Barton and Burton can both be real streets.
+    ("Please send the building permits for 14 Barton Lane for 2024.",
+     "please send the building permits for 14 burton lane for 2024"),
     # Nobody can tell which street this is, so the same words are not the same request.
     ("Please send everything about what happened on my street.",
      "Please send everything about what happened on my street."),
@@ -103,6 +139,9 @@ def test_input_order_does_not_change_the_piles():
     ("May, June and July of 2026", (2026, 5, 1), (2026, 7, 31)),
     ("march 2026", (2026, 3, 1), (2026, 3, 31)),
     ("March of this year (2026)", (2026, 3, 1), (2026, 3, 31)),
+    ("fiscal year 2025-26", (2025, 7, 1), (2026, 6, 30)),
+    ("winter 2025-26", (2025, 12, 1), (2026, 2, 28)),
+    ("the 2025 to 2026 winter", (2025, 12, 1), (2026, 2, 28)),
     ("8/14/26", (2026, 8, 14), (2026, 8, 14)),
     ("summer 2025 (June 1 to Sept 1)", (2025, 6, 1), (2025, 9, 1)),
     ("del 1 de marzo al 31 de mayo de 2025", (2025, 3, 1), (2025, 5, 31)),
@@ -136,7 +175,7 @@ CODE_REQUEST = "Please send the building permits for parcel MB-0204 for 2024."
 PLACE_REQUEST = "Please send the building permits for 14 Merrowby Lane for 2024."
 
 
-def _learn(items: list[RequestText], *records: tuple[str, str]) -> tuple[Link, ...]:
+def _learn(items: list[RequestText], *records: tuple[str | None, str]) -> tuple[Link, ...]:
     codes, _addresses = named_things(items)
     return learn_links(records, set(codes))
 
@@ -188,3 +227,49 @@ def test_each_reason_says_only_what_that_request_says():
     assert pile.reasons["q0"].startswith("The town record")
     assert pile.reasons["q1"].startswith("Same address: 14 Merrowby Lane.")
     assert all("Same period: 2024." in reason for reason in pile.reasons.values())
+
+
+def test_reasons_name_things_that_are_spelled_in_two_ways():
+    pile = _same(_items("Please send the building permits for parcel PC-0412 for 2024.",
+                        "Please send the building permits for parcel PC0412 for 2024."))[0]
+    assert pile.reasons["q0"].startswith("Same case number: PC-0412.")
+    assert pile.reasons["q1"].startswith("Same case number: PC0412.")
+
+
+def test_a_period_that_only_one_request_gives_is_not_called_the_same():
+    pile = _same(_items("Please send the police report for incident 25-0712-0447.",
+                        "I need the incident report, number 25-0712-0447, for July 12, 2025."))[0]
+    assert "This request gives no dates." in pile.reasons["q0"]
+    assert "This request gives July 12, 2025." in pile.reasons["q1"]
+
+
+def test_an_unclear_record_still_shows_that_an_address_has_two_cases():
+    items = _items("Please send the police report for INC-2025-0061 for July 2025.",
+                   "Please send the police report for 14 Merrowby Lane for July 2025.")
+    first = ("a.txt", "Incident INC-2025-0061 at 14 Merrowby Lane.")
+    second = "Incident INC-2025-0077 at 14 Merrowby Lane. Witness lives at 90 Tolverne Court."
+    assert len(_same(items, _learn(items, first))) == 1
+    assert _same(items, _learn(items, first, ("b.txt", second))) == []
+    # A record of one department has no name here. It stops the link too.
+    assert _same(items, _learn(items, first, (None, second))) == []
+    assert _learn(items, (None, first[1])) == ()
+
+
+def test_page_numbers_are_not_looked_up():
+    codes, _addresses = named_things(_items("Send page 3 and lot 12 for parcel MB-0204."))
+    assert codes == {"mb0204": "MB-0204"}
+
+
+def test_a_strange_letter_in_a_month_does_not_stop_the_import():
+    text = "Please send the police log for March and Apr\u0131l 2026."
+    assert suggest_piles(_items(text, "Please send the police log for May 2026.")) == []
+
+
+@pytest.mark.parametrize("text", [
+    "March of this year" + " " * 20_000, "may" + " " * 20_000, "may, " * 4_000,
+    "we spoke " * 4_000,
+])
+def test_hostile_text_is_read_quickly(text):
+    started = time.perf_counter()
+    suggest_piles(_items(text, text))
+    assert time.perf_counter() - started < 10

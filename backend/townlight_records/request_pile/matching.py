@@ -7,15 +7,25 @@ always wins, because a wrong join can lead to a wrong answer.
 from __future__ import annotations
 
 import math
+import re
 from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import date
+from functools import cache
 from itertools import pairwise
 
 from .entities import Found
 from .links import Link, code_kind
-from .textbase import asked_index, families_index, known_vocab, load_json, match_phrases, prepare
+from .textbase import (
+    asked_index,
+    families_index,
+    known_vocab,
+    load_json,
+    match_phrases,
+    phrase_tokens,
+    prepare,
+)
 
 OVERLAP = 0.5
 WORDS_WITH_THING = 0.06
@@ -69,6 +79,13 @@ class Thing:
     words: dict[str, float] = field(hash=False, compare=False)
     links: tuple[Link, ...] = ()
     spelled: tuple[Found, ...] = ()
+    lone_names: frozenset[str] = frozenset()
+    topic: frozenset[str] = frozenset()
+    said: frozenset[str] = frozenset()
+    extra: frozenset[str] = frozenset()
+    spanish: bool = False
+    listed: frozenset[str] = frozenset()
+    gaps: frozenset[tuple[int, ...]] = frozenset()
 
     @property
     def broad(self) -> bool:
@@ -108,12 +125,88 @@ def clean_names(values: Sequence[str]) -> tuple[frozenset[str], ...]:
     return tuple(sorted(kept, key=sorted))
 
 
+_TITLED_RE = re.compile(
+    r"\b(?:[Oo]fficer|[Ss]ergeant|[Ss]gt|[Dd]etective|[Dd]eputy|[Cc]hief|[Mm]ayor|[Ii]nspector|"
+    r"[Mm]anager|[Cc]ouncil(?:member|man|woman)|[Mm]rs?|[Mm]s|[Dd]r|[Ff]rom|[Tt]o|[Bb]y|[Ww]ith|"
+    r"[Bb]etween)\b\.?\s{1,3}([A-Z][a-z]{2,})\b(?!\s{1,3}[A-Z])")
+
+
+def lone_names(text: str) -> frozenset[str]:
+    """Names of one word, such as "Officer Brandt". They keep requests apart, never join them."""
+    skip = known_vocab() | _OFFICE | _LAW | load_json("months.json")["months"].keys()
+    skip |= set(load_json("common_words.json")["stop_words"])
+    return frozenset(tok for hit in _TITLED_RE.finditer(text)
+                     for tok in phrase_tokens(hit.group(1)) if tok not in skip)
+
+
+_SPANISH = frozenset({"solicito", "pido", "quiero", "necesito", "copias", "todos", "todas", "los",
+                      "las", "del", "sobre", "por", "favor", "para"})
+
+
+def in_spanish(text: str) -> bool:
+    return len(_SPANISH & set(phrase_tokens(text))) >= 2
+
+
 def content_words(text: str, skip: set[str]) -> Counter[str]:
     stop = set(load_json("common_words.json")["stop_words"])
     return Counter(
         _stem(tok) for tok, _start, _end in prepare(text).tokens
         if tok.isalpha() and len(tok) > 2 and tok not in stop and tok not in skip
     )
+
+
+_TOPIC_CUES = frozenset({
+    "about", "regarding", "concerning", "mention", "mentions", "mentioning", "relating",
+    "related", "pertaining", "sobre", "respecto", "relacionados", "relacionadas",
+})
+_NO_TOPIC = frozenset({"issue", "matter", "topic", "subject", "decision", "happen", "thing",
+                       "question", "address", "property", "place", "street", "tema", "asunto"})
+_TOPIC_END = frozenset({"covering", "dated", "during", "calendar", "fiscal", "year", "years", "period"})
+_TOPIC_WORDS = 8
+
+
+def topic_words(text: str, skip: set[str]) -> frozenset[str]:
+    """The words after "about": the gravel pit, the cell tower."""
+    raw = load_json("common_words.json")["stop_words"]
+    stop = set(raw) | skip | set(load_json("asked_things.json")["plain_words"])
+    months = load_json("months.json")["months"]
+    tokens = list(prepare(text).tokens)
+    out = set()
+    for index, (cue, _start, end) in enumerate(tokens):
+        if cue not in _TOPIC_CUES:
+            continue
+        for tok, start, stop_at in tokens[index + 1:index + 1 + _TOPIC_WORDS]:
+            if re.search(r"[.;?!\n]", text[end:start]) or tok in months or tok in _TOPIC_END or tok.isdigit():
+                break
+            end = stop_at
+            if len(tok) > 2 and tok not in stop and _stem(tok) not in _NO_TOPIC:
+                out.add(_stem(tok))
+    return frozenset(out)
+
+
+def all_stems(text: str) -> frozenset[str]:
+    return frozenset(_stem(tok) for tok, _start, _end in prepare(text).tokens)
+
+
+@cache
+def _paper_words() -> frozenset[str]:
+    """Words that name papers. They say nothing about the subject."""
+    raw = load_json("asked_things.json")
+    phrases = list(raw["plain_words"]) + list(raw["everything"])
+    phrases += [name for names in raw["asked"].values() for name in names]
+    for info in load_json("families.json")["families"].values():
+        phrases += [name for names in info.values() if isinstance(names, list) for name in names]
+    return frozenset(_stem(tok) for phrase in phrases for tok in phrase_tokens(phrase))
+
+
+def extra_words(words: Sequence[str]) -> frozenset[str]:
+    months = {_stem(word) for word in load_json("months.json")["months"]}
+    return frozenset(words) - _paper_words() - months
+
+
+def _other_topic(a: Thing, b: Thing) -> bool:
+    """One request says what it is about, and the other never uses those words."""
+    return bool(a.topic and a.spanish == b.spanish and not a.topic & b.said)
 
 
 def weigh(counts: Sequence[Counter[str]]) -> list[dict[str, float]]:
@@ -146,6 +239,8 @@ _SIDE = frozenset({
     "since", "so", "porque",
 })
 _STOP_BEFORE = frozenset({"and", "or", "the", "a", "for", "of", "any", "all", "y", "de", "send"})
+_LIST_JOIN = frozenset({"and", "plus", "y", "e"})
+_LIST_FILL = frozenset({"the", "all", "any", "copies", "copy", "of", "los", "las", "todos", "todas"})
 _NUMBERED = frozenset({
     "phase", "precinct", "ward", "well", "station", "unit", "route", "zone", "district",
     "number", "no", "lote", "fase", "recinto", "question", "measure", "article", "ordinance",
@@ -177,6 +272,21 @@ def asked_kinds(text: str) -> frozenset[str]:
                      if kind != "report" or sorts.get("report"))
 
 
+def listed_kinds(text: str) -> frozenset[str]:
+    """Papers asked for one after the other: "the invoices and the purchase orders"."""
+    tokens = list(prepare(text).tokens)
+    ends = _phrase_ends(text)
+    out = set()
+    for start, _end, kind in ends[1:]:
+        index = start - 1
+        while index > 0 and tokens[index][0] in _LIST_FILL:
+            index -= 1
+        between = text[tokens[index][2]:tokens[index + 1][1]] if index >= 0 else ""
+        if index >= 0 and (tokens[index][0] in _LIST_JOIN or "," in between):
+            out.add(kind)
+    return frozenset(out | {ends[0][2]}) if out else frozenset()
+
+
 def sorts_of(text: str, skip: set[str]) -> dict[str, frozenset[str]]:
     """The words just before a paper: "food truck" permit, "road salt" contract."""
     raw = load_json("asked_things.json")
@@ -198,6 +308,13 @@ def sorts_of(text: str, skip: set[str]) -> dict[str, frozenset[str]]:
 
 def _sorts_conflict(a: dict[str, frozenset[str]], b: dict[str, frozenset[str]]) -> bool:
     return any(a[kind] - b[kind] and b[kind] - a[kind] for kind in a.keys() & b.keys())
+
+
+def _one_sided_sort(a: Thing, b: Thing) -> bool:
+    """All food truck permits are only a part of all permits."""
+    return a.spanish == b.spanish and any(
+        a.sorts.get(kind) and not b.sorts.get(kind) and not a.sorts[kind] & b.said
+        for kind in a.kinds & b.kinds)
 
 
 def kinds_agree(left: frozenset[str], right: frozenset[str], both_named: bool) -> bool:
@@ -246,13 +363,33 @@ def _streets_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
 
 
 def codes_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
-    if not left or not right or left & right:
-        return False
-    return bool({code_kind(c) for c in left} & {code_kind(c) for c in right})
+    """For each kind of code that both sides name, the codes must be the same."""
+    kinds = {code_kind(c) for c in left} & {code_kind(c) for c in right}
+    return any({c for c in left if code_kind(c) == kind}
+               != {c for c in right if code_kind(c) == kind} for kind in kinds)
+
+
+_EVENT_RE = re.compile(r"(?:19|20)\d\d\d{3,}$|^\d\d(?:0[1-9]|1[0-2])\d{5,}$")
+
+
+def _one_event(a: Thing, b: Thing) -> bool:
+    """A shared number with a year in it is one event, so a request may leave out the date.
+
+    An account or a parcel goes on for years: all its bills are not the bills of 2024.
+    """
+    return any(_EVENT_RE.search(code) for code in a.codes & b.codes)
 
 
 def conflict(a: Thing, b: Thing) -> bool:
-    if a.addresses and b.addresses and not a.addresses & b.addresses:
+    if a.addresses and b.addresses and a.addresses != b.addresses:
+        return True
+    if a.gaps != b.gaps or (any(a.period) and any(b.period) and a.period != b.period):
+        return True
+    if _other_topic(a, b) and _other_topic(b, a):
+        return True
+    one, two = (thing.lone_names | {tok for name in thing.names for tok in name}
+                for thing in (a, b))
+    if (a.lone_names or b.lone_names) and one and two and not one & two:
         return True
     if _streets_conflict(a.streets, b.streets) or codes_conflict(a.codes, b.codes):
         return True
@@ -293,8 +430,7 @@ def likeness(a: Thing, b: Thing) -> float:
     """0 means: do not join. A higher number means a surer join."""
     if conflict(a, b):
         return 0.0
-    if a.period != b.period and not (a.codes & b.codes and (not any(a.period)
-                                                             or not any(b.period))):
+    if a.period != b.period and not _one_event(a, b):
         return 0.0
     both = a.families & b.families
     words = word_likeness(a.words, b.words)
@@ -321,8 +457,14 @@ def likeness(a: Thing, b: Thing) -> float:
     if bool(a.names) != bool(b.names) and not (
             a.addresses & b.addresses or a.codes & b.codes or shared_link(a, b)):
         return 0.0
+    exact = bool(a.addresses & b.addresses or a.codes & b.codes or shared_link(a, b))
+    if not exact and (_other_topic(a, b) or _other_topic(b, a)
+                      or bool(a.lone_names) != bool(b.lone_names) and not named
+                      or _one_sided_sort(a, b) or _one_sided_sort(b, a)):
+        return 0.0
     # One paper against two sorts of records is a part of a request, not the same request.
-    if a.kinds != b.kinds and min(len(a.kinds), len(b.kinds)) == 1 and a.main != b.main:
+    if a.kinds != b.kinds and min(len(a.kinds), len(b.kinds)) == 1 and (
+            a.main != b.main or a.listed - b.kinds or b.listed - a.kinds):
         return 0.0
     if not kinds_agree(a.kinds, b.kinds, named):
         return 0.0
@@ -333,6 +475,8 @@ def likeness(a: Thing, b: Thing) -> float:
             sure = bool(a.codes & b.codes or (a.addresses & b.addresses and a.days & b.days))
             fits = words >= (WORDS_SURE if sure else WORDS_NO_FAMILY)
         return 2.0 + words + max(jaccard, 0.0) if fits else 0.0
+    if a.extra and b.extra and a.spanish == b.spanish and not a.extra & b.extra:
+        return 0.0
     if a.pinned or b.pinned or not any(a.period):
         return 0.0
     if (a.projects or b.projects) and not a.streets & b.streets:
@@ -377,6 +521,7 @@ def group_same(things: Sequence[Thing]) -> list[list[int]]:
     scores = {pair: value for pair in _pairs(things)
               if (value := likeness(things[pair[0]], things[pair[1]])) > 0}
     owner = list(range(len(things)))
+    refused: set[tuple[int, int, int, int]] = set()
     groups: dict[int, list[int]] = {index: [index] for index in range(len(things))}
     order = sorted(scores, key=lambda pair: (-scores[pair], things[pair[0]].key,
                                              things[pair[1]].key))
@@ -384,10 +529,14 @@ def group_same(things: Sequence[Thing]) -> list[list[int]]:
         a, b = owner[left], owner[right]
         if a == b:
             continue
-        cross = [(min(i, j), max(i, j)) for i in groups[a] for j in groups[b]]
-        if any(conflict(things[i], things[j]) for i, j in cross):
+        try_now = (min(a, b), max(a, b), len(groups[a]), len(groups[b]))
+        if try_now in refused:
             continue
-        if sum(pair in scores for pair in cross) * 2 < len(cross):
+        size = len(groups[a]) * len(groups[b])
+        if (any(conflict(things[i], things[j]) for i in groups[a] for j in groups[b])
+                or sum((min(i, j), max(i, j)) in scores
+                       for i in groups[a] for j in groups[b]) * 2 < size):
+            refused.add(try_now)
             continue
         for index in groups[b]:
             owner[index] = a

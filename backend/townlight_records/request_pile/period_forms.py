@@ -5,6 +5,7 @@ import calendar
 import re
 from datetime import date
 from functools import cache
+from itertools import pairwise
 
 from .textbase import load_json, norm_text
 
@@ -33,7 +34,7 @@ def _patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
         ("half", (rf"\b(?P<h>first|last|second|primeros|ultimos|segundos)\s+{six}\s+"
                  rf"(?:of|in|de|del)\s+(?:the\s+year\s+|calendar\s+year\s+|ano\s+)?{y1}\b")),
         # May, June and July of 2026; January and February 2026; enero y febrero de 2026
-        ("list", (rf"\b(?P<m1>{m})(?:\s*,\s*{m})*\s*,?\s*(?:and|y|&)\s*(?P<m2>{m})\s*,?\s*"
+        ("list", (rf"\b(?P<m1>{m})(?:\s*,\s*{m}){{0,10}}\s*,?\s*(?:and|y|&)\s*(?P<m2>{m})\s*,?\s*"
                  rf"(?:of\s+|de\s+|del\s+)?{y2}\b")),
         # march 2026 in small letters
         ("month", rf"\b(?P<m1>may|march)\s*,?\s*(?:of\s+)?{y2}\b"),
@@ -44,15 +45,23 @@ def _patterns() -> tuple[tuple[str, re.Pattern[str]], ...]:
                    + rf"(?P<m2>{m})\s+(?P<d2>\d{{1,2}})\b(?!\s*,?\s*(?:19|20)\d\d)")),
         # winter 2025-26
         ("season", (r"\b(?:winter|season|school\s+year|fiscal\s+year|invierno|temporada)\s+(?:of\s+)?"
-                    rf"{y1}\s*[-/]\s*(?P<yy>\d\d)\b(?![-/\d])")),
+                    rf"{y1}\s*[-/]\s*(?:20)?(?P<yy>\d\d)\b(?![-/\d])")),
+        # the 2025 to 2026 winter
+        ("season", (rf"\b{y1}\s*(?:-|/|to)\s*(?:20)?(?P<yy>\d\d)\s+"
+                    r"(?:winter|season|school\s+year|fiscal\s+year)\b")),
         # 8/14/26
         ("day", r"(?<![\w/])(\d{1,2})/(\d{1,2})/(\d\d)(?![\w/])"),
     )
-    return tuple((name, re.compile(text, re.IGNORECASE)) for name, text in raw)
+    # A long run of spaces must not make the search slow, so every gap has a limit.
+    return tuple((name, re.compile(text.replace(r"\s*", r"\s{0,3}").replace(r"\s+", r"\s{1,3}"),
+                                   re.IGNORECASE)) for name, text in raw)
 
 
 def _month(word: str) -> int:
-    return _month_words()[word.lower().rstrip(".")]
+    month = _month_words().get(word.lower().rstrip("."))
+    if month is None:  # A letter such as the dotless i can match, and still not be a month.
+        raise ValueError(word)
+    return month
 
 
 def _end_of(year: int, month: int) -> date:
@@ -73,7 +82,9 @@ def _span(name: str, hit: re.Match[str]) -> tuple[date, date]:
         year = int(hit["y1"])
         if int(hit["yy"]) != (year + 1) % 100:
             raise ValueError("not two years in a row")
-        return date(year, 1, 1), date(year + 1, 12, 31)
+        if re.search("winter|invierno", hit.group(0), re.IGNORECASE):
+            return date(year, 12, 1), _end_of(year + 1, 2)
+        return date(year, 7, 1), date(year + 1, 6, 30)
     if name == "after":
         year = int(hit["y1"])
         return (date(year, _month(hit["m1"]), int(hit["d1"])),
@@ -109,6 +120,18 @@ def whole_forms(original: str) -> list[tuple[int, int, date, date, str]]:
             if first <= last:
                 found.append((hit.start(), hit.end(), first, last, name))
     return sorted(found)
+
+
+def month_gaps(original: str) -> frozenset[tuple[int, ...]]:
+    """Month lists with a hole, such as "January and March 2026": not the same as all three."""
+    pattern = next(pattern for name, pattern in _patterns() if name == "list")
+    found = set()
+    for hit in pattern.finditer(norm_text(original)):
+        words = re.findall(r"[a-z]+", hit.group(0).lower())
+        months = tuple(_month_words()[word] for word in words if word in _month_words())
+        if any(right - left > 1 for left, right in pairwise(months)):
+            found.add(months)
+    return frozenset(found)
 
 
 @cache

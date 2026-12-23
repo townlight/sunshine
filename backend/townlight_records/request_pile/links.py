@@ -50,6 +50,8 @@ def named_things(items: Sequence[RequestText]) -> tuple[dict[str, str], set[str]
     for item in sorted(items, key=lambda one: one.key):
         ask = read_ask(item)
         for found in ask.case_numbers:
+            if not CASE_CODE_RE.fullmatch(found.value):
+                continue  # "3" from "page 3" stands in nearly every record.
             codes.setdefault(code_key(found.value), found.value)
         # "300 alder street" is also written "300 Alder St", so the street type is left out.
         starts |= {" ".join(found.value.split()[:-1]) + " " for found in ask.addresses}
@@ -84,11 +86,15 @@ def _window(text: str, place: int, rivals: Sequence[int]) -> str:
     return text[start:end]
 
 
-def learn_links(records: Iterable[tuple[str, str]], wanted: set[str]) -> tuple[Link, ...]:
-    """Links for the wanted codes, from (record name, text) pairs. Order does not matter."""
+def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> tuple[Link, ...]:
+    """Links for the wanted codes, from (record name, text) pairs. Order does not matter.
+
+    A record without a name makes no link. It only shows that an address has more codes.
+    """
     votes: dict[str, Counter[str]] = defaultdict(Counter)
     source: dict[tuple[str, str], str] = {}
     days: dict[str, Counter[date]] = defaultdict(Counter)
+    at_address: dict[tuple[str, str], set[str]] = defaultdict(set)
     kinds = {code_kind(code) for code in wanted}
     for name, text in records:
         places = _codes(text, kinds)
@@ -102,6 +108,10 @@ def learn_links(records: Iterable[tuple[str, str]], wanted: set[str]) -> tuple[L
                 window = _window(text, spot, rivals)
                 near |= _addresses(window)
                 seen |= single_days(window)
+            for address in near:
+                at_address[address, kind].add(code)
+            if name is None:
+                continue
             days[code].update(seen)
             if len(near) == 1:
                 address = next(iter(near))
@@ -112,12 +122,11 @@ def learn_links(records: Iterable[tuple[str, str]], wanted: set[str]) -> tuple[L
         address, top = min(count.items(), key=lambda item: (-item[1], item[0]))
         if top >= AGREE * sum(count.values()):
             best[code] = address
-    shared = Counter((address, code_kind(code)) for code, address in best.items())
     links = []
     for code in sorted(wanted & best.keys()):
         address = best[code]
         links.append(Link(
             code=code, address=address, source=source[code, address],
-            days=frozenset(days[code]), alone=shared[address, code_kind(code)] == 1,
+            days=frozenset(days[code]), alone=at_address[address, code_kind(code)] == {code},
         ))
     return tuple(links)

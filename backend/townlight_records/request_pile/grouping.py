@@ -12,17 +12,23 @@ from .entities import project_key
 from .links import Link
 from .matching import (
     Thing,
+    all_stems,
     asked_first,
     asked_kinds,
     clean_names,
     content_words,
+    extra_words,
     group_same,
+    in_spanish,
+    listed_kinds,
+    lone_names,
     numbered,
     shared_link,
     sorts_of,
+    topic_words,
     weigh,
 )
-from .period_forms import single_days
+from .period_forms import month_gaps, single_days
 from .reading import Ask, RequestText, learn_vocabulary, read_ask_with_names
 from .spelling import repair_texts
 from .textbase import load_json, phrase_tokens
@@ -147,7 +153,6 @@ class _Item:
     key: str
     ask: Ask
     families: frozenset[str]
-    ids: frozenset[str]
     boards: frozenset[str]
     addresses: frozenset[str]
     streets: frozenset[str]
@@ -185,8 +190,9 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
         skip = {tok for values in (item.addresses, item.streets, item.names, item.projects)
                 for value in values for tok in value.split()}
         skips.append(skip)
-    words = weigh([content_words(without_asides(source.text or ""), skip)
-                   for source, skip in zip(ordered, skips, strict=True)])
+    counts = [content_words(without_asides(source.text or ""), skip - lone_names(source.text or ""))
+              for source, skip in zip(ordered, skips, strict=True)]
+    words = weigh(counts)
     return [
         Thing(
             key=item.key,
@@ -206,9 +212,18 @@ def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
             days=frozenset(single_days(source.text or "")),
             words=weight,
             spelled=item.ask.case_numbers,
+            lone_names=lone_names(plain),
+            gaps=month_gaps(source.text or ""),
+            listed=listed_kinds(plain),
+            spanish=in_spanish(source.text or ""),
+            topic=topic_words(plain, skip | {tok for board in item.boards
+                                             for tok in phrase_tokens(board)}),
+            said=all_stems(source.text or ""),
+            extra=extra_words(list(count)),
             links=tuple(link for link in links if link.code in item.cases),
         )
-        for source, item, weight, skip in zip(ordered, parsed, words, skips, strict=True)
+        for source, item, weight, skip, count in zip(
+            ordered, parsed, words, skips, counts, strict=True)
         for plain in [without_asides(source.text or "")]
         for main, first in [asked_first(plain)]
     ]
@@ -240,7 +255,6 @@ def _build_items(items: Sequence[RequestText]) -> list[_Item]:
             key=item.key,
             ask=ask,
             families=frozenset(found.value for found in ask.families),
-            ids=frozenset(found.value for found in ask.identifiers),
             boards=frozenset(found.value for found in ask.boards),
             addresses=frozenset(addresses),
             streets=frozenset(streets),
@@ -286,12 +300,14 @@ class _UnionFind:
             self.union(members[0], other)
 
 
-def _named_values(item: _Item) -> list[tuple[str, str]]:
+def _named_values(item: _Item) -> dict[tuple[str, str], str]:
+    """Each named thing under the key that the matcher compares, with the spelling used here."""
     ask = item.ask
-    return [(kind, found.value) for kind, values in (
-        ("address", ask.addresses), ("project", ask.projects), ("case", ask.case_numbers),
-        ("name", ask.people), ("street", ask.streets), ("board", ask.boards),
-    ) for found in values]
+    return {(kind, key(found.value)): found.value for kind, values, key in (
+        ("address", ask.addresses, str), ("project", ask.projects, project_key),
+        ("case", ask.case_numbers, _case_anchor), ("name", ask.people, _name_anchor),
+        ("street", ask.streets, _street_core), ("board", ask.boards, str),
+    ) for found in values}
 
 
 def _link_text(thing: Thing, others: Sequence[Thing]) -> str:
@@ -310,32 +326,35 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
     """One pile. Each reason says only what is true for that request."""
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for item in members:
-        for value in set(_named_values(item)):
+        for value in _named_values(item):
             counts[value] += 1
     order = {kind: place for place, kind in enumerate(_LABELS)}
     shared = {value for value, count in counts.items() if count >= 2}
     best = min(shared, key=lambda v: (-counts[v], order[v[0]], v[1]), default=None)
-    period = max({(i.ask.period_start, i.ask.period_end) for i in members},
-                 key=lambda p: (any(p), str(p)))
+    periods = [(item.ask.period_start, item.ask.period_end) for item in members]
+    period = max(set(periods), key=lambda p: (any(p), str(p)))
     words = describe_period(*period)
-    first = members[0]
-    primary = _display(best[1]) if best else _item_records_text(first)
+    primary = (next(_display(named[best]) for item in members
+                    if best in (named := _named_values(item)))
+               if best else _item_records_text(members[0]))
     label = f"{primary}, {words}" if any(period) else primary
     records = [_item_records_text(item) for item in members]
     reasons = {}
     for item, thing, asked in zip(members, things, records, strict=True):
-        own = [value for value in _named_values(item) if value in shared]
+        named = _named_values(item)
+        own = [value for value in named if value in shared]
         parts = []
         if own:
             kind = min(own, key=lambda v: order[v[0]])[0]
-            values = sorted({_display(value) for k, value in own if k == kind})
+            values = sorted({_display(named[value]) for value in own if value[0] == kind})
             parts.append(f"{_LABELS[kind]}: {', '.join(values)}.")
         if best not in own and (link := _link_text(thing, things)):
             parts.append(link)
         if not parts:
-            parts.append("No place or name named.")
+            parts.append("No place or name named." if not named else
+                         f"This request names {', '.join(sorted(map(_display, named.values())))}.")
         mine = (item.ask.period_start, item.ask.period_end)
-        parts.append(f"Same period: {words}." if mine == period
+        parts.append(f"Same period: {words}." if mine == period and periods.count(mine) > 1
                      else f"This request gives {describe_period(*mine)}.")
         parts.append(f"Same records: {asked}." if records.count(asked) > 1
                      else f"This request asks for: {asked}.")
