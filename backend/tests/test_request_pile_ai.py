@@ -1,12 +1,13 @@
 """The local AI step of the repeat finder, with a fake model program. No model is needed."""
 
+import asyncio
 import json
 import uuid
 from datetime import UTC, date, datetime
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 
 from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
@@ -59,7 +60,8 @@ class FakeProgram:
         self.loaded: list[dict] = []
         self.pull_digest: str | None = None
         self.fail = lambda _prompt, _text: False
-        self.silent = False
+        self.silent = self.no_vectors = False
+        self.bad_text = ""
         self.on_ask = None
         self.down = False
 
@@ -81,6 +83,8 @@ class FakeProgram:
                      {"status": "success"}]
             return httpx.Response(200, text="\n".join(json.dumps(line) for line in lines))
         if path == "/api/embed":
+            if self.no_vectors or (self.bad_text and self.bad_text in " ".join(body["input"])):
+                return httpx.Response(500, json={"error": "crash"})
             vectors = []
             for text in body["input"]:
                 vector = [0.01] * 1024
@@ -241,7 +245,7 @@ async def test_turning_it_off_during_the_work_stops_the_work(native_api, program
 
     program.on_ask = off
     runner = _runner(program)
-    assert await runner.once() == 0.0
+    await runner.once()
     assert len(program.asked) < 8
     state = await _state()
     assert not state.enabled and state.phase == "off" and state.groups == []
@@ -298,7 +302,12 @@ async def test_download_is_checked_against_the_tested_version(native_api, progra
     state = await _state()
     assert state.phase == "problem" and state.problem == runner_module.NOT_TESTED
     assert program.asked == []
+    pulled = len(program.pulled)
+    await runner.once()
+    assert len(program.pulled) == pulled  # No 7 GB again a minute later.
     program.pull_digest = None
+    await _turn(actor_id, False)
+    await _turn(actor_id, True)
     await runner.once()
     assert (await _state()).phase == "ready"
     assert len(await _piles()) == 1
@@ -326,12 +335,16 @@ async def test_a_model_that_always_fails_is_a_problem_and_saves_no_answer(native
     await _turn(actor_id, True)
     program.fail = lambda _prompt, _text: True
     runner = _runner(program)
-    await runner.once()
-    assert (await _state()).problem == runner_module.FAILS_OFTEN
+    for _round in range(6):  # A model that is down for some minutes.
+        await runner.once()
+        assert (await _state()).problem == runner_module.FAILS_OFTEN
     async with session_factory() as session:
         saved = await session.scalar(select(func.count()).select_from(RequestPileAIAnswer)
                                      .where(RequestPileAIAnswer.answer != ""))
     assert saved == 0
+    program.fail = lambda _prompt, _text: False
+    await runner.once()
+    assert [len(pile) for pile in await _piles()] == [3, 2]
     await runner.close()
 
 
@@ -345,6 +358,48 @@ async def test_one_failing_question_does_not_stop_the_rest(native_api, program):
     await runner.once()
     assert (await _state()).phase == "ready"
     assert await _piles() == [set(ids[:3]), set(ids[3:])]
+    await runner.close()
+
+
+async def test_a_text_without_a_vector_stays_alone_and_the_rest_goes_on(native_api, program):
+    _api, _proof, actor_id, _app = native_api
+    ids = await _requests(actor_id, [*CRASH, *POOL, "Poison text about a lamp post at the park."])
+    await _turn(actor_id, True)
+    program.bad_text = "Poison"
+    runner = _runner(program)
+    await runner.once()
+    assert (await _state()).phase == "ready"
+    assert await _piles() == [set(ids[:3]), set(ids[3:5])]
+    program.bad_text = ""  # Every text fails: that is a problem, not a result.
+    async with session_factory() as session:
+        await session.execute(delete(RequestPileAIAnswer))
+        (await session.scalar(select(RequestPileAI))).signature = ""
+        await session.commit()
+    program.no_vectors = True
+    await runner.once()
+    assert (await _state()).problem == runner_module.FAILS_OFTEN
+    assert await _piles() == [set(ids[:3]), set(ids[3:5])]
+    await runner.close()
+
+
+async def test_requests_that_arrive_all_the_time_do_not_stop_the_work(native_api, program,
+                                                                      monkeypatch):
+    _api, _proof, actor_id, _app = native_api
+    monkeypatch.setattr(runner_module, "LOOK_AGAIN", 0.0)
+    ids = await _requests(actor_id, CRASH)
+    await _turn(actor_id, True)
+
+    async def arrive():
+        await _requests(actor_id, [f"Permit number {len(program.asked)} for a fence, please."])
+
+    program.on_ask = arrive
+    runner = _runner(program)
+    assert await runner.once() >= runner_module.IDLE
+    assert set(ids) in await _piles()
+    program.on_ask = None
+    asked = len(program.asked)
+    await runner.once()
+    assert len(program.asked) > asked
     await runner.close()
 
 
@@ -378,6 +433,36 @@ async def test_staff_drafts_go_first(native_api, program):
     assert rests == [(runner_module.OTHER_MODEL_REST, 0), (runner_module.OTHER_MODEL_REST, 0)]
     assert (await _state()).phase == "ready"
     await runner.close()
+
+
+async def test_both_workers_rest_for_a_staff_draft(native_api, program):
+    _api, _proof, actor_id, _app = native_api
+    await _requests(actor_id, [*CRASH, *POOL])
+    await _turn(actor_id, True)
+    resting, asked_while_resting = [], []
+
+    async def draft():
+        if len(program.asked) == 3:
+            program.loaded = [{"name": "other:12b", "expires_at": "1"}]
+
+    async def sleep(_seconds):
+        before = len(program.asked)
+        resting.append(before)
+        await asyncio.sleep(0.4)
+        asked_while_resting.append(len(program.asked) - before)
+
+    program.on_ask = draft
+    runner = Runner(session_factory, LocalAI("http://ai.test", httpx.MockTransport(program)),
+                    sleep=sleep)
+    await runner.once()
+    assert len(resting) == 1 and asked_while_resting[0] <= 1  # One question can be on its way.
+    await runner.close()
+
+
+async def test_a_wrong_address_does_not_stop_townlight(monkeypatch):
+    monkeypatch.setattr(runner_module, "LocalAI", lambda: LocalAI("http://ollama:port"))
+    task = await runner_module.start_pile_ai(session_factory)
+    await asyncio.wait_for(task, 5)
 
 
 @pytest.mark.parametrize("department", [False, True])

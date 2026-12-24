@@ -17,6 +17,7 @@ from .finder import Pair, Question
 MOST_NEAR = 150
 # One answer can take minutes on a computer without a graphics card.
 ALIVE_SECONDS = 1200
+START_SECONDS = 300
 
 
 def answer_key(question: Question) -> str:
@@ -44,7 +45,10 @@ def state_view(state: RequestPileAI | None, *, may_change: bool) -> dict:
     """What the screen shows."""
     on = bool(state and state.enabled)
     seen = state.seen_at if state else None
-    alive = bool(seen and (datetime.now(UTC) - seen).total_seconds() < ALIVE_SECONDS)
+    now = datetime.now(UTC)
+    alive = bool(seen and (now - seen).total_seconds() < ALIVE_SECONDS)
+    if on and state.phase == "waiting":  # Just turned on: the worker looks every few seconds.
+        alive = (now - state.changed_at).total_seconds() < START_SECONDS
     return {
         "enabled": on,
         "phase": state.phase if on else "off",

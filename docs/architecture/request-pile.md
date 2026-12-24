@@ -119,7 +119,11 @@ ask for the same records in their own words. Turning it on also starts the downl
 - **A number and a record.** For a request that gives only a number, the model also reads a
   short piece of the town record with that number. A record that one department owns is never
   used for this.
-- **Drafts go first.** When staff use another local model, this step waits.
+- **Room for staff drafts.** After each use of another local model, this step rests for a
+  minute. A draft can still be slower while this step works. If staff drafts use the same
+  model (the default in Docker), they wait for at most the questions that run now.
+- **When the model fails.** The screen shows the problem, the piles stay, and the step tries
+  again. An answer that the model did not give is never saved.
 - **Off again.** Turning it off removes the AI piles nobody decided and brings back the rule
   piles. Piles that a person confirmed or dismissed stay.
 - **Records.** Turning it on or off is in the audit log.

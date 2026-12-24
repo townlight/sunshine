@@ -77,7 +77,7 @@ class LocalAI:
         try:
             async with self._http.stream(
                 "POST", "/api/pull", json={"model": model.name, "stream": True},
-                timeout=httpx.Timeout(120.0, connect=10.0),
+                timeout=httpx.Timeout(ANSWER_SECONDS, connect=10.0),
             ) as reply:
                 if reply.status_code != 200:
                     raise ModelFailed(f"The model program answered {reply.status_code}.")
@@ -90,6 +90,8 @@ class LocalAI:
                     if news.get("digest"):
                         parts[news["digest"]] = int(news.get("completed") or 0)
                         yield sum(parts.values())
+        except httpx.TimeoutException as error:
+            raise ModelFailed("The download stopped.") from error
         except httpx.TransportError as error:
             raise NotReachable(str(error)) from error
 

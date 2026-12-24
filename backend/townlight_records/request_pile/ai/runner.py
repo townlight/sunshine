@@ -35,6 +35,7 @@ from townlight_records.request_pile.record_links import number_notes, record_lin
 from . import store
 from .client import MODELS, LocalAI, ModelFailed, NotReachable
 from .finder import Finder, Question, only_number
+from .prompts import SAME_THING
 
 logger = logging.getLogger(__name__)
 
@@ -43,6 +44,10 @@ VECTORS_AT_ONCE = 32
 IDLE = 5.0
 LOOK_AGAIN = 3.0
 AFTER_PROBLEM = 60.0
+# A new version at the source does not go away in a minute, and each try is a 7 GB download.
+AFTER_WRONG_VERSION = 6 * 3600.0
+# New requests start a new round, but not so often that no round can end.
+SAME_WORK = 600.0
 OTHER_MODEL_REST = 60.0
 MOST_FAILURES = 5
 TRIES = 3
@@ -64,6 +69,14 @@ class _Stop(Exception):
 
 class _Problem(Exception):
     """A plain sentence for the screen."""
+
+
+# Proves that the model works when one question fails. It is as hard as a real question.
+_PROOF = Question(
+    SAME_THING,
+    "Request A:\n<<<\nMinutes of the council meeting of May 4, 2027.\n>>>\n\n"
+    "Request B:\n<<<\nThe budget for the swimming pool in 2026.\n>>>",
+    ("same", "different"), True)
 
 
 @dataclass
@@ -94,7 +107,9 @@ class Runner:
         self._looked = 0.0
         self._shown = 0.0
         self._others: frozenset[tuple[str, str]] = frozenset()
-        self._tries: Counter[str] = Counter()
+        self._one_waits = asyncio.Lock()
+        self._marked = 0.0
+        self._hold: tuple[float, object] = (0.0, None)
 
     async def close(self) -> None:
         await self._ai.close()
@@ -119,7 +134,12 @@ class Runner:
             state = await store.read_state(session)
             if state is None or not state.enabled:
                 return IDLE
+            until, changed_at = self._hold
+            if time.monotonic() < until and changed_at == state.changed_at:
+                await self._show()
+                return AFTER_PROBLEM
             self._mark = await signature(session)
+            self._marked = time.monotonic()
             ready = state.phase == "ready" and state.signature == self._mark
         if ready:
             if time.monotonic() - self._shown > AFTER_PROBLEM:
@@ -129,7 +149,7 @@ class Runner:
             await self._get_models()
             await self._compare()
         except _Stop:
-            return 0.0
+            return IDLE
         except _Problem as problem:
             await self._show(phase="problem", problem=str(problem))
             return AFTER_PROBLEM
@@ -139,7 +159,8 @@ class Runner:
         except ModelFailed:
             await self._show(phase="problem", problem=FAILS_OFTEN)
             return AFTER_PROBLEM
-        return IDLE
+        # Records that arrive all day must not keep this computer busy all day.
+        return min(AFTER_PROBLEM, max(IDLE, time.monotonic() - self._marked))
 
     async def _show(self, **values) -> None:
         """Save how far the work is. It never turns the step on or off."""
@@ -157,7 +178,10 @@ class Runner:
         self._looked = time.monotonic()
         async with self._sessions() as session:
             state = await store.read_state(session)
-            if state is None or not state.enabled or await signature(session) != self._mark:
+            if state is None or not state.enabled:
+                raise _Stop
+            if (time.monotonic() - self._marked > SAME_WORK
+                    and await signature(session) != self._mark):
                 raise _Stop
 
     async def _get_models(self) -> None:
@@ -181,6 +205,9 @@ class Runner:
                 raise _Problem(DOWNLOAD_FAILED) from error
             before += model.size
         if await self._ai.missing():
+            async with self._sessions() as session:
+                state = await store.read_state(session)
+            self._hold = (time.monotonic() + AFTER_WRONG_VERSION, state and state.changed_at)
             raise _Problem(NOT_TESTED)
 
     async def _read(self) -> _Work:
@@ -223,9 +250,9 @@ class Runner:
             await self._look()
             await self._give_way()
             part = todo[start:start + VECTORS_AT_ONCE]
-            found = await self._ai.vectors([words[key] for key in part])
+            found = await self._vectors([(key, words[key]) for key in part])
             async with self._sessions() as session:
-                await store.save_vectors(session, list(zip(part, found, strict=True)))
+                await store.save_vectors(session, found)
                 await session.commit()
             await self._show(done=len(here) + start + len(part))
         near = {}
@@ -234,6 +261,19 @@ class Runner:
             async with self._sessions() as session:
                 near.update(await store.nearest(session, keys, every[start:start + 200]))
         await asyncio.to_thread(work.finder.set_near, near)
+
+    async def _vectors(self, part: list[tuple[str, str]]) -> list[tuple[str, list[float]]]:
+        """One bad text must not stop the rest. It gets no near texts, so it stays alone."""
+        try:
+            found = await self._ai.vectors([text for _key, text in part])
+            return [(key, vector) for (key, _text), vector in zip(part, found, strict=True)]
+        except ModelFailed:
+            await self._show()
+            await self._ai.vectors(["Minutes of the council meeting"])  # Fails when nothing works.
+            if len(part) == 1:
+                return []
+            half = len(part) // 2
+            return await self._vectors(part[:half]) + await self._vectors(part[half:])
 
     async def _compare(self) -> None:
         work = await self._read()
@@ -250,21 +290,23 @@ class Runner:
         await self._finish(work, groups)
 
     async def _give_way(self) -> None:
-        """Staff drafts use another model on the same computer. They go first."""
-        now = await self._ai.others_in_use()
-        while now - self._others:
-            self._others = now
-            await self._sleep(OTHER_MODEL_REST)
-            await self._look(force=True)
-            await self._show()
+        """Rest for a minute after each use of another model, such as a staff draft."""
+        async with self._one_waits:
             now = await self._ai.others_in_use()
-        self._others = now
+            while now - self._others:
+                self._others = now
+                await self._sleep(OTHER_MODEL_REST)
+                await self._look(force=True)
+                await self._show()
+                now = await self._ai.others_in_use()
+            self._others = now
 
     async def _ask_all(self, work: _Work, wanted: Sequence[Question], step: int) -> None:
         await self._show(phase="comparing", problem="", step=step, done=0, total=len(wanted),
                          seconds_left=None)
         queue = list(reversed(wanted))
         done = failures = 0
+        tries: Counter[str] = Counter()
         started = shown = time.monotonic()
 
         async def worker() -> None:
@@ -277,19 +319,22 @@ class Runner:
                 try:
                     answer = await self._ai.ask(question)
                     failures = 0
+                    async with self._sessions() as session:
+                        await store.save_answer(session, key, answer)
+                        await session.commit()
                 except ModelFailed:
                     failures += 1
-                    self._tries[key] += 1
-                    if failures >= MOST_FAILURES:
-                        raise
-                    if self._tries[key] < TRIES:
+                    tries[key] += 1
+                    await self._show()
+                    if failures >= MOST_FAILURES or tries[key] >= TRIES:
+                        await self._ai.ask(_PROOF)  # Fails when the model does not work at all.
+                        failures = 0
+                    if tries[key] < TRIES:
                         queue.insert(0, question)
                         continue
-                    # Only this question fails. "none" never joins two requests.
+                    # Only this question fails. "none" never joins two requests. It is not
+                    # saved, so the next round asks again.
                     answer = "none"
-                async with self._sessions() as session:
-                    await store.save_answer(session, key, answer)
-                    await session.commit()
                 work.answers[key] = answer
                 done += 1
                 if time.monotonic() - shown > 2:
@@ -311,9 +356,11 @@ class Runner:
         async with self._sessions() as session:
             await pile_lock(session)
             state = await store.state_row(session)
-            if not state.enabled or await signature(session) != self._mark:
+            if not state.enabled:
                 await session.rollback()
                 raise _Stop
+            # Requests can have come in since. They join by the rules, and the saved mark is
+            # then an old one, so the next look starts a new round for them.
             alone = set(work.finder.things) - {key for group in groups for key in group}
             state.groups = groups + [[key] for key in sorted(alone)]
             state.signature = self._mark
@@ -333,9 +380,13 @@ async def start_pile_ai(sessions: Callable[[], AsyncSession] | None = None) -> a
         from townlight_records.database import async_session_maker
 
         sessions = async_session_maker
-    runner = Runner(sessions)
 
     async def work() -> None:
+        try:
+            runner = Runner(sessions)
+        except Exception as error:  # noqa: BLE001 - a wrong address must not stop Townlight
+            logger.error("The local AI step cannot start (%s)", type(error).__name__)
+            return
         try:
             await runner.run()
         finally:
@@ -348,5 +399,9 @@ async def stop_pile_ai(task: asyncio.Task | None) -> None:
     if task is None:
         return
     task.cancel()
-    with contextlib.suppress(asyncio.CancelledError):
+    try:
         await task
+    except asyncio.CancelledError:
+        pass
+    except Exception as error:  # noqa: BLE001 - the rest of the shutdown must go on
+        logger.error("The local AI step did not stop cleanly (%s)", type(error).__name__)
