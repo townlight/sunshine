@@ -120,16 +120,17 @@ ask for the same records in their own words. Turning it on also starts the downl
   short piece of the town record with that number. A record that one department owns is never
   used for this.
 - **Room for staff drafts.** After each use of another local model, this step rests for a
-  minute. A draft can still be slower while this step works. If staff drafts use the same
-  model (the default in Docker), they wait for at most the questions that run now.
+  minute. It also stops for a few seconds in each minute and lets its model go, because the
+  model program cannot load another model while this one is always busy. So a draft can wait
+  about a minute with a graphics card, and longer without one.
 - **When the model fails.** The screen shows the problem, the piles stay, and the step tries
   again. An answer that the model did not give is never saved.
 - **Off again.** Turning it off removes the AI piles nobody decided and brings back the rule
   piles. Piles that a person confirmed or dismissed stay.
 - **Records.** Turning it on or off is in the audit log.
 
-In a made-up test set with 338 requests, the step found 149 of 182 repeat pairs. The rules
-alone found 4. In its piles, 3 of 130 requests were in the wrong pile. When fewer of the
+In a made-up test set with 338 requests, the step found 150 of 182 repeat pairs. The rules
+alone found 4. In its piles, 3 of 123 requests were in the wrong pile. When fewer of the
 requests are repeats, the wrong share is higher: up to about 9 of 100 in our tests. So a
 person must read each pile.
 

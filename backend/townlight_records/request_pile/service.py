@@ -307,11 +307,15 @@ def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
         ai_groups, reading.rule_groups(), {thing.key: thing for thing in reading.things}))
 
 
-async def _drop_old_ai_members(session: AsyncSession, piles: dict, found: list[Pile]) -> None:
+async def _drop_old_ai_members(session: AsyncSession, piles: dict, found: list[Pile],
+                               open_now: set[str]) -> None:
     """Take back what the local AI suggested for a kept pile, when nothing supports it now.
 
-    What a person decided stays.
+    What a person decided stays. While the AI is on, a pile with only answered requests keeps
+    its new members, because nobody compares answered requests again.
     """
+    state = await ai_store.read_state(session)
+    ai_on = state is not None and state.enabled
     rows = list(await session.scalars(
         select(RequestPileMember).join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
         .where(RequestPile.state == "confirmed", RequestPileMember.state != "removed")
@@ -326,6 +330,8 @@ async def _drop_old_ai_members(session: AsyncSession, piles: dict, found: list[P
             together.setdefault((pile.relation, key), set()).update(pile.member_keys)
     for member in rows:
         if member.state != "suggested" or not (member.reason or "").startswith(AI_REASON):
+            continue
+        if ai_on and not kept.get(member.pile_id, set()) & open_now:
             continue
         near = together.get((member.relation, str(member.request_id)), set())
         if not near & kept.get(member.pile_id, set()):
@@ -396,7 +402,8 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
         await session.execute(delete(RequestPile).where(RequestPile.id.in_(suggested_ids)))
         existing_piles = [pile for pile in existing_piles if pile.state != "suggested"]
     pile_by_id = {pile.id: pile for pile in existing_piles}
-    await _drop_old_ai_members(session, pile_by_id, suggestions)
+    await _drop_old_ai_members(
+        session, pile_by_id, suggestions, {item.key for item in items})
     decided_members = list((await session.execute(
         select(RequestPileMember, RequestPile)
         .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)

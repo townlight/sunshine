@@ -584,5 +584,11 @@ def build_piles(reading: Reading, found: Sequence[Sequence[str]] | None = None) 
         member_idxs = sorted(idx for uid in remaining for idx in units[uid].idxs)
         piles.append(_subject_pile(kind, key, [parsed[idx] for idx in member_idxs]))
 
+    # A request can stand here only because the local AI put it with one that has this address.
+    by_ai = {parsed[index].key for group in request_groups if tuple(group) not in by_rules
+             for index in group}
+    piles = [pile if pile.relation == "same_request" else replace(pile, reasons={
+        key: f"{AI_REASON} {why}" if key in by_ai else why for key, why in pile.reasons.items()})
+        for pile in piles]
     piles.sort(key=lambda pile: (pile.relation, pile.label, pile.member_keys))
     return piles

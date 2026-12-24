@@ -11,7 +11,6 @@ import contextlib
 import logging
 import time
 import uuid
-from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -42,6 +41,10 @@ logger = logging.getLogger(__name__)
 
 AT_ONCE = 2
 SEEN_EVERY = 30.0
+# The model program cannot load another model while this one always has a question. So all
+# questions end now and then, the model leaves, and a staff draft that waits gets its turn.
+WORK_TIME = 45.0
+BREAK = 4.0
 VECTORS_AT_ONCE = 32
 IDLE = 5.0
 LOOK_AGAIN = 3.0
@@ -53,6 +56,7 @@ SAME_WORK = 600.0
 OTHER_MODEL_REST = 60.0
 MOST_FAILURES = 5
 TRIES = 3
+TRY_AGAIN = 6 * 3600.0
 
 NOT_REACHABLE = ("The local AI program on the city computer does not answer. "
                  "Ask your Townlight administrator to look at System Health.")
@@ -109,6 +113,8 @@ class Runner:
         self._ai = ai or LocalAI()
         self._sleep = sleep
         self._me = uuid.uuid4().hex
+        self._tries: dict[str, tuple[int, float]] = {}
+        self._changed_at: datetime | None = None
         self._mark = ""
         self._looked = 0.0
         self._others: frozenset[tuple[str, str]] = frozenset()
@@ -136,6 +142,11 @@ class Runner:
                 .values(worker=self._me, seen_at=datetime.now(UTC)))
             await session.commit()
             return taken.rowcount == 1
+
+    def _still_mine(self, state: RequestPileAI) -> bool:
+        """False after "off", also when somebody turned it on again at once."""
+        return (state.enabled and state.worker == self._me
+                and state.changed_at == self._changed_at)
 
     async def _stay_seen(self) -> None:
         """One answer can take minutes. Show that this worker lives."""
@@ -170,6 +181,7 @@ class Runner:
             until, changed_at = self._hold
             if time.monotonic() < until and changed_at == state.changed_at:
                 return AFTER_PROBLEM
+            self._changed_at = state.changed_at
             self._mark = await signature(session)
             self._marked = time.monotonic()
             ready = state.phase == "ready" and state.signature == self._mark
@@ -211,7 +223,7 @@ class Runner:
         self._looked = time.monotonic()
         async with self._sessions() as session:
             state = await store.read_state(session)
-            if state is None or not state.enabled or state.worker != self._me:
+            if state is None or not self._still_mine(state):
                 raise _Stop
             if (time.monotonic() - self._marked > SAME_WORK
                     and await signature(session) != self._mark):
@@ -339,34 +351,44 @@ class Runner:
                          seconds_left=None)
         queue = list(reversed(wanted))
         done = failures = 0
-        tries: Counter[str] = Counter()
         started = shown = time.monotonic()
+        until = 0.0
 
         async def worker() -> None:
             nonlocal done, failures, shown
-            while queue:
+            while queue and time.monotonic() < until:
                 question = queue.pop()
                 key = store.answer_key(question)
                 await self._look()
                 await self._give_way()
+                tries, since = self._tries.get(key, (0, 0.0))
+                if time.monotonic() - since > TRY_AGAIN:
+                    tries = 0
                 try:
+                    if tries >= TRIES:
+                        raise ModelFailed
                     answer = await self._ai.ask(question)
                     failures = 0
                     async with self._sessions() as session:
                         await store.save_answer(session, key, answer)
                         await session.commit()
                 except ModelFailed:
-                    failures += 1
-                    tries[key] += 1
-                    await self._show()
-                    if failures >= MOST_FAILURES or tries[key] >= TRIES:
-                        await self._ai.ask(_PROOF)  # Fails when the model does not work at all.
-                        failures = 0
-                    if tries[key] < TRIES:
+                    if tries < TRIES:
+                        tries, failures = tries + 1, failures + 1
+                        self._tries[key] = tries, time.monotonic()
+                        await self._show()
+                        if failures >= MOST_FAILURES or tries >= TRIES:
+                            try:
+                                await self._ai.ask(_PROOF)
+                            except ModelFailed:  # The model does not work at all.
+                                self._tries.clear()
+                                raise
+                            failures = 0
+                    if tries < TRIES:
                         queue.insert(0, question)
                         continue
                     # Only this question fails. "none" never joins two requests. It is not
-                    # saved, so the next round asks again.
+                    # saved, so a later round asks again.
                     answer = "none"
                 work.answers[key] = answer
                 done += 1
@@ -375,13 +397,17 @@ class Runner:
                     left = (shown - started) / done * (len(wanted) - done)
                     await self._show(done=done, seconds_left=int(left))
 
-        tasks = [asyncio.create_task(worker()) for _ in range(AT_ONCE)]
-        try:
-            await asyncio.gather(*tasks)
-        finally:
-            for task in tasks:
-                task.cancel()
-            await asyncio.gather(*tasks, return_exceptions=True)
+        while queue:
+            until = time.monotonic() + WORK_TIME
+            tasks = [asyncio.create_task(worker()) for _ in range(AT_ONCE)]
+            try:
+                await asyncio.gather(*tasks)
+            finally:
+                for task in tasks:
+                    task.cancel()
+                await asyncio.gather(*tasks, return_exceptions=True)
+            if queue:
+                await self._sleep(BREAK)
 
     async def _finish(self, work: _Work, groups: list[list[str]]) -> None:
         from townlight_records.request_pile import service
@@ -389,7 +415,7 @@ class Runner:
         async with self._sessions() as session:
             await pile_lock(session)
             state = await store.state_row(session)
-            if not state.enabled or state.worker != self._me:
+            if not self._still_mine(state):
                 await session.rollback()
                 raise _Stop
             # Requests can have come in since. They join by the rules, and the saved mark is

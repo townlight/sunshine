@@ -16,6 +16,9 @@ SEARCH_WORDS = ("Instruct: Given a public records request, retrieve requests tha
                 "the same records\nQuery:")
 ANSWER_SECONDS = 900.0
 KEEP_LOADED = "5m"
+# The model that answers leaves soon after the last question. If it stays, another model or
+# another memory size waits for that whole time. It must be shorter than runner.BREAK.
+KEEP_CHAT = 2
 
 
 @dataclass(frozen=True)
@@ -115,9 +118,9 @@ class LocalAI:
         """One of the allowed answers, or "none" when the model gives no clear one."""
         reply = await self._call("POST", "/api/chat", {
             "model": READ_MODEL.name, "stream": False, "think": question.think,
-            "keep_alive": KEEP_LOADED,
-            "options": {"temperature": 0, "seed": 7,
-                        "num_ctx": 8192 if question.think else 4096,
+            "keep_alive": KEEP_CHAT,
+            # Another num_ctx makes the program load the model again, so all questions use one.
+            "options": {"temperature": 0, "seed": 7, "num_ctx": 8192,
                         "num_predict": 3000 if question.think else 200},
             "messages": [{"role": "system", "content": question.prompt},
                          {"role": "user", "content": question.text}]})

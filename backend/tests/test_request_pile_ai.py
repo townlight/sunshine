@@ -22,6 +22,7 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
 )
 from townlight_records.request_pile import service
+from townlight_records.request_pile.ai import client as client_module
 from townlight_records.request_pile.ai import runner as runner_module
 from townlight_records.request_pile.ai.client import MODELS, LocalAI, ModelFailed
 from townlight_records.request_pile.ai.finder import Finder, join, with_rule_groups
@@ -262,6 +263,53 @@ async def test_turning_it_off_also_takes_back_what_it_added_to_a_kept_pile(nativ
     await runner.close()
 
 
+async def test_a_pile_of_answered_requests_keeps_a_new_ai_member(native_api, program):
+    _api, _proof, actor_id, _app = native_api
+    ids = await _requests(actor_id, CRASH[:2])
+    await _turn(actor_id, True)
+    runner = _runner(program)
+    await runner.once()
+
+    class Actor:
+        id = actor_id
+
+    async with session_factory() as session:
+        pile = await session.scalar(select(RequestPile).where(RequestPile.relation == "same_request"))
+        await service.decide_pile(session, pile.id, "confirm", [], pile.version, actor=Actor,
+                                  native_role="records-staff")
+        await session.commit()
+    new = await _requests(actor_id, CRASH[2:])
+    await runner.once()
+    async with session_factory() as session:
+        for request_id in ids:
+            (await session.get(RecordsRequest, request_id)).status = "closed"
+        await session.commit()
+    await runner.once()
+    assert await _piles() == [set(ids + new)]
+    await runner.close()
+
+
+async def test_off_and_on_again_during_one_question_starts_new_work(native_api, program,
+                                                                    monkeypatch):
+    _api, _proof, actor_id, _app = native_api
+    monkeypatch.setattr(runner_module, "LOOK_AGAIN", 0.0)
+    await _requests(actor_id, [*CRASH, *POOL])
+    await _turn(actor_id, True)
+
+    async def off_and_on():
+        if len(program.asked) == 2:
+            await _turn(actor_id, False)
+            await _turn(actor_id, True)
+
+    program.on_ask = off_and_on
+    runner = _runner(program)
+    await runner.once()
+    assert (await _state()).phase == "waiting"
+    await runner.once()
+    assert (await _state()).phase == "ready"
+    await runner.close()
+
+
 async def test_turning_it_off_during_the_work_stops_the_work(native_api, program, monkeypatch):
     _api, _proof, actor_id, _app = native_api
     monkeypatch.setattr(runner_module, "LOOK_AGAIN", 0.0)
@@ -387,6 +435,13 @@ async def test_one_failing_question_does_not_stop_the_rest(native_api, program):
     await runner.once()
     assert (await _state()).phase == "ready"
     assert await _piles() == [set(ids[:3]), set(ids[3:])]
+    # A question that failed three times does not cost three tries in each new round.
+    async with session_factory() as session:
+        (await session.scalar(select(RequestPileAI))).signature = ""
+        await session.commit()
+    before = len(program.asked)
+    await runner.once()
+    assert (await _state()).phase == "ready" and len(program.asked) == before
     await runner.close()
 
 
@@ -485,6 +540,37 @@ async def test_both_workers_rest_for_a_staff_draft(native_api, program):
                     sleep=sleep)
     await runner.once()
     assert len(resting) == 1 and asked_while_resting[0] <= 1  # One question can be on its way.
+    await runner.close()
+
+
+async def test_the_work_stops_for_a_moment_so_that_another_model_can_load(native_api, program,
+                                                                           monkeypatch):
+    _api, _proof, actor_id, _app = native_api
+    await _requests(actor_id, [*CRASH, *POOL])
+    await _turn(actor_id, True)
+    monkeypatch.setattr(runner_module, "WORK_TIME", 0.05)
+    running, breaks = 0, []
+    answer = LocalAI.ask
+
+    async def ask(self, question):
+        nonlocal running
+        running += 1
+        await asyncio.sleep(0.04)
+        try:
+            return await answer(self, question)
+        finally:
+            running -= 1
+
+    async def sleep(seconds):
+        breaks.append((seconds, running))
+
+    monkeypatch.setattr(LocalAI, "ask", ask)
+    runner = Runner(session_factory, LocalAI("http://ai.test", httpx.MockTransport(program)),
+                    sleep=sleep)
+    await runner.once()
+    assert (await _state()).phase == "ready"
+    assert len(breaks) > 3 and set(breaks) == {(runner_module.BREAK, 0)}
+    assert client_module.KEEP_CHAT < runner_module.BREAK  # The model is gone before it ends.
     await runner.close()
 
 
