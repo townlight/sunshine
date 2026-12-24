@@ -130,13 +130,15 @@ ask for the same records in their own words. Turning it on also starts the downl
 - **Records.** Turning it on or off is in the audit log.
 
 In a made-up test set with 338 requests, the step found 150 of 182 repeat pairs. The rules
-alone found 4. In its piles, 3 of 123 requests were in the wrong pile. When fewer of the
-requests are repeats, the wrong share is higher: up to about 9 of 100 in our tests. So a
-person must read each pile.
+alone found 4. In its piles, 6 of 130 requests were in the wrong pile. Another run gave 3 of
+123, because the model does not always give the same answer. When fewer of the requests are
+repeats, the wrong share is higher: up to about 9 of 100 in our earlier trial. So a person
+must read each pile.
 
-Those 338 requests took about 45 minutes with a 16 GB graphics card. A 6 GB card needs 6 to 8
-seconds for each question, so some hours. Without a graphics card, one question takes about 2
-minutes, so a few hundred requests can take days. After that, only new requests are read.
+The first run for those 338 requests took about 2 hours 45 minutes with a 16 GB graphics card.
+In our earlier trial, a 6 GB card needed 6 to 8 seconds for each question, so it takes longer.
+Without a graphics card, one question took about 2 minutes, so a few hundred requests can take
+days. After that, only new requests are read.
 
 The worker is `request_pile/ai/runner.py`. It holds no database lock while the model works.
 Its tests use a fake model program, so they need no model: `tests/test_request_pile_ai.py`.

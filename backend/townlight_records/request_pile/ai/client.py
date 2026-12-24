@@ -115,7 +115,7 @@ class LocalAI:
         return found
 
     async def ask(self, question: Question) -> str:
-        """One of the allowed answers, or "none" when the model gives no clear one."""
+        """One of the allowed answers. A reply without one is a failure, so it is asked again."""
         reply = await self._call("POST", "/api/chat", {
             "model": READ_MODEL.name, "stream": False, "think": question.think,
             "keep_alive": KEEP_CHAT,
@@ -126,4 +126,6 @@ class LocalAI:
                          {"role": "user", "content": question.text}]})
         said = str((reply.get("message") or {}).get("content") or "")
         found = re.findall(rf"ANSWER:\W*({'|'.join(question.answers)})", said)
-        return found[-1] if found else "none"
+        if not found:
+            raise ModelFailed("The model gave no usable answer.")
+        return found[-1]

@@ -487,15 +487,18 @@ async def test_requests_that_arrive_all_the_time_do_not_stop_the_work(native_api
     await runner.close()
 
 
-async def test_no_clear_answer_never_joins(native_api, program):
+async def test_a_model_without_usable_answers_is_a_problem_and_saves_nothing(native_api, program):
     _api, _proof, actor_id, _app = native_api
     await _requests(actor_id, CRASH)
     await _turn(actor_id, True)
     program.silent = True
     runner = _runner(program)
     await runner.once()
-    assert (await _state()).phase == "ready"
+    assert (await _state()).phase == "problem"
     assert await _piles() == []
+    program.silent = False  # One bad reply must not lose a pair for ever.
+    await runner.once()
+    assert (await _state()).phase == "ready" and len(await _piles()) == 1
     await runner.close()
 
 
@@ -721,7 +724,8 @@ async def test_only_an_allowed_answer_counts(program):
     finder = _finder([CRASH[0]])
     assert await ai.ask(finder.clear_question("r000")) == "clear"
     program.silent = True
-    assert await ai.ask(finder.clear_question("r000")) == "none"
+    with pytest.raises(ModelFailed):
+        await ai.ask(finder.clear_question("r000"))
     program.fail = lambda *_: True
     with pytest.raises(ModelFailed):
         await ai.ask(finder.clear_question("r000"))
