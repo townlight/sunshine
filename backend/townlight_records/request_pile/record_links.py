@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Iterable, Sequence
 
 from sqlalchemy import select, text
@@ -14,6 +15,7 @@ from townlight_records.request_pile.reading import RequestText
 MOST_PARTS = 20_000
 MOST_NOTES = 4
 NOTE_LENGTH = 450
+_GOES_ON_RE = re.compile(r"-?[^\W_]")
 
 
 # Each value is one phrase. The records table keeps a word index (migration 004), so the
@@ -52,17 +54,41 @@ async def _rows_with(session: AsyncSession, wanted: list[str]) -> list:
     ))
 
 
-def _near_code(content: str, code: str) -> str | None:
-    """A short piece of a record around the code. None when the code is not in it."""
+def _pieces(content: str, codes: Iterable[str]) -> Iterable[tuple[str, str]]:
+    """Each code that stands in a record as a whole number, with a short piece of text around it."""
     content = " ".join(content.split())
     letters = [(place, ch) for place, ch in enumerate(content.lower()) if ch.isalnum()]
-    start = "".join(ch for _place, ch in letters).find(code)
-    if start < 0:
-        return None
-    if len(content) <= NOTE_LENGTH:
-        return content
-    first = max(0, min(letters[start][0] - NOTE_LENGTH // 2, len(content) - NOTE_LENGTH))
-    return content[first:first + NOTE_LENGTH]
+    plain = "".join(ch for _place, ch in letters)
+    for code in codes:
+        start = plain.find(code)
+        while start >= 0:
+            first, last = letters[start][0], letters[start + len(code) - 1][0]
+            # WM-8821 is not in "WM-88213", and not in "WM-8821-3".
+            if not (_GOES_ON_RE.match(content, last + 1) or content[:first][-1:].isalnum()):
+                left = max(0, min(first - NOTE_LENGTH // 2, len(content) - NOTE_LENGTH))
+                yield code, content[left:left + NOTE_LENGTH]
+                break
+            start = plain.find(code, start + 1)
+
+
+def _notes(rows: Sequence, wanted: set[str],
+           only_a_number: dict[str, frozenset[str]]) -> dict[str, str]:
+    records: dict[str, dict[str, str]] = {code: {} for code in wanted}
+    closed: set[str] = set()
+    for row in rows:
+        for code, piece in _pieces(row.content_text, wanted):
+            records[code].setdefault(str(row.document_id), piece)
+            if row.department_id is not None:
+                closed.add(code)
+    notes = {}
+    for key, codes in only_a_number.items():
+        found: dict[str, str] = {}
+        for code in sorted(codes & wanted):
+            for record, piece in records[code].items():
+                found.setdefault(record, piece)
+        if not codes & closed and 1 <= len(found) <= MOST_NOTES:
+            notes[key] = " ".join(piece for _record, piece in sorted(found.items())[:2])
+    return notes
 
 
 async def number_notes(session: AsyncSession, items: Sequence[RequestText],
@@ -80,19 +106,7 @@ async def number_notes(session: AsyncSession, items: Sequence[RequestText],
     rows = await _rows_with(session, sorted(set(wanted.values())))
     if len(rows) > MOST_PARTS:
         return {}
-    notes = {}
-    for key, codes in only_a_number.items():
-        found: dict[object, tuple[str, str]] = {}
-        closed = False
-        for code in sorted(codes & wanted.keys()):
-            for row in rows:
-                piece = _near_code(row.content_text, code)
-                if piece is not None:
-                    closed = closed or row.department_id is not None
-                    found.setdefault(row.document_id, (str(row.document_id), piece))
-        if not closed and 1 <= len(found) <= MOST_NOTES:
-            notes[key] = " ".join(piece for _id, piece in sorted(found.values())[:2])
-    return notes
+    return await asyncio.to_thread(_notes, rows, set(wanted), only_a_number)
 
 
 async def record_links(session: AsyncSession, items: Sequence[RequestText]) -> tuple[Link, ...]:

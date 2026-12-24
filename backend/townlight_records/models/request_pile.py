@@ -265,6 +265,8 @@ class RequestPileAI(Base):
     signature: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
     finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # The one server process that does the work. Another one can take over when it is not seen.
+    worker: Mapped[str | None] = mapped_column(String(32), nullable=True)
     changed_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )

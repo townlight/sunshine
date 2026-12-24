@@ -10,15 +10,16 @@ import asyncio
 import contextlib
 import logging
 import time
+import uuid
 from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import func, select, update
+from sqlalchemy import func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from townlight_records.models.document import DocumentChunk
+from townlight_records.models.document import Document
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_pile import RequestPileAI
 from townlight_records.request_pile.grouping import read_requests
@@ -40,6 +41,7 @@ from .prompts import SAME_THING
 logger = logging.getLogger(__name__)
 
 AT_ONCE = 2
+SEEN_EVERY = 30.0
 VECTORS_AT_ONCE = 32
 IDLE = 5.0
 LOOK_AGAIN = 3.0
@@ -89,12 +91,15 @@ class _Work:
 
 async def signature(session: AsyncSession) -> str:
     """Changes when an open request or the stored town records change."""
+    zone = build_context(await get_settings_row(session)).timezone
     one = func.hashtextextended(func.concat(
         RecordsRequest.id, "/", RecordsRequest.date_received, "/", RecordsRequest.description), 0)
     count, total = (await session.execute(
         select(func.count(), func.sum(one)).where(open_condition()))).one()
-    parts = await session.scalar(select(func.count()).select_from(DocumentChunk))
-    return f"{count}/{total}/{parts}"
+    records = (await session.execute(select(
+        func.count(), func.sum(Document.chunk_count), func.max(Document.ingested_at),
+        func.max(Document.updated_at)))).one()
+    return "/".join(map(str, (count, total, zone, *records)))
 
 
 class Runner:
@@ -103,16 +108,41 @@ class Runner:
         self._sessions = sessions
         self._ai = ai or LocalAI()
         self._sleep = sleep
+        self._me = uuid.uuid4().hex
         self._mark = ""
         self._looked = 0.0
-        self._shown = 0.0
         self._others: frozenset[tuple[str, str]] = frozenset()
         self._one_waits = asyncio.Lock()
         self._marked = 0.0
         self._hold: tuple[float, object] = (0.0, None)
 
     async def close(self) -> None:
+        with contextlib.suppress(Exception):
+            async with self._sessions() as session:
+                await session.execute(update(RequestPileAI).where(
+                    RequestPileAI.worker == self._me).values(worker=None))
+                await session.commit()
         await self._ai.close()
+
+    async def _mine(self) -> bool:
+        """Take the work, unless another server process does it now."""
+        async with self._sessions() as session:
+            old = datetime.now(UTC) - timedelta(seconds=store.ALIVE_SECONDS)
+            taken = await session.execute(
+                update(RequestPileAI)
+                .where(RequestPileAI.enabled, or_(
+                    RequestPileAI.worker.is_(None), RequestPileAI.worker == self._me,
+                    RequestPileAI.seen_at.is_(None), RequestPileAI.seen_at < old))
+                .values(worker=self._me, seen_at=datetime.now(UTC)))
+            await session.commit()
+            return taken.rowcount == 1
+
+    async def _stay_seen(self) -> None:
+        """One answer can take minutes. Show that this worker lives."""
+        while True:
+            await asyncio.sleep(SEEN_EVERY)
+            with contextlib.suppress(Exception):
+                await self._show()
 
     async def run(self) -> None:
         while True:
@@ -134,17 +164,18 @@ class Runner:
             state = await store.read_state(session)
             if state is None or not state.enabled:
                 return IDLE
+        if not await self._mine():
+            return IDLE
+        async with self._sessions() as session:
             until, changed_at = self._hold
             if time.monotonic() < until and changed_at == state.changed_at:
-                await self._show()
                 return AFTER_PROBLEM
             self._mark = await signature(session)
             self._marked = time.monotonic()
             ready = state.phase == "ready" and state.signature == self._mark
         if ready:
-            if time.monotonic() - self._shown > AFTER_PROBLEM:
-                await self._show()
             return IDLE
+        seen = asyncio.create_task(self._stay_seen())
         try:
             await self._get_models()
             await self._compare()
@@ -159,15 +190,17 @@ class Runner:
         except ModelFailed:
             await self._show(phase="problem", problem=FAILS_OFTEN)
             return AFTER_PROBLEM
+        finally:
+            seen.cancel()
         # Records that arrive all day must not keep this computer busy all day.
         return min(AFTER_PROBLEM, max(IDLE, time.monotonic() - self._marked))
 
     async def _show(self, **values) -> None:
         """Save how far the work is. It never turns the step on or off."""
-        self._shown = time.monotonic()
         async with self._sessions() as session:
             await session.execute(
-                update(RequestPileAI).where(RequestPileAI.enabled)
+                update(RequestPileAI)
+                .where(RequestPileAI.enabled, RequestPileAI.worker == self._me)
                 .values(seen_at=datetime.now(UTC), **values))
             await session.commit()
 
@@ -178,7 +211,7 @@ class Runner:
         self._looked = time.monotonic()
         async with self._sessions() as session:
             state = await store.read_state(session)
-            if state is None or not state.enabled:
+            if state is None or not state.enabled or state.worker != self._me:
                 raise _Stop
             if (time.monotonic() - self._marked > SAME_WORK
                     and await signature(session) != self._mark):
@@ -356,7 +389,7 @@ class Runner:
         async with self._sessions() as session:
             await pile_lock(session)
             state = await store.state_row(session)
-            if not state.enabled:
+            if not state.enabled or state.worker != self._me:
                 await session.rollback()
                 raise _Stop
             # Requests can have come in since. They join by the rules, and the saved mark is

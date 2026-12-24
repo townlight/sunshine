@@ -7,6 +7,7 @@ from __future__ import annotations
 import hashlib
 import heapq
 import json
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -48,8 +49,12 @@ class Question:
         return hashlib.sha256(parts.encode()).hexdigest()
 
 
+_NOTE_RE = re.compile(r"\[(?=\s*town\s+record\b)", re.IGNORECASE)
+
+
 def _cut(text: str) -> str:
-    text = text.replace("<<<", "< < <").replace(">>>", "> > >")
+    """Request text can hold our own marks. Then they lose their meaning."""
+    text = re.sub(r"<{3,}|>{3,}", lambda hit: " ".join(hit.group(0)), text)
     if len(text) <= LONGEST_TEXT:
         return text
     return f"{text[:LONGEST_TEXT * 3 // 4]}\n[...]\n{text[-LONGEST_TEXT // 4:]}"
@@ -135,7 +140,7 @@ class Finder:
         """The request as the model reads it."""
         note = self.notes.get(key)
         extra = f"\n[Town record that holds this number: {note}]" if note else ""
-        return self._item[key].text + extra
+        return _NOTE_RE.sub("(", self._item[key].text) + extra
 
     def set_near(self, near: Mapping[Pair, float]) -> None:
         """How near two texts are, for each pair of texts that stand for a group."""
@@ -274,8 +279,12 @@ class Finder:
 
     def groups(self, weights: Mapping[Pair, float]) -> list[list[str]]:
         """Piles of at least two requests, near-copies included."""
-        joined = join(weights, self.near, lambda a, b: hard_conflict(
-            self.things[a], self.things[b]))
+        # A copy can name a number that the text for its group does not name. So all of them count.
+        facts = {key: list({(t.addresses, t.codes, t.numbers, t.period): t
+                            for t in (self.things[copy] for copy in copies)}.values())
+                 for key, copies in self.copies.items()}
+        joined = join(weights, self.near, lambda a, b: any(
+            hard_conflict(one, other) for one in facts[a] for other in facts[b]))
         used = {key for group in joined for key in group}
         joined += [[key] for key in self.copies if key not in used]
         full = [sorted(copy for key in group for copy in self.copies[key]) for group in joined]
@@ -328,14 +337,14 @@ def join(weights: Mapping[Pair, float], near: Mapping[Pair, float],
 
 
 def with_rule_groups(last: Iterable[Sequence[str]], rule_groups: Iterable[Sequence[str]],
-                     open_keys: set[str]) -> list[list[str]]:
+                     things: Mapping[str, Thing]) -> list[list[str]]:
     """The last piles of the model, plus new requests that the rules can place at once.
 
     `last` also holds each request that the model left alone, as a group of one. New requests
     wait for the model. Until then a rule pile can add them to one old pile. It never joins
     requests that the model kept apart.
     """
-    groups = [[key for key in group if key in open_keys] for group in last]
+    groups = [[key for key in group if key in things] for group in last]
     owner = {key: place for place, group in enumerate(groups) for key in group}
     for rule_group in rule_groups:
         places = [owner[key] for key in rule_group if key in owner]
@@ -347,6 +356,9 @@ def with_rule_groups(last: Iterable[Sequence[str]], rule_groups: Iterable[Sequen
         else:
             groups.append([])
             place = len(groups) - 1
-        groups[place] += new
-        owner.update(dict.fromkeys(new, place))
+        old = groups[place][:]
+        for key in new:
+            if not any(hard_conflict(things[key], things[one]) for one in old):
+                groups[place].append(key)
+                owner[key] = place
     return sorted(sorted(group) for group in groups if len(group) > 1)

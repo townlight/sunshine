@@ -31,6 +31,7 @@ def upgrade() -> None:
         sa.Column("signature", sa.Text(), nullable=False, server_default=""),
         sa.Column("finished_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("seen_at", sa.DateTime(timezone=True), nullable=True),
+        sa.Column("worker", sa.String(32), nullable=True),
         sa.Column(
             "changed_by",
             postgresql.UUID(as_uuid=True),

@@ -24,6 +24,7 @@ from townlight_records.request_pile.ai import store as ai_store
 from townlight_records.request_pile.ai.client import MODELS
 from townlight_records.request_pile.ai.finder import with_rule_groups
 from townlight_records.request_pile.grouping import (
+    AI_REASON,
     Pile,
     build_piles,
     read_requests,
@@ -303,7 +304,34 @@ def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
         return suggest_piles(items, links)
     reading = read_requests(items, links)
     return build_piles(reading, with_rule_groups(
-        ai_groups, reading.rule_groups(), {thing.key for thing in reading.things}))
+        ai_groups, reading.rule_groups(), {thing.key: thing for thing in reading.things}))
+
+
+async def _drop_old_ai_members(session: AsyncSession, piles: dict, found: list[Pile]) -> None:
+    """Take back what the local AI suggested for a kept pile, when nothing supports it now.
+
+    What a person decided stays.
+    """
+    rows = list(await session.scalars(
+        select(RequestPileMember).join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
+        .where(RequestPile.state == "confirmed", RequestPileMember.state != "removed")
+        .execution_options(populate_existing=True)))
+    kept: dict[uuid.UUID, set[str]] = {}
+    for member in rows:
+        if member.state == "confirmed":
+            kept.setdefault(member.pile_id, set()).add(str(member.request_id))
+    together: dict[tuple[str, str], set[str]] = {}
+    for pile in found:
+        for key in pile.member_keys:
+            together.setdefault((pile.relation, key), set()).update(pile.member_keys)
+    for member in rows:
+        if member.state != "suggested" or not (member.reason or "").startswith(AI_REASON):
+            continue
+        near = together.get((member.relation, str(member.request_id)), set())
+        if not near & kept.get(member.pile_id, set()):
+            await session.delete(member)
+            piles[member.pile_id].version += 1
+    await session.flush()
 
 
 async def rebuild_piles(session: AsyncSession) -> None:
@@ -368,6 +396,7 @@ async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[Reques
         await session.execute(delete(RequestPile).where(RequestPile.id.in_(suggested_ids)))
         existing_piles = [pile for pile in existing_piles if pile.state != "suggested"]
     pile_by_id = {pile.id: pile for pile in existing_piles}
+    await _drop_old_ai_members(session, pile_by_id, suggestions)
     decided_members = list((await session.execute(
         select(RequestPileMember, RequestPile)
         .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)

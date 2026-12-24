@@ -15,8 +15,7 @@ from .client import MODELS, NEAR_MODEL, READ_MODEL
 from .finder import Pair, Question
 
 MOST_NEAR = 150
-# One answer can take minutes on a computer without a graphics card.
-ALIVE_SECONDS = 1200
+ALIVE_SECONDS = 120
 START_SECONDS = 300
 
 

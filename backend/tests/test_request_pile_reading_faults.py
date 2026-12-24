@@ -52,3 +52,12 @@ def test_a_form_letter_with_another_name_below_it_is_a_repeat():
 def test_a_copied_letter_about_something_else_stays_apart(change):
     piles = suggest_piles(_items(LETTER, LETTER.replace(*change)), ())
     assert not [pile for pile in piles if pile.relation == "same_request"]
+
+
+def test_copied_letters_about_two_trucks_stay_apart():
+    letter = ("Please send the odometer readings and tire rotation sheets of the "
+              "yellow truck 12 between June 1, 2027 and August 31, 2027.")
+    same = suggest_piles(_items(letter, letter + "\nThanks, Orrin Pell"), ())
+    other = suggest_piles(_items(letter, letter.replace("truck 12", "truck 14")), ())
+    assert [pile.relation for pile in same] == ["same_request"]
+    assert not [pile for pile in other if pile.relation == "same_request"]

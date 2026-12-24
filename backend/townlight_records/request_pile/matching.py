@@ -459,6 +459,8 @@ def _same_text(a: Thing, b: Thing) -> bool:
     """
     return (len(a.words) >= COPY_WORDS and a.words.keys() == b.words.keys()
             and any(a.period) and len(a.said ^ b.said) <= COPY_OTHER_WORDS
+            # "Truck 12" and "Building A" are other things than "truck 14" and "Building B".
+            and all(word.isalpha() and len(word) > 1 for word in a.said ^ b.said)
             and not (a.said | b.said) & _OWN and _named(a) == _named(b))
 
 
@@ -545,7 +547,8 @@ def _pairs(things: Sequence[Thing]) -> set[tuple[int, int]]:
     shelves: dict[tuple, list[int]] = defaultdict(list)
     for index, thing in enumerate(things):
         marks: list[tuple] = [("code", code) for code in thing.codes]
-        marks.append(("text", frozenset(thing.words)))
+        if len(thing.words) >= COPY_WORDS:
+            marks.append(("text", frozenset(thing.words)))
         if any(thing.period) or thing.strong:
             base = ("period", *thing.period)
             marks += [(*base, "a", v) for v in thing.addresses]
