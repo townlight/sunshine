@@ -296,10 +296,16 @@ async def test_off_and_on_again_during_one_question_starts_new_work(native_api, 
     await _requests(actor_id, [*CRASH, *POOL])
     await _turn(actor_id, True)
 
+    class Actor:
+        id = actor_id
+
     async def off_and_on():
         if len(program.asked) == 2:
-            await _turn(actor_id, False)
-            await _turn(actor_id, True)
+            # One commit: the worker stops at "off", and that would cancel a second one here.
+            async with session_factory() as session:
+                for enabled in (False, True):
+                    await service.set_ai(session, enabled, actor=Actor, native_role="local-admin")
+                await session.commit()
 
     program.on_ask = off_and_on
     runner = _runner(program)
