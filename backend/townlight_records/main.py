@@ -118,11 +118,14 @@ async def lifespan(app: FastAPI):
         start_checkpoint_schedule,
         stop_checkpoint_schedule,
     )
+    from townlight_records.request_pile.ai.runner import start_pile_ai, stop_pile_ai
 
     checkpoint_task = await start_checkpoint_schedule()
+    pile_ai_task = await start_pile_ai()
     try:
         yield
     finally:
+        await stop_pile_ai(pile_ai_task)
         await stop_checkpoint_schedule(checkpoint_task)
         await engine.dispose()
 

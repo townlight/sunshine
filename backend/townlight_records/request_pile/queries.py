@@ -201,7 +201,7 @@ def _member_exists():
     ).exists()
 
 
-def _open_condition():
+def open_condition():
     return RecordsRequest.status.notin_(_CLOSED_STATUSES)
 
 
@@ -384,7 +384,7 @@ async def list_requests(
     week_end = today + timedelta(days=(6 - today.weekday()))
     due_sql = _due_day_sql(ctx.timezone)
     row, row_join = _row_join()
-    open_cond = _open_condition()
+    open_cond = open_condition()
     view_cond = _view_condition(view, row, today, week_end, due_sql)
     search_cond = _search_condition(search)
 
@@ -548,7 +548,7 @@ def settings_read(settings: RequestPileSettings) -> dict:
 
 async def open_requests(session: AsyncSession) -> list[RecordsRequest]:
     return list((await session.execute(
-        select(RecordsRequest).where(_open_condition())
+        select(RecordsRequest).where(open_condition())
         .order_by(RecordsRequest.id)
         .execution_options(populate_existing=True)
     )).scalars().all())

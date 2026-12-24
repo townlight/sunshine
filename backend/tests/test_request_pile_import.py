@@ -599,6 +599,7 @@ async def test_migration_032_matches_models_and_repeats_with_rows(client):
                 tables = {
                     "request_imports", "request_import_rows", "request_piles",
                     "request_pile_members", "request_marks", "request_pile_settings",
+                    "request_pile_ai", "request_pile_ai_answers",
                 }
                 for diff in compare_metadata(ctx, Base.metadata):
                     text = str(diff)
@@ -621,7 +622,7 @@ async def test_migration_032_matches_models_and_repeats_with_rows(client):
             "RETURNING id"
         ), {"uid": user_id}).scalar()
         conn.commit()
-    _run_alembic("upgrade", "032_request_pile")
+    _run_alembic("upgrade", "head")
     engine.dispose()
     assert pile_diffs() == []
     engine = _sync_engine()

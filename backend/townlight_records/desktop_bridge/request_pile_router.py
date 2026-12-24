@@ -17,6 +17,7 @@ from townlight_records.request_pile.schemas import (
     AddIn,
     DueDateIn,
     ImportIn,
+    LocalAIIn,
     MailboxIn,
     MarkDecideIn,
     PileDecideIn,
@@ -47,6 +48,9 @@ async def _commit_call(session: AsyncSession, awaitable):
     except LookupError as error:
         await session.rollback()
         raise HTTPException(404, str(error)) from None
+    except service.NotAllowedError as error:
+        await session.rollback()
+        raise HTTPException(403, str(error)) from None
     except service.ConflictError as error:
         await session.rollback()
         raise HTTPException(409, str(error)) from None
@@ -79,6 +83,30 @@ async def put_settings(
     return await _commit_call(
         session, service.update_settings(session, data, actor=actor,
                                         native_role=request.state.native_role)
+    )
+
+
+@router.get("/local-ai")
+async def get_local_ai(
+    request: Request,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    result = await service.ai_status(session, native_role=request.state.native_role)
+    await session.commit()
+    return result
+
+
+@router.put("/local-ai")
+async def put_local_ai(
+    request: Request,
+    data: LocalAIIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, service.set_ai(session, data.enabled, actor=actor,
+                                native_role=request.state.native_role)
     )
 
 

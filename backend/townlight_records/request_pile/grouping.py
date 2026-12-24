@@ -43,6 +43,8 @@ class Pile:
     reasons: dict[str, str]
 
 
+AI_REASON = "The local AI suggests this pile. Read the requests before you confirm it."
+
 _LABELS = {
     "address": "Same address",
     "project": "Same project",
@@ -491,21 +493,47 @@ def _empty_family_groups(group: list[int], units: list[_Unit]) -> list[list[int]
     return [sorted(members) for members in clusters.values()]
 
 
-def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> list[Pile]:
-    """Suggest same-request and same-subject piles. Input order does not matter."""
-    if not items:
-        return []
+@dataclass(frozen=True)
+class Reading:
+    """What the rules read in a set of requests, and which ones they join."""
+
+    parsed: list[_Item]
+    things: list[Thing]
+    groups: list[list[int]]
+
+    def rule_groups(self) -> list[list[str]]:
+        return [[self.things[index].key for index in group] for group in self.groups]
+
+
+def read_requests(items: Sequence[RequestText], links: Sequence[Link] = ()) -> Reading:
+    """Read all requests once. Input order does not matter."""
     ordered = _in_order(items)
     fixed = repair_texts([item.text or "" for item in ordered])
     ordered = [replace(item, text=text) for item, text in zip(ordered, fixed, strict=True)]
     parsed = _build_items(ordered)
+    things = _things(ordered, parsed, links)
+    return Reading(parsed, things, group_same(things))
+
+
+def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> list[Pile]:
+    """Suggest same-request and same-subject piles. Input order does not matter."""
+    return build_piles(read_requests(items, links)) if len(items) > 1 else []
+
+
+def build_piles(reading: Reading, found: Sequence[Sequence[str]] | None = None) -> list[Pile]:
+    """Piles with their reasons. `found` holds the groups of the local AI, when it is on."""
+    parsed, things, request_groups = reading.parsed, reading.things, reading.groups
     if len(parsed) < 2:
         return []
-
-    things = _things(ordered, parsed, links)
-    request_groups = group_same(things)
+    by_rules = {tuple(sorted(group)) for group in request_groups}
+    if found is not None:
+        place = {thing.key: index for index, thing in enumerate(things)}
+        request_groups = [sorted(place[key] for key in group) for group in found]
     piles = [_same_request_pile([parsed[index] for index in group],
                                 [things[index] for index in group]) for group in request_groups]
+    piles = [pile if tuple(group) in by_rules else replace(
+                 pile, reasons={key: f"{AI_REASON} {why}" for key, why in pile.reasons.items()})
+             for group, pile in zip(request_groups, piles, strict=True)]
 
     in_group: dict[int, list[int]] = {}
     for group in request_groups:

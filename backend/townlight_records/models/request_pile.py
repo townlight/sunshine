@@ -3,6 +3,7 @@
 import uuid
 from datetime import datetime, time
 
+from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
@@ -12,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     LargeBinary,
+    SmallInteger,
     String,
     Text,
     Time,
@@ -31,6 +33,7 @@ PILE_STATES = ("suggested", "confirmed", "dismissed")
 MEMBER_STATES = ("suggested", "confirmed", "removed")
 MARK_KINDS = ("too_vague", "not_kept", "needs_reading")
 MARK_STATES = ("suggested", "confirmed", "dismissed")
+AI_PHASES = ("off", "waiting", "downloading", "comparing", "ready", "problem")
 
 MAX_ORIGINAL_BYTES = 16 * 1024 * 1024
 
@@ -231,5 +234,53 @@ class RequestPileSettings(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RequestPileAI(Base):
+    """One row: is the local AI on, and how far is it? No row means off."""
+
+    __tablename__ = "request_pile_ai"
+    __table_args__ = (
+        CheckConstraint("id = 1", name="ck_request_pile_ai_one_row"),
+        CheckConstraint(_in("phase", AI_PHASES), name="ck_request_pile_ai_phase"),
+    )
+
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1, server_default="1")
+    enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    phase: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="off", server_default="off"
+    )
+    step: Mapped[int] = mapped_column(Integer, nullable=False, default=0, server_default="0")
+    done: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    total: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0, server_default="0")
+    seconds_left: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    problem: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    groups: Mapped[list] = mapped_column(
+        JSONB, nullable=False, default=list, server_default="[]"
+    )
+    signature: Mapped[str] = mapped_column(Text, nullable=False, default="", server_default="")
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    changed_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class RequestPileAIAnswer(Base):
+    """A saved answer. The key is a hash of the question, so no request text is stored here."""
+
+    __tablename__ = "request_pile_ai_answers"
+
+    key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    answer: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="", server_default=""
+    )
+    vector: Mapped[list[float] | None] = mapped_column(Vector(1024), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )

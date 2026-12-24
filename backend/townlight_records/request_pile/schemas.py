@@ -28,6 +28,10 @@ class AddIn(_Strict):
     leave_out: list[uuid.UUID] = Field(default_factory=list)
 
 
+class LocalAIIn(_Strict):
+    enabled: bool
+
+
 class DueDateIn(_Strict):
     due_on: str | None = None
     version: int

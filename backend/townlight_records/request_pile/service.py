@@ -20,7 +20,15 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
 )
 from townlight_records.request_pile import mailbox as mailbox_module
-from townlight_records.request_pile.grouping import Pile, suggest_piles
+from townlight_records.request_pile.ai import store as ai_store
+from townlight_records.request_pile.ai.client import MODELS
+from townlight_records.request_pile.ai.finder import with_rule_groups
+from townlight_records.request_pile.grouping import (
+    Pile,
+    build_piles,
+    read_requests,
+    suggest_piles,
+)
 from townlight_records.request_pile.importing import (
     AddResult,
     add_import,
@@ -57,6 +65,10 @@ class NotFoundError(LookupError):
 
 
 class ConflictError(Exception):
+    pass
+
+
+class NotAllowedError(Exception):
     pass
 
 
@@ -285,13 +297,65 @@ async def _refresh_marks(
     return created
 
 
+def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
+    """Piles by the rules, or by the last answers of the local AI when it is on."""
+    if ai_groups is None:
+        return suggest_piles(items, links)
+    reading = read_requests(items, links)
+    return build_piles(reading, with_rule_groups(
+        ai_groups, reading.rule_groups(), {thing.key for thing in reading.things}))
+
+
+async def rebuild_piles(session: AsyncSession) -> None:
+    """Suggest the undecided piles again. The caller holds the pile lock."""
+    ctx = build_context(await get_settings_row(session))
+    await _suggest_piles(session, ctx)
+
+
+async def ai_status(session: AsyncSession, *, native_role: str) -> dict:
+    return ai_store.state_view(
+        await ai_store.read_state(session), may_change=native_role == "local-admin")
+
+
+async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: str) -> dict:
+    """Turn the local AI on or off for the repeat finder. Only an administrator can."""
+    if native_role != "local-admin":
+        raise NotAllowedError("Only a Townlight administrator can turn the local AI on or off.")
+    await pile_lock(session)
+    state = await ai_store.state_row(session)
+    if state.enabled != enabled:
+        old = {"enabled": state.enabled}
+        state.enabled = enabled
+        state.phase = "waiting" if enabled else "off"
+        state.step = state.done = state.total = 0
+        state.seconds_left = None
+        state.problem = ""
+        state.groups = []
+        state.signature = ""
+        state.finished_at = None
+        state.changed_by = _actor_id(actor)
+        state.changed_at = datetime.now(UTC)
+        await session.flush()
+        if not enabled:
+            await rebuild_piles(session)
+        await _audit(
+            session, "request-pile-local-ai", resource_type="request_pile_ai",
+            resource_id=state.id, actor=actor, native_role=native_role, old=old,
+            new={"enabled": enabled, "models": [model.name for model in MODELS]},
+        )
+    return ai_store.state_view(state, may_change=True)
+
+
 async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[RequestPile]:
     requests = await open_requests(session)
     items = request_texts(requests, ctx)
-    suggestions: list[Pile] = (
-        await asyncio.to_thread(suggest_piles, items, await record_links(session, items))
-        if len(items) >= 2 else []
-    )
+    suggestions: list[Pile] = []
+    if len(items) >= 2:
+        state = await ai_store.read_state(session)
+        suggestions = await asyncio.to_thread(
+            _find_piles, items, await record_links(session, items),
+            state.groups if state is not None and state.enabled and state.finished_at else None,
+        )
     existing_piles = list((await session.execute(
         select(RequestPile).execution_options(populate_existing=True)
     )).scalars().all())

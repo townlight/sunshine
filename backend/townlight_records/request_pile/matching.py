@@ -346,7 +346,7 @@ def numbered(text: str) -> frozenset[str]:
                      if a in _NUMBERED and b.isdigit() and len(b) <= 3)
 
 
-def _numbers_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
+def numbers_conflict(left: frozenset[str], right: frozenset[str]) -> bool:
     kinds = {v.split()[0] for v in left} & {v.split()[0] for v in right}
     return any(not {v for v in left if v.startswith(kind + " ")}
                & {v for v in right if v.startswith(kind + " ")} for kind in kinds)
@@ -362,7 +362,7 @@ def _names_conflict(left: Sequence[frozenset[str]], right: Sequence[frozenset[st
             and any(not any(_names_touch(a, b) for a in left) for b in right))
 
 
-def _any_touch(left: Sequence[frozenset[str]], right: Sequence[frozenset[str]]) -> bool:
+def names_touch_any(left: Sequence[frozenset[str]], right: Sequence[frozenset[str]]) -> bool:
     return any(_names_touch(a, b) for a in left for b in right)
 
 
@@ -416,9 +416,9 @@ def conflict(a: Thing, b: Thing) -> bool:
         return True
     if a.names and b.names and _names_conflict(a.names, b.names):
         return True
-    if _numbers_conflict(a.numbers, b.numbers) or _sorts_conflict(a.sorts, b.sorts):
+    if numbers_conflict(a.numbers, b.numbers) or _sorts_conflict(a.sorts, b.sorts):
         return True
-    return bool(a.projects and b.projects and not _any_touch(a.projects, b.projects))
+    return bool(a.projects and b.projects and not names_touch_any(a.projects, b.projects))
 
 
 def shared_link(a: Thing, b: Thing) -> Link | None:
@@ -441,7 +441,7 @@ def _same_project(a: Thing, b: Thing) -> bool:
 
 def shares_thing(a: Thing, b: Thing) -> bool:
     return bool(shared_link(a, b) or a.addresses & b.addresses or a.codes & b.codes
-                or (a.names and b.names and _any_touch(a.names, b.names))
+                or (a.names and b.names and names_touch_any(a.names, b.names))
                 or _same_project(a, b))
 
 

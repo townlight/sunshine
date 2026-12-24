@@ -45,6 +45,8 @@ from townlight_records.models.request_pile import (
     RequestImportRow,
     RequestMark,
     RequestPile,
+    RequestPileAI,
+    RequestPileAIAnswer,
     RequestPileMember,
     RequestPileSettings,
 )
@@ -96,6 +98,8 @@ __all__ = [
     "RequestMark",
     "RequestMessage",
     "RequestPile",
+    "RequestPileAI",
+    "RequestPileAIAnswer",
     "RequestPileMember",
     "RequestPileSettings",
     "RequestPublicStatus",
