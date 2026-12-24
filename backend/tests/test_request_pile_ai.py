@@ -31,8 +31,8 @@ from townlight_records.request_pile.reading import RequestText
 
 STATUS = "/desktop/v1/request-pile/local-ai"
 CRASH = [
-    "I drive a truck. Two cars hit each other at the mill bridge on August 3, 2027. "
-    "Send what the officer wrote.",
+    ("I drive a truck. Two cars hit each other at the mill bridge on August 3, 2027. "
+     "Send what the officer wrote."),
     "My sister was hurt near the old mill on the third of August. Is there a police report?",
     "Crash report please, mill bridge, 8/3/2027, for the insurance company.",
 ]

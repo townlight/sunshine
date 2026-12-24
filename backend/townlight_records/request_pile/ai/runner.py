@@ -50,11 +50,11 @@ TRIES = 3
 NOT_REACHABLE = ("The local AI program on the city computer does not answer. "
                  "Ask your Townlight administrator to look at System Health.")
 NOT_TESTED = ("The downloaded model is not the version that we tested, so it is not used. "
-              "Repeats are found by the normal rules.")
+              "The piles you have now stay.")
 DOWNLOAD_FAILED = ("The models could not be downloaded. Check the internet connection and the "
                    "free disk space. Townlight tries again by itself.")
 FAILS_OFTEN = ("The local AI fails again and again on this computer. It may need more memory. "
-               "Repeats are found by the normal rules. Townlight tries again by itself.")
+               "The piles you have now stay. Townlight tries again by itself.")
 WENT_WRONG = "Something went wrong in the local AI step. Townlight tries again by itself."
 
 

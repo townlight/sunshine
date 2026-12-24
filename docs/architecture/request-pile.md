@@ -24,8 +24,8 @@ early which requests cannot be answered as written.
 - It decides nothing. Piles and marks are suggestions with a reason. A person
   confirms or dismisses each one. The request status never changes by itself.
 - It drops nothing. Rows read = requests added + rows shown with a problem.
-- It needs no AI model. The same requests and the same town records always give the
-  same result.
+- It uses no AI unless the town turns it on. With the AI off, the same requests and the
+  same town records always give the same result.
 - It treats request text as untrusted data, never as an instruction.
 - It never moves, marks, answers or deletes mail.
 
@@ -91,9 +91,50 @@ number, street, case number, name, board, project, phase, period, subject or kin
   user can read the **Why** line. It can only stop a link, when it shows that the
   address has another case.
 
-**Limit.** This finds copies, templates and small changes in the wording. It does not
+**Limit.** The rules find copies, templates and small changes in the wording. It does not
 find most repeats that people tell in their own words. In a made-up test set with
 300 such requests, it found 2 of 295 pairs and joined no wrong ones.
+
+### The local AI step (off until the town turns it on)
+
+A Townlight administrator can turn on a local AI for this one job: to find people who
+ask for the same records in their own words. Turning it on also starts the download.
+
+- **Where it runs.** In the model program on the city's computer (`OLLAMA_BASE_URL`). In the
+  Windows app that is always the same computer. No request text goes to another company.
+- **The models.** `qwen3-embedding:0.6b` finds the nearest texts. `gemma4:e4b` reads two
+  requests and answers a short question. Both are pinned by digest in
+  `request_pile/ai/client.py`. If the downloaded model is another version, it is not used.
+- **The questions.** Is this request clear? Do these two ask about the same thing? Would the
+  same papers answer both? Is one only a part of the other? The words are in
+  `request_pile/ai/prompts.py`. Request text goes in as data between marks.
+- **The rules still win.** A hard conflict (another house number, case, year and so on) stops a
+  pile, whatever the model says. One "yes" cannot chain many requests: the average answer of
+  the whole pile counts. No clear answer never joins.
+- **A person decides.** The step only suggests. Each such pile says that the local AI suggests
+  it. The model never writes a reason, a letter or a date.
+- **Saved answers.** Each answer is saved under a hash of the model and the question, without
+  the request text. So the same requests give the same piles, and a restart continues where it
+  stopped. After a full run, answers about closed requests are deleted.
+- **A number and a record.** For a request that gives only a number, the model also reads a
+  short piece of the town record with that number. A record that one department owns is never
+  used for this.
+- **Drafts go first.** When staff use another local model, this step waits.
+- **Off again.** Turning it off removes the AI piles nobody decided and brings back the rule
+  piles. Piles that a person confirmed or dismissed stay.
+- **Records.** Turning it on or off is in the audit log.
+
+In a made-up test set with 338 requests, the step found 149 of 182 repeat pairs. The rules
+alone found 4. In its piles, 3 of 130 requests were in the wrong pile. When fewer of the
+requests are repeats, the wrong share is higher: up to about 9 of 100 in our tests. So a
+person must read each pile.
+
+Those 338 requests took about 45 minutes with a 16 GB graphics card. A 6 GB card needs 6 to 8
+seconds for each question, so some hours. Without a graphics card, one question takes about 2
+minutes, so a few hundred requests can take days. After that, only new requests are read.
+
+The worker is `request_pile/ai/runner.py`. It holds no database lock while the model works.
+Its tests use a fake model program, so they need no model: `tests/test_request_pile_ai.py`.
 
 The word lists are in `request_pile/words/`. The look-up runs when requests are
 added, and uses the word index to read only the parts of records that name a code or an address
