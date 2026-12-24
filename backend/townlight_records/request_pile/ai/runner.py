@@ -115,6 +115,7 @@ class Runner:
         self._me = uuid.uuid4().hex
         self._tries: dict[str, tuple[int, float]] = {}
         self._changed_at: datetime | None = None
+        self._until = 0.0
         self._mark = ""
         self._looked = 0.0
         self._others: frozenset[tuple[str, str]] = frozenset()
@@ -187,6 +188,7 @@ class Runner:
             ready = state.phase == "ready" and state.signature == self._mark
         if ready:
             return IDLE
+        self._until = time.monotonic() + WORK_TIME
         seen = asyncio.create_task(self._stay_seen())
         try:
             await self._get_models()
@@ -352,11 +354,10 @@ class Runner:
         queue = list(reversed(wanted))
         done = failures = 0
         started = shown = time.monotonic()
-        until = 0.0
 
         async def worker() -> None:
             nonlocal done, failures, shown
-            while queue and time.monotonic() < until:
+            while queue and time.monotonic() < self._until:
                 question = queue.pop()
                 key = store.answer_key(question)
                 await self._look()
@@ -398,7 +399,10 @@ class Runner:
                     await self._show(done=done, seconds_left=int(left))
 
         while queue:
-            until = time.monotonic() + WORK_TIME
+            # The time goes on from step to step, because short steps follow each other at once.
+            if time.monotonic() >= self._until:
+                await self._sleep(BREAK)
+                self._until = time.monotonic() + WORK_TIME
             tasks = [asyncio.create_task(worker()) for _ in range(AT_ONCE)]
             try:
                 await asyncio.gather(*tasks)
@@ -406,8 +410,6 @@ class Runner:
                 for task in tasks:
                     task.cancel()
                 await asyncio.gather(*tasks, return_exceptions=True)
-            if queue:
-                await self._sleep(BREAK)
 
     async def _finish(self, work: _Work, groups: list[list[str]]) -> None:
         from townlight_records.request_pile import service

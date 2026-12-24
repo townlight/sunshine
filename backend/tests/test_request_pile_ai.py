@@ -28,7 +28,7 @@ from townlight_records.request_pile.ai.client import MODELS, LocalAI, ModelFaile
 from townlight_records.request_pile.ai.finder import Finder, join, with_rule_groups
 from townlight_records.request_pile.ai.prompts import CLEAR, SAME_PAPERS, SAME_SIZE, SAME_THING
 from townlight_records.request_pile.ai.runner import Runner
-from townlight_records.request_pile.grouping import AI_REASON, read_requests
+from townlight_records.request_pile.grouping import AI_REASON, build_piles, read_requests
 from townlight_records.request_pile.reading import RequestText
 from townlight_records.request_pile.record_links import _pieces
 
@@ -678,6 +678,18 @@ def test_new_requests_join_one_old_pile_and_never_undo_a_no():
     things = {thing.key: thing for thing in read_requests(items).things}
     assert with_rule_groups(last, [["a", "x"], ["a", "w"], ["e", "f"], ["y", "z"]], things) == [
         ["a", "b", "x"], ["c", "d"], ["y", "z"]]
+
+
+def test_only_a_request_without_the_address_shows_that_the_ai_put_it_there():
+    texts = {"a": "Police report about the crash at 12 Oak Street.",
+             "b": "Building permits for 12 Oak Street in 2027.",
+             "c": "What did the officer write about the crash by the big tree?"}
+    reading = read_requests([RequestText(key, text, date(2027, 9, 1))
+                             for key, text in texts.items()])
+    piles = build_piles(reading, [["a", "c"], ["b"]])
+    subject = next(pile for pile in piles if pile.relation == "same_subject")
+    assert {key: why.startswith(AI_REASON) for key, why in subject.reasons.items()} == {
+        "a": False, "b": False, "c": True}
 
 
 def test_a_number_in_a_copy_counts_for_its_whole_group():
