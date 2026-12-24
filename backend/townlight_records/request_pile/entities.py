@@ -132,6 +132,18 @@ def _breaks(original: str, left: tuple[str, int, int], right: tuple[str, int, in
     return any(ch in between for ch in "&:;\n?!") or ("." in between and len(left[0]) > 2)
 
 
+_DAY_BEFORE_RE = re.compile(
+    r"(?<!\bin )\b(?:january|february|march|april|may|june|july|august|september|october|november"
+    r"|december|jan|feb|mar|apr|jun|jul|aug|sept?|oct|nov|dec)\.?\s+\Z", re.IGNORECASE)
+
+
+def _day_of_month(tokens: list[tuple[str, int, int]], original: str, i: int) -> bool:
+    """"The May 14 Cannery Road fire" names a day and a street, not house number 14."""
+    start = tokens[i][1]
+    return (1 <= int(tokens[i][0]) <= 31
+            and _DAY_BEFORE_RE.search(original[max(0, start - 20):start]) is not None)
+
+
 def extract_addresses(tokens: list[tuple[str, int, int]], original: str,
                       blocked: set[int]) -> tuple[tuple[Found, ...], set[int], set[str]]:
     aliases, type_first, _ = _street_tables()
@@ -155,7 +167,7 @@ def extract_addresses(tokens: list[tuple[str, int, int]], original: str,
         if i in blocked:
             i += 1
             continue
-        if tok.isdigit() and 1 <= len(tok) <= 5:
+        if tok.isdigit() and 1 <= len(tok) <= 5 and not _day_of_month(tokens, original, i):
             j, names, type_idx = i + 1, [], None
             while j < n and j <= i + 5:
                 if j in blocked:

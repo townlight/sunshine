@@ -328,15 +328,20 @@ def extract_period(
                 t0 -= 1
             add(t0, t1, sd, ed, "quarter", 96)
 
-    # Fiscal years (July 1 through June 30).
+    # Fiscal years (July 1 through June 30). "FY 2027" and "FY 2026-27" are the same year.
+    def fiscal(first: int, k: int, year: int) -> None:
+        both = (k + 1 < n and w[k + 1] in (str(year + 1), f"{(year + 1) % 100:02d}")
+                and gap(original, tokens[k], tokens[k + 1]).strip() in ("-", "\u2013", "\u2014", "/"))
+        sd, ed = _fiscal_span(year if both else year - 1)
+        add(first, k + (2 if both else 1), sd, ed, "fiscal", 98)
+
     for i in range(n):
         tok = w[i]
         fmatch = re.fullmatch(r"fy(\d{2}|\d{4})", tok)
         if fmatch:
             raw = fmatch.group(1)
             fy = int(raw) if len(raw) == 4 else 2000 + int(raw)
-            sd, ed = _fiscal_span(fy - 1)
-            add(i, i + 1, sd, ed, "fiscal", 98)
+            fiscal(i, i, fy)
             continue
         if tok == "fy" and i + 1 < n:
             nxt = w[i + 1]
@@ -347,8 +352,7 @@ def extract_period(
             else:
                 fy = None
             if fy is not None:
-                sd, ed = _fiscal_span(fy - 1)
-                add(i, i + 2, sd, ed, "fiscal", 98)
+                fiscal(i, i + 1, fy)
             continue
         if tok in ("fiscal",) and i + 1 < n and w[i + 1] == "year":
             k = i + 2

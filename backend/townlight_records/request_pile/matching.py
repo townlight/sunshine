@@ -41,6 +41,9 @@ BROAD_JACCARD = 0.8
 FIRST_JACCARD = 0.5
 KINDS_NAMED = 0.5
 KINDS_FULL = 3
+COPY_WORDS = 8
+COPY_OTHER_WORDS = 4
+_OWN = {"my", "our", "mi", "mis", "nuestro", "nuestra"}
 KINDS_OPEN = 0.4
 
 _OFFICE = frozenset({
@@ -449,12 +452,29 @@ def _no_extra_shared(a: Thing, b: Thing) -> bool:
     return bool(a.extra and b.extra and a.spanish == b.spanish and not a.extra & b.extra)
 
 
+def _same_text(a: Thing, b: Thing) -> bool:
+    """A form letter that two people sent, maybe with another name below it.
+
+    "My file" can be another file each time. Without a date, "the last report" can be another one.
+    """
+    return (len(a.words) >= COPY_WORDS and a.words.keys() == b.words.keys()
+            and any(a.period) and len(a.said ^ b.said) <= COPY_OTHER_WORDS
+            and not (a.said | b.said) & _OWN and _named(a) == _named(b))
+
+
+def _named(thing: Thing) -> tuple:
+    return (thing.addresses, thing.codes, thing.names, thing.projects, thing.streets,
+            thing.boards, thing.numbers, thing.lone_names)
+
+
 def likeness(a: Thing, b: Thing) -> float:
     """0 means: do not join. A higher number means a surer join."""
     if conflict(a, b):
         return 0.0
     if a.period != b.period and not _one_event(a, b):
         return 0.0
+    if _same_text(a, b):
+        return 3.0
     both = a.families & b.families
     words = word_likeness(a.words, b.words)
     if a.main and b.main:
@@ -521,10 +541,11 @@ def likeness(a: Thing, b: Thing) -> float:
 
 
 def _pairs(things: Sequence[Thing]) -> set[tuple[int, int]]:
-    """Only pairs that share a period or a code can join, so only those are compared."""
+    """Only pairs that share a period, a code or all words can join, so only those are compared."""
     shelves: dict[tuple, list[int]] = defaultdict(list)
     for index, thing in enumerate(things):
         marks: list[tuple] = [("code", code) for code in thing.codes]
+        marks.append(("text", frozenset(thing.words)))
         if any(thing.period) or thing.strong:
             base = ("period", *thing.period)
             marks += [(*base, "a", v) for v in thing.addresses]
