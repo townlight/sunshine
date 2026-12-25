@@ -16,6 +16,7 @@ from townlight_records.models.records_files import RequestFileEvidence, RequestR
 from townlight_records.models.request import RequestDocument, RequestStatus
 from townlight_records.models.request_answers import RequestLetter
 from townlight_records.models.request_pile import RequestMark
+from townlight_records.models.request_workflow import RequestTimeline
 from townlight_records.request_pile.queries import build_context, read_settings_row
 from townlight_records.request_pile.town_time import town_zone
 from townlight_records.requests import workflow
@@ -26,6 +27,15 @@ COPIES_CHANGED = (
 )
 RECEIVED_CHANGED = (
     "The received date changed after the letter was approved. Read and approve the letter again."
+)
+FACTS_CHANGED = "The facts behind this letter changed. Reload and read the letter again."
+WORDS_CHANGED = (
+    "The words of the request changed after the letter was approved. "
+    "Read and approve the letter again."
+)
+NEW_MESSAGE = (
+    "The requester sent a message after the letter was approved. "
+    "Read it before you close the request."
 )
 
 
@@ -128,7 +138,34 @@ async def has_unread_file(session, request_id):
         RequestMark.state != "dismissed").limit(1)) is not None
 
 
+def letter_reworded(req, letter):
+    """The words of the request are not those that the person read for this letter any more."""
+    return (letter is not None and letter.request_sha256 is not None
+            and letter.request_sha256 != text_hash(req.description or ""))
+
+
+async def message_after(session, req, letter):
+    """The requester wrote after this letter. Nobody can tell a "thank you" from a new wish, so
+    this only warns. The timeline has the true time; the message row has the transaction start."""
+    return await session.scalar(select(RequestTimeline.id).where(
+        RequestTimeline.request_id == req.id,
+        RequestTimeline.event_type == "requester message received",
+        RequestTimeline.created_at > letter.created_at).limit(1)) is not None
+
+
+async def words_changed(session, req):
+    """Only new words of the request stop the close without a package."""
+    return (letter_reworded(req, await newest_letter(session, req.id))
+            and await _nothing_to_pack(session, req))
+
+
 async def closes_without_package(session, req):
+    """The approval was made for the words of the request as they are now."""
+    return (await _nothing_to_pack(session, req)
+            and not letter_reworded(req, await newest_letter(session, req.id)))
+
+
+async def _nothing_to_pack(session, req):
     """Only for "the town does not keep these records", with nothing found or decided.
 
     A person said that the request asks for nothing else.
@@ -280,6 +317,8 @@ async def fulfill(session, req, actor):
         raise ValueError(COPIES_CHANGED)
     if await received_changed(session, req):
         raise ValueError(RECEIVED_CHANGED)
+    if await words_changed(session, req):
+        raise ValueError(FACTS_CHANGED)
     # Retain historical exports, but only the current approved response's
     # completed artifacts can satisfy fulfillment or appear in its receipt.
     completed = await finished_artifacts(session, req)

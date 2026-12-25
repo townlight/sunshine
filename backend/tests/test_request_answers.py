@@ -52,7 +52,7 @@ from townlight_records.request_pile.marks import suggest_marks
 from townlight_records.request_pile.queries import pile_lock
 from townlight_records.request_pile.reading import NotKept, RequestText
 from townlight_records.request_pile.schemas import AnswerIn
-from townlight_records.requests import artifacts
+from townlight_records.requests import artifacts, native_public
 
 PREFIX = "/desktop/v1/request-pile"
 POLICE = {"label": "police reports", "phrases": ["police reports"], "kept_by": "The county sheriff"}
@@ -272,7 +272,8 @@ def test_mark_07_fill_reads_the_text_once_and_drops_a_line_with_an_empty_field()
 def test_error_sentences_can_be_shown_by_the_app():
     sentences = {value for name, value in vars(answers).items()
                  if name.isupper() and not name.startswith("_") and isinstance(value, str)}
-    sentences |= {artifacts.COPIES_CHANGED, *(needed[1] for needed in answers._NEEDS_FIELD.values())}
+    sentences |= {artifacts.COPIES_CHANGED, artifacts.WORDS_CHANGED, artifacts.NEW_MESSAGE,
+                  *(needed[1] for needed in answers._NEEDS_FIELD.values())}
     assert len(sentences) > 20
     for sentence in sentences:
         assert len(sentence) <= 300 and not set(sentence) & set("<>{}`\\") and "://" not in sentence
@@ -538,13 +539,72 @@ async def test_the_true_close_needs_the_tick(desk):
     assert refused["detail"].startswith("Build the release package")
 
 
+async def _new_words(request_id, words):
+    """As the web app does: PATCH /requests/{id} with a new description."""
+    async with session_factory() as session:
+        req = await session.get(RecordsRequest, uuid.UUID(request_id))
+        req.description = words
+        await session.commit()
+
+
+async def test_new_words_after_the_approval_stop_the_close_without_a_package(desk):
+    request_id = await _part_request(desk, ASK)
+    await desk.press(await desk.view(request_id))
+    await desk.make_file(request_id, "response")
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    await _new_words(request_id, ASK + " And the drone logs.")
+    view = await desk.view(request_id)
+    assert (view["kind"], view["next_step"]) == ("not_kept", "approve")
+    assert view["why"].endswith("The words of the request changed after the letter was approved. "
+                                "Read and approve the letter again.")
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == answers.FACTS_CHANGED
+    assert (await stored(request_id)).fulfilled_at is None
+    # The approval counts again for the same words, and a new one counts for the new words.
+    await _new_words(request_id, ASK)
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    await _new_words(request_id, ASK + " And the drone logs.")
+    await desk.press(await desk.view(request_id))
+    assert await desk.finish(request_id) == ["fulfil", "close"]
+
+
+async def test_new_words_do_not_touch_a_letter_with_copies(desk):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.press(await desk.view(request_id))
+    await desk.make_file(request_id, "response")
+    await _new_words(request_id, PLAIN + " Thank you.")
+    assert (await desk.view(request_id))["next_step"] == "package"
+
+
+async def test_a_message_after_the_approval_is_shown_and_stops_nothing(desk):
+    told = ("The requester sent a message after the letter was approved. "
+            "Read it before you close the request.")
+    request_id = await _part_request(desk, ASK)
+
+    async def message(words):
+        async with session_factory() as session:
+            req = await session.get(RecordsRequest, uuid.UUID(request_id))
+            await native_public.add_message(session, req, words)
+            await session.commit()
+
+    await message("Is there any news?")
+    await desk.press(await desk.view(request_id))
+    assert told not in (await desk.view(request_id))["why"]
+    await message("Thank you!")
+    view = await desk.view(request_id)
+    assert view["why"].endswith(told) and view["next_step"] == "export"
+    # The person read it and approves again.
+    await desk.press(view)
+    assert told not in (await desk.view(request_id))["why"]
+    await message("Thanks again!")
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
 async def test_a_tick_for_other_words_of_the_request_does_not_count(desk):
     request_id = await _part_request(desk, ASK)
     view = await desk.view(request_id)
-    async with session_factory() as session:
-        req = await session.get(RecordsRequest, uuid.UUID(request_id))
-        req.description = ASK + " And the drone logs."
-        await session.commit()
+    await _new_words(request_id, ASK + " And the drone logs.")
     assert await desk.press(view, 409) == answers.FACTS_CHANGED
 
 
