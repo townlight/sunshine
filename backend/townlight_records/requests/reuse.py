@@ -73,7 +73,8 @@ _ABOUT = {"about", "regarding", "concerning", "involving", "against"}
 _NO_NAME = "Name not given"
 # The app adds these words to the name when it saved a note, because it could not read the file.
 _MARKER = "typed reference marker"
-_MAIL = re.compile(r"([^\s@<>,;:]+)@([^\s@<>,;:]+)")
+# The lengths have a limit: a stranger writes this text, and an open pattern is slow on a long one.
+_MAIL = re.compile(r"([^\s@<>,;:]{1,100})@([^\s@<>,;:]{1,255})")
 _PHONE = re.compile(r"\d[\d\s().+/-]{5,}\d")
 # Names of a mailbox that say nothing about a person.
 _SHARED_BOXES = {"info", "office", "mail", "email", "contact", "record", "records", "admin", "city",
@@ -136,7 +137,7 @@ def names_first_request(req, text) -> bool:
     count = (re.findall(r"\d+", number) or [""])[-1]
     if (len(number) >= 4 and number in squashed
             or (count.startswith("0") or len(count) >= 5) and count in words
-            or re.search(r"req[\W_]*\d{3}", str(text or "").casefold())):
+            or re.search(r"req[\W_]{0,20}\d{3}", str(text or "").casefold())):
         return True
     if req.requester_name != _NO_NAME:
         full = "".join(_words(req.requester_name))

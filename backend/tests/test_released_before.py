@@ -1318,6 +1318,7 @@ async def test_a_clerk_can_always_give_a_new_title(office):
 @pytest.mark.parametrize(("contact", "text", "hit"), [
     ("eve.marsh@example.org", "copy for eve.marsh@example.org", True),
     ("e.bright77@example.org", "plan ebright77", True),
+    ("x" * 20_000 + " eve.marsh@example.org", "copy for eve.marsh", True),
     ("info@example.org", "Info about the plan", False),
     ("Call (303) 555-0142", "sent to 303.555.0142", True),
     ("Call (303) 555-0142", "555 0142", True),
