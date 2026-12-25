@@ -20,7 +20,7 @@ jobs:
           sparse-checkout: .github/scripts
       - name: Restore cached PostGIS bundle
         id: postgis-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
           key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
@@ -32,7 +32,7 @@ jobs:
         run: ./.github/scripts/prepare-windows-test-db.ps1 -PostgisBundleOnly
       - name: Save PostGIS bundle to the CI cache
         if: steps.postgis-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
           key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
