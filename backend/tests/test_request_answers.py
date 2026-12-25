@@ -258,6 +258,13 @@ def test_not_kept_facts_come_from_the_list_of_today():
     both[1].state = "dismissed"
     assert answers.read_not_kept(item, both, (police, school)).problem == answers.ONLY_PART
     assert answers.read_not_kept(item, both[1:], (school,)).problem == answers.NO_RECORD
+    # "Only part" counts when the saved mark says it, and also when only the list of today does.
+    whole, part = RequestText("two", ASK, None), RequestText("three", PART, None)
+    for asked, reason in ((whole, "Only part of this request is not kept: police reports."),
+                          (part, "The town does not keep police reports.")):
+        mark = SimpleNamespace(state="confirmed", reason=reason,
+                               evidence={"words": "police reports"})
+        assert answers.read_not_kept(asked, [mark], (police,)).problem == answers.ONLY_PART
 
 
 async def test_mark_21_an_unknown_field_is_refused_and_the_old_text_stays(desk):
