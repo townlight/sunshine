@@ -14,13 +14,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass, field
 from datetime import UTC, date, datetime
 
-from sqlalchemy import and_, case, delete, func, select, text, update
+from sqlalchemy import and_, case, func, or_, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.models.records_artifacts import RequestArtifact
 from townlight_records.models.records_files import RequestReleaseCopy
 from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_answers import (
@@ -124,7 +123,17 @@ IN_WORK = "Work on this request already started, so it needs no acknowledgement.
 ACKNOWLEDGED = "An acknowledgement was saved before."
 HAS_DRAFT = "This request already has a draft."
 NO_ANSWER = "Townlight has no standard answer for this request. Write your own answer."
-CHECK_DATE = "Check the received date. Townlight was not sure of it."
+UNREAD_FILE = (
+    "A file of this request has no text that Townlight can read. Open the file and read it. "
+    "Then decide the mark: A person must read this."
+)
+RECEIVED_GUESSED = (
+    "The received date is a guess, and nobody has checked it. A letter with this date cannot be "
+    "approved. Write your own answer, or use a text without the received date."
+)
+DUE_GUESSED = (
+    "The due date was counted from a guessed received date. Set the due date yourself first."
+)
 QUESTION_SAVED = "A question was saved before."
 NOT_IN_PILE = "Not confirmed in this pile."
 
@@ -182,14 +191,18 @@ def checked_text(kind: str, body: str) -> str:
     return body
 
 
+def _is_built_in(row: RequestAnswerText | None) -> bool:
+    return row is None or row.body is None
+
+
 async def answer_texts(session: AsyncSession) -> dict:
     rows = {row.kind: row for row in await session.scalars(
         select(RequestAnswerText).execution_options(populate_existing=True))}
     return {
         "texts": [{
             "kind": kind,
-            "body": rows[kind].body if kind in rows else BUILT_IN_TEXTS[kind],
-            "built_in": kind not in rows,
+            "body": BUILT_IN_TEXTS[kind] if _is_built_in(rows.get(kind)) else rows[kind].body,
+            "built_in": _is_built_in(rows.get(kind)),
             "version": rows[kind].version if kind in rows else 0,
         } for kind in KINDS],
         "fields": list(FIELDS),
@@ -206,35 +219,29 @@ async def _audit(session, action, resource_type, resource_id, actor, native_role
 
 
 async def save_answer_text(session: AsyncSession, kind: str, data, *, actor, native_role) -> dict:
-    """Save the town's text for one kind, or go back to the built-in one."""
+    """Save the town's text for one kind, or go back to the built-in one.
+
+    Going back keeps the row without a text. So the version only goes up, and an old screen can
+    never win over a newer text.
+    """
     now = datetime.now(UTC)
-    if data.body is None:
-        if data.version == 0:
-            changed = not await session.scalar(
-                select(RequestAnswerText.kind).where(RequestAnswerText.kind == kind))
-        else:
-            changed = (await session.execute(delete(RequestAnswerText).where(
-                RequestAnswerText.kind == kind, RequestAnswerText.version == data.version,
-            ))).rowcount
-        version = 0
+    body = checked_text(kind, data.body) if data.body is not None else None
+    version = data.version + 1
+    # One statement each, so two people who save at the same moment cannot both win.
+    if data.version == 0:
+        changed = (await session.execute(pg_insert(RequestAnswerText).values(
+            kind=kind, body=body, version=1, updated_by=actor.id, updated_at=now,
+        ).on_conflict_do_nothing())).rowcount
     else:
-        body = checked_text(kind, data.body)
-        version = data.version + 1
-        # One statement each, so two people who save at the same moment cannot both win.
-        if data.version == 0:
-            changed = (await session.execute(pg_insert(RequestAnswerText).values(
-                kind=kind, body=body, version=1, updated_by=actor.id, updated_at=now,
-            ).on_conflict_do_nothing())).rowcount
-        else:
-            changed = (await session.execute(update(RequestAnswerText).where(
-                RequestAnswerText.kind == kind, RequestAnswerText.version == data.version,
-            ).values(body=body, version=version, updated_by=actor.id, updated_at=now))).rowcount
+        changed = (await session.execute(update(RequestAnswerText).where(
+            RequestAnswerText.kind == kind, RequestAnswerText.version == data.version,
+        ).values(body=body, version=version, updated_by=actor.id, updated_at=now))).rowcount
     if not changed:
         raise ConflictError(TEXT_CHANGED)
     await _audit(
         session, "request-answer-text-save", "request_answer_text", kind, actor, native_role,
-        {"kind": kind, "version": version, "built_in": data.body is None,
-         "text_sha256": artifacts.text_hash(body) if data.body is not None else None},
+        {"kind": kind, "version": version, "built_in": body is None,
+         "text_sha256": artifacts.text_hash(body) if body is not None else None},
     )
     return await answer_texts(session)
 
@@ -339,7 +346,7 @@ class Facts:
     own: dict[str, dict[str, str]] = field(default_factory=dict)
     why: dict[str, str] = field(default_factory=dict)
     why_not: dict[str, str] = field(default_factory=dict)
-    note: str = ""
+    texts: dict[str, tuple[str, str]] = field(default_factory=dict)
     to_confirm: list = field(default_factory=list)
     documents: list = field(default_factory=list)
     has_record_mark: bool = False
@@ -358,7 +365,35 @@ async def _who_confirmed(session, marks) -> str:
     return join_words(names)
 
 
-async def _facts(session: AsyncSession, req: RecordsRequest) -> Facts:
+async def _texts(session, wording: RequestPileAnswer | None) -> dict[str, tuple[str, str]]:
+    """The text of each kind that counts for this letter, and where it comes from."""
+    own = dict((await session.execute(
+        select(RequestAnswerText.kind, RequestAnswerText.body)
+        .where(RequestAnswerText.body.is_not(None)))).tuples().all())
+    texts = {kind: (own.get(kind, BUILT_IN_TEXTS[kind]), "standard") for kind in KINDS}
+    if wording is not None:
+        texts[wording.kind] = (wording.body, "pile")
+    return texts
+
+
+def _date_problem(body: str, guessed: bool, due_checked: bool) -> str:
+    """A guessed date never goes into a letter as a fact."""
+    used = set(_FIELD.findall(body)) if guessed else set()
+    if "received" in used:
+        return RECEIVED_GUESSED
+    return DUE_GUESSED if "due" in used and not due_checked else ""
+
+
+def _confirmed_why(who: str, marks: list, changed: bool, records: str) -> str:
+    """What the person confirmed. After a change of the list: the words of that time."""
+    if not changed:
+        return f"{who} confirmed that the town does not keep {records}."
+    return f"{who} confirmed: {' '.join(mark.reason for mark in marks)}"
+
+
+async def _facts(
+    session: AsyncSession, req: RecordsRequest, wording: RequestPileAnswer | None
+) -> Facts:
     ctx = build_context(await read_settings_row(session))
     received = req.date_received
     if received.tzinfo is None:
@@ -374,11 +409,11 @@ async def _facts(session: AsyncSession, req: RecordsRequest) -> Facts:
     source = (await session.execute(select(
         RequestImportRow.date_guessed, RequestImportRow.received_at
     ).where(RequestImportRow.request_id == req.id).limit(1))).first()
-    if source is not None and (source.date_guessed or source.received_at is None):
-        facts.note = CHECK_DATE
+    guessed = source is not None and (source.date_guessed or source.received_at is None)
+    facts.texts = await _texts(session, wording)
 
     facts.documents = await artifacts.document_copies(session, req.id)
-    copies = [(title, copy) for title, copy in facts.documents if copy is not None]
+    copies = [(title, copy) for _id, title, copy in facts.documents if copy is not None]
     if not facts.documents:
         facts.why_not["copies"] = NO_DOCUMENT
     elif len(copies) < len(facts.documents):
@@ -395,16 +430,22 @@ async def _facts(session: AsyncSession, req: RecordsRequest) -> Facts:
     live = [mark for mark in saved if mark.state != "dismissed"]
     facts.has_record_mark = bool(live)
     read = await asyncio.to_thread(read_not_kept, item, saved, ctx.not_kept)
-    if read.problem:
-        facts.why_not["not_kept"] = read.problem
+    problem = read.problem
+    if live and not problem and any(
+            mark.kind == "needs_reading" and mark.state == "suggested" for mark in marks):
+        problem = UNREAD_FILE
+    if problem:
+        facts.why_not["not_kept"] = problem
     else:
         facts.to_confirm = [mark for mark in live if mark.state == "suggested"]
         records = _record_names(read.records)
         facts.own["not_kept"] = {"records": records, "keepers": _keeper_lines(read.records)}
+        confirmed = [mark for mark in live if mark.state == "confirmed"]
         if facts.to_confirm:
             why = f"Your list says that the town does not keep {records}. Nobody has confirmed this yet."
         else:
-            why = f"{await _who_confirmed(session, live)} confirmed that the town does not keep {records}."
+            why = _confirmed_why(await _who_confirmed(session, confirmed), confirmed,
+                                 read.list_changed, records)
         facts.why["not_kept"] = f"{why} {LIST_CHANGED}" if read.list_changed else why
 
     vague = [mark for mark in marks if mark.kind == "too_vague" and mark.state != "dismissed"]
@@ -429,9 +470,14 @@ async def _facts(session: AsyncSession, req: RecordsRequest) -> Facts:
     elif req.status != RequestStatus.RECEIVED:
         facts.why_not["acknowledgement"] = IN_WORK
     facts.why["acknowledgement"] = "This request is new and has no acknowledgement yet."
-    if live and read.problem:
+    if live and problem:
         # The person must see why there is no "we do not keep this" letter.
-        facts.why["acknowledgement"] += f" {read.problem}"
+        facts.why["acknowledgement"] += f" {problem}"
+    for kind in KINDS:
+        date_problem = _date_problem(
+            facts.texts[kind][0], guessed, req.deadline_reviewed_at is not None)
+        if date_problem:
+            facts.why_not.setdefault(kind, date_problem)
     return facts
 
 
@@ -457,10 +503,7 @@ async def _next_step(session, req) -> str:
         return "done"
     if not _is_approved(req) or await artifacts.copies_changed(session, req):
         return "approve"
-    finished = set(await session.scalars(select(RequestArtifact.kind).where(
-        RequestArtifact.request_id == req.id, RequestArtifact.completed_at.is_not(None),
-        RequestArtifact.response_sha256 == req.approved_response_sha256,
-    )))
+    finished = {row.kind for row in await artifacts.finished_artifacts(session, req)}
     if "response" not in finished:
         return "export"
     if "release-package" not in finished and not await artifacts.closes_without_package(
@@ -502,13 +545,8 @@ class Offer:
     basis_sha256: str
 
 
-async def _offer(session, kind: str, facts: Facts, wording: RequestPileAnswer | None) -> Offer:
-    if wording is not None and wording.kind == kind:
-        body, source = wording.body, "pile"
-    else:
-        body = await session.scalar(
-            select(RequestAnswerText.body).where(RequestAnswerText.kind == kind))
-        body, source = BUILT_IN_TEXTS[kind] if body is None else body, "standard"
+def _offer(kind: str, facts: Facts) -> Offer:
+    body, source = facts.texts[kind]
     values = facts.values(kind)
     # The newest letter counts too: a second press on the same screen then gives a 409.
     basis = artifacts.text_hash(json.dumps({
@@ -536,6 +574,8 @@ def _no_kind_reason(facts: Facts) -> str:
         return facts.why_not["copies"]
     if facts.has_vague_mark and "question" in facts.why_not:
         return facts.why_not["question"]
+    if facts.why_not.get("acknowledgement") in (RECEIVED_GUESSED, DUE_GUESSED):
+        return facts.why_not["acknowledgement"]
     return NO_ANSWER
 
 
@@ -546,7 +586,7 @@ async def read_answer(
     """The letter for one request, as the person will see it. Writes nothing."""
     req = await _load(session, request_id)
     wording = await _pile_answer(session, pile_id, req.id)
-    facts = await _facts(session, req)
+    facts = await _facts(session, req, wording)
     draft = req.response_draft or ""
     has_draft = bool(draft.strip())
     done = _is_done(req)
@@ -584,7 +624,7 @@ async def read_answer(
 
     offer = None
     if kind is not None and not done:
-        offer = await _offer(session, kind, facts, wording)
+        offer = _offer(kind, facts)
         reason = facts.why[kind]
     # Words that a person wrote stay on the screen. An unchanged letter of this screen gives way
     # when it lists old copies or is of another kind.
@@ -592,11 +632,8 @@ async def read_answer(
         not standard and kind in RESPONSE_KINDS
         and not (current is not None and not current.edited and (moved or current.kind != kind))
     ))
-    if not done:
-        if moved:
-            reason = f"{reason} {artifacts.COPIES_CHANGED}"
-        if facts.note:
-            reason = f"{reason} {facts.note}"
+    if moved and not done:
+        reason = f"{reason} {artifacts.COPIES_CHANGED}"
     return {
         "request_id": str(req.id),
         "number": req.public_tracking_number or "",
@@ -608,7 +645,7 @@ async def read_answer(
         "source": "saved" if show_saved else offer.source if offer is not None else "standard",
         "copies": [{"id": str(copy.id), "title": title, "file_name": copy.file_name,
                     "sha256": copy.sha256, "status": copy.status}
-                   for title, copy in facts.documents if copy is not None],
+                   for _id, title, copy in facts.documents if copy is not None],
         "contact": req.requester_contact or req.requester_email or "",
         "saved_response_sha256": artifacts.text_hash(draft),
         "approved_response_sha256": req.approved_response_sha256 if _is_approved(req) else None,
@@ -662,10 +699,10 @@ async def save_answer(
         if artifacts.text_hash(req.response_draft or "") != data.expected_response_sha256:
             raise ConflictError(ANSWER_CHANGED)
         wording = await _pile_answer(session, data.pile_id, req.id)
-        facts = await _facts(session, req)
+        facts = await _facts(session, req, wording)
         if data.kind in facts.why_not:
             raise ValueError(facts.why_not[data.kind])
-        offer = await _offer(session, data.kind, facts, wording)
+        offer = _offer(data.kind, facts)
         if offer.basis_sha256 != data.basis_sha256:
             raise ConflictError(FACTS_CHANGED)
         person = workflow.RecordsActor(actor, native_role)
@@ -676,7 +713,7 @@ async def save_answer(
                         f"{facts.own['not_kept']['records']}")
         elif data.kind == "copies":
             citation = "Released copies: " + "; ".join(
-                clean(title) or clean(copy.file_name) for title, copy in facts.documents)
+                clean(title) or clean(copy.file_name) for _id, title, copy in facts.documents)
         if data.kind in RESPONSE_KINDS:
             await workflow.add_note(session, req, person, "citation", citation, unique=True)
             await workflow.save_response_draft(session, req, person, text=letter, citation="")
@@ -756,7 +793,12 @@ def _list_reason(saved: list, lines: tuple[NotKept, ...]) -> str:
     return ""
 
 
-def _member_state(row, letter_kind, marks, documents, wording, lines) -> tuple[str, str]:
+def _unread_reason(marks: list) -> str:
+    return UNREAD_FILE if any(
+        mark.kind == "needs_reading" and mark.state == "suggested" for mark in marks) else ""
+
+
+def _member_state(row, letter_kind, marks, documents, wording, lines, texts) -> tuple[str, str]:
     if row.state != "confirmed":
         return "needs_look", NOT_IN_PILE
     if row.done:
@@ -770,14 +812,19 @@ def _member_state(row, letter_kind, marks, documents, wording, lines) -> tuple[s
     total, with_copy = documents
     reasons = {
         "copies": NO_DOCUMENT if not total else COPIES_MISSING if with_copy < total else "",
-        "not_kept": _list_reason([mark for mark in marks if mark.kind == "not_kept"], lines),
+        "not_kept": (_list_reason([mark for mark in marks if mark.kind == "not_kept"], lines)
+                     or _unread_reason(marks)),
         "question": "" if any(mark.kind == "too_vague" and mark.state == "confirmed"
                               for mark in marks) else NOT_VAGUE,
     }
+    dates = {kind: _date_problem(texts[kind][0], row.guessed, row.due_checked)
+             for kind in reasons}
     if wording is not None:
-        reason = reasons[wording.kind]
+        reason = reasons[wording.kind] or dates[wording.kind]
     else:
-        reason = "" if "" in reasons.values() else NO_ANSWER
+        fits = [kind for kind, reason in reasons.items() if not reason]
+        reason = "" if any(not dates[kind] for kind in fits) else (
+            dates[fits[0]] if fits else NO_ANSWER)
     return ("needs_look", reason) if reason else ("to_approve", "")
 
 
@@ -788,6 +835,7 @@ async def pile_answers(
     await _confirmed_pile(session, pile_id)
     wording = await session.get(RequestPileAnswer, pile_id, populate_existing=True)
     lines = build_context(await read_settings_row(session)).not_kept
+    texts = await _texts(session, wording)
     draft = func.coalesce(RecordsRequest.response_draft, "")
     rows = (await session.execute(
         select(
@@ -803,6 +851,11 @@ async def pile_answers(
                     func.sha256(func.convert_to(draft, "UTF8")), "hex"),
             ), False).label("approved"),
             draft.op("~")(r"\S").label("has_draft"),
+            RecordsRequest.deadline_reviewed_at.is_not(None).label("due_checked"),
+            select(RequestImportRow.id).where(
+                RequestImportRow.request_id == RecordsRequest.id,
+                or_(RequestImportRow.date_guessed, RequestImportRow.received_at.is_(None)),
+            ).exists().label("guessed"),
         ).join(RequestPileMember, RequestPileMember.request_id == RecordsRequest.id)
         .where(RequestPileMember.pile_id == pile_id, RequestPileMember.state != "removed")
         .order_by(RecordsRequest.statutory_deadline.asc().nulls_last(),
@@ -833,7 +886,7 @@ async def pile_answers(
     for row in rows:
         state, why = _member_state(
             row, letters.get(row.id), marks.get(row.id, []), documents.get(row.id, (0, 0)),
-            wording, lines)
+            wording, lines, texts)
         listed.append({
             "request_id": str(row.id), "number": row.public_tracking_number or "",
             "name": row.requester_name or "", "state": state, "why": why,

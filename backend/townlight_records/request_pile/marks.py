@@ -84,6 +84,22 @@ def line_finds(line: NotKept, words: str) -> bool:
     return any(pattern is not None and pattern.fullmatch(norm) for pattern in patterns)
 
 
+def _asks_for_more(item: RequestText, text: str, norm: str, lines: Sequence[NotKept]) -> bool:
+    """True when the request names records outside the words that the town's list finds.
+
+    The found words are taken out and the rest is read again. A record kind or a record family
+    in the rest is something that the town did not say it does not keep.
+    """
+    rest = list(text)
+    for line in lines:
+        for phrase in line.phrases:
+            pattern = _phrase_pattern(phrase)
+            for match in pattern.finditer(norm) if pattern is not None else ():
+                rest[match.start():match.end()] = " " * (match.end() - match.start())
+    ask = read_ask(RequestText(item.key, "".join(rest), item.received_on))
+    return bool(ask.record_kinds or ask.families)
+
+
 def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
     """Suggest marks for one request. Input order of the list does not matter."""
     ask = read_ask(item)
@@ -117,7 +133,8 @@ def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
         }
         hits.append((line, best, phrase_kinds))
     covered = set().union(*(kinds for _, _, kinds in hits)) if hits else set()
-    partial = bool(own_kinds - covered)
+    partial = bool(own_kinds - covered) or (
+        bool(hits) and _asks_for_more(item, text, norm, lines))
     for line, match, _ in hits:
         who_sentence = _kept_sentence(line.label, line.kept_by)
         if partial:
