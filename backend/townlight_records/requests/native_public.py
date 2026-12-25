@@ -19,7 +19,7 @@ from townlight_records.requests import service, workflow
 def public_view(view):
     updates = {key: [] for key in ("clarification_notes", "search_notes", "search_sessions", "exemption_reviews",
                                   "exemption_decisions", "fee_line_items", "approval_notes", "release_packages",
-                                  "timeline", "documents")}
+                                  "timeline", "documents", "exports")}
     updates.update({key: "" for key in ("requester_contact", "assigned_to", "fee_estimate", "fee_waiver_reason", "response_draft")})
     updates["messages"] = [m for m in view.messages if m.visibility == "requester thread"]
     return view.model_copy(update=updates)

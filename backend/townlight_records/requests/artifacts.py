@@ -1,6 +1,8 @@
 """Records export decisions and durable finalization; native code writes bytes."""
+import asyncio
 import hashlib
 import json
+import re
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -20,7 +22,7 @@ from townlight_records.models.request_workflow import RequestTimeline
 from townlight_records.request_pile.queries import build_context, read_settings_row
 from townlight_records.request_pile.town_time import town_zone
 from townlight_records.requests import workflow
-from townlight_records.requests.files import managed_records_root
+from townlight_records.requests.files import managed_records_root, verify_managed_file
 
 COPIES_CHANGED = (
     "The copies changed after the letter was approved. Read and approve the letter again."
@@ -176,15 +178,20 @@ async def _nothing_to_pack(session, req):
     """Only for "the town does not keep these records", with nothing found or decided.
 
     A person said that the request asks for nothing else.
-    A web document has no file evidence and a web review leaves a flag, so both count too.
     """
     letter = await newest_letter(session, req.id)
     if (letter is None or letter.kind != "not_kept" or not letter.asks_nothing_else
             or req.approved_response_sha256 is None
             or letter.text_sha256 != req.approved_response_sha256):
         return False
-    if await has_unread_file(session, req.id):
-        return False
+    return await nothing_found(session, req) and not await has_unread_file(session, req.id)
+
+
+async def nothing_found(session, req):
+    """No document, copy, decision or flag.
+
+    A web document has no file evidence and a web review leaves a flag, so both count too.
+    """
     for model in (RequestDocument, RequestFileEvidence, RequestReleaseCopy,
                   RequestExemptionDecision, ExemptionFlag):
         if await session.scalar(select(model.id).where(model.request_id == req.id).limit(1)):
@@ -224,25 +231,55 @@ def render(view, kind):
     return header + body
 
 
-async def prepare_artifact(session, req, actor, kind, *, demo_fixture=None):
+def _counts(view):
+    return {"document_count": len(view.documents), "release_artifact_count": sum(bool(doc.release_sha256) for doc in view.documents),
+            "search_session_count": len(view.search_sessions),
+            "release_count": sum(dec.decision == "release" for dec in view.exemption_decisions),
+            "redacted_count": sum(dec.decision == "redact" for dec in view.exemption_decisions),
+            "exempt_count": sum(dec.decision == "exempt" for dec in view.exemption_decisions)}
+
+
+def _damaged_copies(profile_root, copies):
+    """The names of the copies whose file is gone or not the saved one. Reads the files."""
+    names = []
+    for copy in copies:
+        try:
+            verify_managed_file(profile_root, copy)
+        except ValueError:
+            names.append(" ".join(re.sub(r"[<>{}`\\/\x00-\x1f]", " ", copy.file_name).split())[:120])
+    return names
+
+
+async def package_problems(session, req, view, profile_root):
+    """What a person must still do before the release package can be built. One rule for the
+    package and for the screen that says it in advance."""
+    counts = _counts(view)
+    problems = []
+    if not view.documents and not view.search_sessions:
+        problems.append("Attach request documents or save a structured search session before building a release package.")
+    if not view.exemption_decisions:
+        problems.append("Save release, redact, or exempt decisions before building a release package.")
+    elif view.documents:
+        problems += [
+            f"Attach a {required} before packaging these decisions."
+            for key, required in (("release_count", "release-ready copy"), ("redacted_count", "redacted copy"))
+            if counts[key] and not any(doc.release_status == required and doc.release_sha256 for doc in view.documents)]
+    copies = [copy for _id, _title, copy in await document_copies(session, req.id) if copy is not None]
+    return problems + [
+        f"The file of the release copy {name} is missing or was changed. Attach the release copy again."
+        for name in await asyncio.to_thread(_damaged_copies, profile_root, copies)]
+
+
+async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixture=None):
     workflow.ensure_active(req)
     view = await request_view(session, req)
-    counts = {"document_count": len(view.documents), "release_artifact_count": sum(bool(doc.release_sha256) for doc in view.documents),
-                  "search_session_count": len(view.search_sessions),
-                  "release_count": sum(dec.decision == "release" for dec in view.exemption_decisions),
-                  "redacted_count": sum(dec.decision == "redact" for dec in view.exemption_decisions),
-                  "exempt_count": sum(dec.decision == "exempt" for dec in view.exemption_decisions)}
+    counts = _counts(view)
     if kind == "response":
         require_current_approval(req)
     else:
-        if not view.documents and not view.search_sessions:
-            raise ValueError("Attach request documents or save a structured search session before building a release package.")
-        if not view.exemption_decisions:
-            raise ValueError("Save release, redact, or exempt decisions before building a release package.")
-        if view.documents:
-            for key, required in (("release_count", "release-ready copy"), ("redacted_count", "redacted copy")):
-                if counts[key] and not any(doc.release_status == required and doc.release_sha256 for doc in view.documents):
-                    raise ValueError(f"Attach a {required} before packaging these decisions.")
+        problems = await package_problems(session, req, view, profile_root)
+        if problems:
+            raise ValueError(problems[0])
     content = render(view, kind)
     if demo_fixture is not None:
         content = ("## Demo Fixture Identity\n"
@@ -338,6 +375,7 @@ async def fulfill(session, req, actor):
     not_kept = await closes_without_package(session, req)
     if not not_kept and not any(row.kind == "release-package" for row in completed):
         raise ValueError("Build the release package for the current approved response before fulfillment.")
+    # Only staff see the payload. The notice below is for the requester, so it names no file.
     exports = "; ".join(row.export_path for row in completed if row.kind == "response")
     tracking = req.public_tracking_number or "without tracking number"
     payload = f"Records request {tracking} fulfilled for {req.requester_name}. Deadline: {req.deadline_label}. Exports: {exports}."
@@ -352,7 +390,7 @@ async def fulfill(session, req, actor):
         public_summary="The approved records response has been marked fulfilled.",
         audit_note="Marked records request fulfilled after human approval and export.",
         notification=("requester", f"Records request {tracking} response ready",
-                      f"The approved response for {req.requester_name} has been marked fulfilled. Deadline: {req.deadline_label}. Export package: {exports}."),
+                      f"The approved response for {req.requester_name} has been marked fulfilled. Deadline: {req.deadline_label}."),
     )
     return "Records request fulfilled and eligible for public status display."
 

@@ -20,6 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
+from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.records_files import RequestReleaseCopy
 from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
@@ -48,6 +49,7 @@ from townlight_records.request_pile.queries import (
     pile_lock,
     read_settings_row,
     request_texts,
+    today_in,
 )
 from townlight_records.request_pile.reading import NotKept, RequestText
 from townlight_records.request_pile.service import REQUEST_DONE, ConflictError, NotFoundError
@@ -148,6 +150,7 @@ DUE_GUESSED = (
     "The due date was counted from a guessed received date. "
     "Check the received date, or set the due date yourself."
 )
+DUE_PASSED = "The due date has passed, so the letter does not name it."
 QUESTION_SAVED = "A question was saved before."
 NOT_IN_PILE = "Not confirmed in this pile."
 
@@ -488,6 +491,12 @@ async def _facts(
     elif req.status != RequestStatus.RECEIVED:
         facts.why_not["acknowledgement"] = IN_WORK
     facts.why["acknowledgement"] = "This request is new and has no acknowledgement yet."
+    due = due_day(req.statutory_deadline, ctx.timezone)
+    if (due is not None and due < today_in(ctx)
+            and "due" in _FIELD.findall(facts.texts["acknowledgement"][0])):
+        # An empty field takes its line out of the letter.
+        facts.own["acknowledgement"] = {"due": ""}
+        facts.why["acknowledgement"] += f" {DUE_PASSED}"
     if live and problem:
         # The person must see why there is no "we do not keep this" letter.
         facts.why["acknowledgement"] += f" {problem}"
@@ -591,22 +600,50 @@ async def _load(session, request_id: uuid.UUID, *, lock: bool = False) -> Record
     return req
 
 
+def _main_reason(why_not: dict[str, str], *, record: bool, documents: bool, vague: bool) -> str:
+    """Why no letter fits: the reason of the kind that this request is nearest to."""
+    for near, kind in ((record, "not_kept"), (documents, "copies"), (vague, "question")):
+        if near and why_not.get(kind):
+            return why_not[kind]
+    return ""
+
+
 def _no_kind_reason(facts: Facts) -> str:
-    if facts.has_record_mark and "not_kept" in facts.why_not:
-        return facts.why_not["not_kept"]
-    if facts.more_words:
-        return MAY_ASK_MORE
-    if facts.documents and "copies" in facts.why_not:
-        return facts.why_not["copies"]
-    if facts.has_vague_mark and "question" in facts.why_not:
-        return facts.why_not["question"]
+    more = {"not_kept": MAY_ASK_MORE} if facts.more_words else {}
+    reason = _main_reason({**facts.why_not, **more}, record=facts.has_record_mark,
+                          documents=bool(facts.documents), vague=facts.has_vague_mark)
+    if reason:
+        return reason
     if facts.why_not.get("acknowledgement") in (RECEIVED_GUESSED, DUE_GUESSED):
         return facts.why_not["acknowledgement"]
     return NO_ANSWER
 
 
+async def _before_close(session, req, kind, current, step: str, profile_root) -> list[str]:
+    """What a person must still do before the request can close with this kind of answer.
+
+    It asks the same functions as the package and the close, so they never disagree.
+    """
+    if step in ("done", "close") or kind in ("question", "acknowledgement") or (
+            kind is None and not (req.response_draft or "").strip()):
+        return []
+    nothing_found = await artifacts.nothing_found(session, req)
+    if step != "approve" and (current is None or kind in (None, current.kind)):
+        # The approval of today counts, with the files that it already has.
+        finished = {row.kind for row in await artifacts.finished_artifacts(session, req)}
+        if "release-package" in finished or await artifacts.closes_without_package(session, req):
+            return []
+    elif kind == "not_kept" and nothing_found:
+        return []
+    if (current is not None and current.kind == "not_kept" and nothing_found
+            and await artifacts.has_unread_file(session, req.id)):
+        return [UNREAD_FILE]
+    return await artifacts.package_problems(
+        session, req, await request_view(session, req), profile_root)
+
+
 async def read_answer(
-    session: AsyncSession, request_id: uuid.UUID, *, kind: str | None = None,
+    session: AsyncSession, request_id: uuid.UUID, *, profile_root, kind: str | None = None,
     pile_id: uuid.UUID | None = None, standard: bool = False,
 ) -> dict:
     """The letter for one request, as the person will see it. Writes nothing."""
@@ -674,6 +711,7 @@ async def read_answer(
     if (current is not None and current.kind == "not_kept" and not done
             and await artifacts.message_after(session, req, current)):
         reason = f"{reason} {artifacts.NEW_MESSAGE}"
+    step = await _next_step(session, req)
     return {
         "request_id": str(req.id),
         "number": req.public_tracking_number or "",
@@ -691,7 +729,8 @@ async def read_answer(
         "approved_response_sha256": req.approved_response_sha256 if _is_approved(req) else None,
         "basis_sha256": offer.basis_sha256 if offer is not None else None,
         "confirms_mark": kind == "not_kept" and not done and bool(facts.to_confirm),
-        "next_step": await _next_step(session, req),
+        "next_step": step,
+        "before_close": await _before_close(session, req, kind, current, step, profile_root),
         "more_words": list(facts.more_words) if kind == "not_kept" and not done else [],
     }
 
@@ -738,14 +777,17 @@ async def _confirm_marks(session, marks, *, actor, native_role) -> None:
 
 
 async def save_answer(
-    session: AsyncSession, request_id: uuid.UUID, data, *, actor, native_role: str
+    session: AsyncSession, request_id: uuid.UUID, data, *, actor, native_role: str,
+    profile_root,
 ) -> dict:
     """One press by one person for one request. Approves a response, or saves a message.
 
     Lock order: pile lock, request row, marks, audit. The pile lock comes first for every kind,
     because an import holds the audit lock and can then ask for request rows.
     """
-    letter = _storable(data.text, "The letter is empty. Write the letter first.")
+    # Windows line ends would make the approved text differ from the text that is copied.
+    letter = _storable(data.text, "The letter is empty. Write the letter first.").replace(
+        "\r\n", "\n").replace("\r", "\n")
     async with _ten_second_locks(session):
         await pile_lock(session)
         req = await _load(session, request_id, lock=True)
@@ -756,6 +798,9 @@ async def save_answer(
         wording = await _pile_answer(session, data.pile_id, req.id)
         facts = await _facts(session, req, wording)
         if data.kind in facts.why_not:
+            if facts.why_not[data.kind] == NO_RECORD:
+                # The letter on the screen had a record, so its mark went away since then.
+                raise ConflictError(FACTS_CHANGED)
             raise ValueError(facts.why_not[data.kind])
         offer = _offer(data.kind, facts)
         if offer.basis_sha256 != data.basis_sha256:
@@ -808,7 +853,7 @@ async def save_answer(
                  **({"asks_nothing_else": True} if data.kind == "not_kept" else {})},
             )
         await session.flush()
-        return await read_answer(session, req.id, pile_id=data.pile_id)
+        return await read_answer(session, req.id, pile_id=data.pile_id, profile_root=profile_root)
 
 
 # --- piles -------------------------------------------------------------------------------
@@ -894,7 +939,10 @@ def _member_state(row, letter_kind, marks, documents, wording, lines, texts) -> 
     else:
         fits = [kind for kind, reason in reasons.items() if not reason]
         reason = "" if any(not dates[kind] for kind in fits) else (
-            dates[fits[0]] if fits else NO_ANSWER)
+            dates[fits[0]] if fits else _main_reason(
+                reasons, record=warned != NO_RECORD, documents=bool(total),
+                vague=any(mark.kind == "too_vague" and mark.state != "dismissed"
+                          for mark in marks)) or NO_ANSWER)
     return ("needs_look", reason) if reason else ("to_approve", "")
 
 

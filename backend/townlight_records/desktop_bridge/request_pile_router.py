@@ -383,6 +383,7 @@ async def put_answer_text(
 
 @router.get("/requests/{request_id}/answer")
 async def get_answer(
+    request: Request,
     request_id: uuid.UUID,
     kind: AnswerKind | None = Query(None),
     pile_id: uuid.UUID | None = Query(None),
@@ -392,7 +393,8 @@ async def get_answer(
 ):
     return await _commit_call(
         session, answers.read_answer(session, request_id, kind=kind, pile_id=pile_id,
-                                     standard=standard)
+                                     standard=standard,
+                                     profile_root=request.app.state.desktop_profile_root)
     )
 
 
@@ -407,7 +409,8 @@ async def post_answer(
     """One person, one press, one request. There is no route for more than one."""
     return await _commit_call(
         session, answers.save_answer(session, request_id, data, actor=actor,
-                                     native_role=request.state.native_role)
+                                     native_role=request.state.native_role,
+                                     profile_root=request.app.state.desktop_profile_root)
     )
 
 

@@ -478,6 +478,7 @@ async def prepare_native_artifact(
         raise HTTPException(404, "Records request not found.")
     try:
         result = await artifacts.prepare_artifact(session, req, RecordsActor(actor, request.state.native_role), data.kind,
+            request.app.state.desktop_profile_root,
             demo_fixture=await demo_marker(request, session))
         await session.commit()
         return result

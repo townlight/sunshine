@@ -70,6 +70,7 @@ class Desk:
         self.api, self.proof, self.actor_id, self.app = native_api
         self.headers = {"X-Townlight-Session": self.proof}
         self.version = 1
+        self.root = self.app.state.desktop_profile_root
 
     async def call(self, method, path, expected=200, **kwargs):
         response = await self.api.request(method, PREFIX + path, headers=self.headers, **kwargs)
@@ -432,7 +433,7 @@ async def test_mark_01_a_letter_with_the_facts_and_no_ai(desk, monkeypatch):
         "source": "standard", "copies": [], "contact": "eve@example.org",
         "saved_response_sha256": artifacts.text_hash(""), "approved_response_sha256": None,
         "basis_sha256": view["basis_sha256"], "confirms_mark": False, "next_step": "approve",
-        "more_words": [],
+        "more_words": [], "before_close": [],
     }
     assert len(view["basis_sha256"]) == 64
 
@@ -1139,8 +1140,10 @@ async def test_reading_an_answer_writes_nothing(desk):
         # The database itself refuses every write in this transaction.
         await session.execute(text("SET TRANSACTION READ ONLY"))
         await answers.answer_texts(session)
-        view = await answers.read_answer(session, uuid.UUID(request_id))
-        await answers.read_answer(session, uuid.UUID(request_id), pile_id=uuid.UUID(pile_id))
+        view = await answers.read_answer(
+            session, uuid.UUID(request_id), profile_root=desk.root)
+        await answers.read_answer(session, uuid.UUID(request_id), pile_id=uuid.UUID(pile_id),
+                                  profile_root=desk.root)
         await answers.pile_answers(session, uuid.UUID(pile_id))
     assert view["kind"] == "not_kept"
     assert await everything() == before
@@ -1150,7 +1153,8 @@ async def test_reading_works_before_any_setting_is_saved(desk):
     request_id = await desk.request(PLAIN)
     async with session_factory() as session:
         await session.execute(text("SET TRANSACTION READ ONLY"))
-        assert (await answers.read_answer(session, uuid.UUID(request_id)))["kind"]
+        assert (await answers.read_answer(
+            session, uuid.UUID(request_id), profile_root=desk.root))["kind"]
 
 
 async def test_the_routes_need_a_signed_in_clerk_and_a_real_request(desk):
@@ -1406,9 +1410,11 @@ async def test_mark_10_two_approvals_from_the_same_start(desk):
         actor = await one.get(User, desk.actor_id)
         rival = await other.scalar(select(User).where(User.email == "seed-admin@test.internal"))
         saved = await answers.save_answer(
-            one, uuid.UUID(request_id), _body(view), actor=actor, native_role="records-staff")
+            one, uuid.UUID(request_id), _body(view), actor=actor, native_role="records-staff",
+            profile_root=desk.root)
         task = asyncio.create_task(answers.save_answer(
-            other, uuid.UUID(request_id), _body(view), actor=rival, native_role="local-admin"))
+            other, uuid.UUID(request_id), _body(view), actor=rival, native_role="local-admin",
+            profile_root=desk.root))
         await _waiting("advisory")
         await one.commit()
         with pytest.raises(service.ConflictError, match="Someone else changed the answer"):
@@ -1486,7 +1492,7 @@ async def test_locks_are_taken_in_order(desk, monkeypatch):
 
         actor = await session.get(User, desk.actor_id)
         await answers.save_answer(session, uuid.UUID(request_id), _body(view), actor=actor,
-                                  native_role="records-staff")
+                                  native_role="records-staff", profile_root=desk.root)
         # The time of the letter is taken after the locks, not at the start of the transaction.
         assert await session.scalar(select(RequestLetter.created_at > func.now()))
     assert list(dict.fromkeys(seen)) == ["pile", "request", "marks", "audit"]
@@ -1945,11 +1951,197 @@ async def test_the_member_list_before_a_wording_and_for_copies(desk):
     listed = await desk.call("GET", path)
     assert listed["answer"] is None
     assert [row["state"] for row in listed["members"]] == ["to_approve", "needs_look", "needs_look"]
-    assert listed["members"][1]["why"] == answers.NO_ANSWER
+    assert listed["members"][1]["why"] == answers.COPIES_MISSING
     await desk.call("PUT", f"/piles/{pile_id}/answer", json={
         "kind": "copies", "body": "{copies}", "version": 0, "pile_version": 3})
     assert [row["why"] for row in (await desk.call("GET", path))["members"]] == [
         "", answers.COPIES_MISSING, answers.NO_DOCUMENT]
+
+
+async def test_a_pile_without_a_wording_gives_the_real_reason(desk):
+    unread, plain = await desk.request(), await desk.request(PLAIN)
+    await desk.list_of(POLICE)
+    await desk.unread_file(unread)
+    pile_id = await desk.pile(unread, plain)
+    listed = await desk.call("GET", f"/piles/{pile_id}/answers")
+    assert {row["request_id"]: row["why"] for row in listed["members"]} == {
+        unread: answers.UNREAD_FILE, plain: answers.NO_ANSWER}
+
+
+# --- what is missing before the close ----------------------------------------------------------
+
+NO_DECISION = "Save release, redact, or exempt decisions before building a release package."
+NO_PAPERS = ("Attach request documents or save a structured search session before building a "
+             "release package.")
+BAD_COPY = ("The file of the release copy {} is missing or was changed. "
+            "Attach the release copy again.")
+
+
+async def _copy_files(request_id):
+    async with session_factory() as session:
+        rows = await session.scalars(select(RequestReleaseCopy).where(
+            RequestReleaseCopy.request_id == uuid.UUID(request_id)).order_by(
+                RequestReleaseCopy.position))
+        return [(copy.file_name, Path(copy.stored_path)) for copy in rows]
+
+
+async def test_the_screen_says_what_is_missing_before_the_approval(desk):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    view = await desk.view(request_id)
+    assert (view["kind"], view["before_close"]) == ("copies", [NO_DECISION])
+    # It does not stop the approval, and it stays on the screen after it.
+    view = await desk.press(view)
+    assert view["before_close"] == [NO_DECISION]
+    await desk.make_file(request_id, "response")
+    view = await desk.view(request_id)
+    assert (view["next_step"], view["before_close"]) == ("package", [NO_DECISION])
+    # The package gives the same words.
+    refused = await desk.api.post(
+        f"/desktop/v1/requests/{request_id}/artifacts", headers=desk.headers,
+        json={"kind": "release-package"})
+    assert (refused.status_code, refused.json()["detail"]) == (400, NO_DECISION)
+    await desk.decision(request_id)
+    assert (await desk.view(request_id))["before_close"] == []
+    assert await desk.finish(request_id) == ["package", "fulfil", "close"]
+    assert (await desk.view(request_id))["before_close"] == []
+
+
+@pytest.mark.parametrize("damage", ["gone", "changed", "size"])
+async def test_a_release_copy_without_its_file_stops_the_package(desk, damage):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.decision(request_id)
+    (name, path), = await _copy_files(request_id)
+    good = path.read_bytes()
+    if damage == "gone":
+        path.unlink()
+    else:
+        path.write_bytes(b"x" * len(good) if damage == "changed" else good + b"x")
+    view = await desk.view(request_id)
+    assert view["before_close"] == [BAD_COPY.format(name)]
+    await desk.press(view)
+    await desk.make_file(request_id, "response")
+    refused = await desk.api.post(
+        f"/desktop/v1/requests/{request_id}/artifacts", headers=desk.headers,
+        json={"kind": "release-package"})
+    assert (refused.status_code, refused.json()["detail"]) == (400, BAD_COPY.format(name))
+    assert str(path.parent) not in refused.text
+    path.write_bytes(good)
+    assert await desk.finish(request_id) == ["package", "fulfil", "close"]
+
+
+async def test_only_the_latest_release_copy_must_have_its_file(desk):
+    request_id = await desk.request(PLAIN)
+    attachment = await desk.attach(request_id)
+    await desk.decision(request_id)
+    await desk.attach_copy(request_id, attachment)
+    (_, old), (name, new) = await _copy_files(request_id)
+    old.unlink()
+    assert (await desk.view(request_id))["before_close"] == []
+    new.unlink()
+    assert (await desk.view(request_id))["before_close"] == [BAD_COPY.format(name)]
+
+
+async def test_before_close_lists_everything_at_once(desk):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.act(request_id, "add-records-exemption-decision", {
+        "exemptionSource": "FILE-1", "exemptionKind": "Read by a person",
+        "exemptionFinding": "A name", "exemptionDecision": "redact",
+        "exemptionBasis": "Private"})
+    (name, path), = await _copy_files(request_id)
+    path.unlink()
+    assert (await desk.view(request_id))["before_close"] == [
+        "Attach a redacted copy before packaging these decisions.", BAD_COPY.format(name)]
+
+
+async def test_before_close_for_the_other_kinds(desk):
+    kept, new, own = [await desk.request(words) for words in (ASK, PLAIN, PLAIN)]
+    await desk.list_of(POLICE)
+    # Nothing is needed for "we do not keep this", a question or an acknowledgement.
+    view = await desk.view(kept)
+    assert (view["kind"], view["before_close"]) == ("not_kept", [])
+    assert (await desk.view(new))["before_close"] == []
+    assert (await desk.press(view))["before_close"] == []
+    # A decision means that something was found, so this one needs a package.
+    await desk.decision(kept)
+    view = await desk.view(kept)
+    assert (view["kind"], view["before_close"]) == ("not_kept", [NO_PAPERS])
+    # An answer from the older screen, before and after the approval.
+    await desk.act(own, "draft-records-response",
+                   {"responseDraft": "My own words", "citation": "FILE-1"})
+    for _ in range(2):
+        assert (await desk.view(own))["before_close"] == [NO_PAPERS, NO_DECISION]
+        await desk.act(own, "approve-records-response")
+
+
+async def test_before_close_names_a_file_that_nobody_read(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    await desk.press(await desk.view(request_id))
+    await desk.unread_file(request_id)
+    view = await desk.view(request_id)
+    assert (view["kind"], view["before_close"]) == (None, [answers.UNREAD_FILE])
+    await desk.decide(request_id, "needs_reading", "dismiss")
+    assert (await desk.view(request_id))["before_close"] == []
+
+
+# --- small faults from the test with the screens ------------------------------------------------
+
+
+async def test_an_acknowledgement_never_promises_a_day_that_has_passed(desk):
+    passed = "The due date has passed, so the letter does not name it."
+    today = datetime.now(ZoneInfo("America/Denver")).replace(
+        hour=23, minute=59, second=59, microsecond=0)
+    late = await desk.request(PLAIN, statutory_deadline=today - timedelta(days=1))
+    due = await desk.request(PLAIN, statutory_deadline=today)
+    await desk.list_of(POLICE)
+    view = await desk.view(late)
+    assert view["kind"] == "acknowledgement" and "We plan to answer" not in view["text"]
+    assert view["why"].endswith(passed)
+    view = await desk.view(due)
+    assert "We plan to answer by" in view["text"] and passed not in view["why"]
+    await desk.call("PUT", "/answer-texts/acknowledgement", json={"body": "Hi {name}", "version": 0})
+    assert passed not in (await desk.view(late))["why"]
+
+
+async def test_a_mark_that_went_away_is_a_changed_fact(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    view = await desk.view(request_id)
+    await desk.decide(request_id, "not_kept", "dismiss")
+    assert await desk.press(view, 409) == answers.FACTS_CHANGED
+
+
+async def test_a_letter_is_saved_with_plain_line_ends(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    view = await desk.view(request_id)
+    saved = await desk.press(view, text=view["text"].replace("\n", "\r\n"))
+    letter, = await desk.letters(request_id)
+    assert saved["text"] == view["text"] == (await stored(request_id)).response_draft
+    assert not letter.edited and letter.text_sha256 == artifacts.text_hash(view["text"])
+
+
+async def test_the_requester_never_sees_a_path_of_this_computer(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    await desk.press(await desk.view(request_id))
+    await desk.finish(request_id)
+    root = desk.root.name
+    async with session_factory() as session:
+        notices = [f"{subject} {body}" for subject, body in await session.execute(
+            text("SELECT subject, body FROM notification_log"))]
+        assert any("response ready" in notice for notice in notices)
+        assert all(root not in notice and "exports" not in notice for notice in notices)
+        req = await session.get(RecordsRequest, uuid.UUID(request_id))
+        shown = json.dumps([view.model_dump() for view in
+                            await native_public.public_state(session, req)])
+        assert root not in shown and ".md" not in shown
+        # Staff keep it.
+        assert any(root in (row.description or "") for row in await session.scalars(
+            select(RequestTimeline).where(RequestTimeline.request_id == req.id)))
 
 
 # --- migration --------------------------------------------------------------------------------
