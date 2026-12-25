@@ -54,7 +54,7 @@ from townlight_records.request_pile.queries import (
 from townlight_records.request_pile.reading import NotKept, RequestText
 from townlight_records.request_pile.service import REQUEST_DONE, ConflictError, NotFoundError
 from townlight_records.request_pile.town_time import due_day, town_zone
-from townlight_records.requests import artifacts, workflow
+from townlight_records.requests import artifacts, reuse, workflow
 from townlight_records.requests.planning_sources import validate_request
 
 # The order is the order of choice: the first kind that fits is offered.
@@ -439,6 +439,8 @@ async def _facts(
         facts.why_not["copies"] = NO_DOCUMENT
     elif len(copies) < len(facts.documents):
         facts.why_not["copies"] = COPIES_MISSING
+    elif await reuse.has_stopped_copy(session, req):
+        facts.why_not["copies"] = reuse.STOPPED
     facts.own["copies"] = {"copies": "\n".join(_copy_line(*pair) for pair in copies)}
     facts.why["copies"] = ("1 released copy is attached." if len(copies) == 1
                            else f"{len(copies)} released copies are attached.")
@@ -531,7 +533,8 @@ async def _next_step(session, req) -> str:
         return "close"
     if req.status == RequestStatus.FULFILLED:
         return "done"
-    if (not _is_approved(req) or await artifacts.copies_changed(session, req)
+    if (not _is_approved(req) or await reuse.has_stopped_copy(session, req)
+            or await artifacts.copies_changed(session, req)
             or await artifacts.received_changed(session, req)
             or await artifacts.words_changed(session, req)):
         return "approve"

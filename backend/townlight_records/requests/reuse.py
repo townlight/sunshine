@@ -54,6 +54,10 @@ SOURCE_CLOSED = (
     "Townlight does not offer it to others."
 )
 SAID_NO = "For another answer with the same file, a person said that it must not be offered."
+STOPPED = (
+    "A copy in this answer is no longer offered to others. "
+    "Attach another copy or start a new request."
+)
 WARNING = "This request may be about the person who asked."
 
 _OWN = {"my", "mine", "myself", "our", "ours", "ourselves", "mi", "mis", "mio", "mia", "mios",
@@ -188,3 +192,14 @@ async def verified_release(session, copy_id, *, for_request=None, lock=False) ->
         return None
     evidence = await session.get(RequestFileEvidence, copy.attachment_id)
     return Release(copy, req, evidence.title, answer)
+
+
+async def has_stopped_copy(session, req, *, lock=False) -> bool:
+    """A copy that this request reuses may not be offered any more. Checked again at the closing."""
+    reused = {copy.reused_from_id for _id, _title, copy in
+              await artifacts.document_copies(session, req.id)
+              if copy is not None and copy.reused_from_id is not None}
+    for copy_id in sorted(reused):
+        if await verified_release(session, copy_id, for_request=req, lock=lock) is None:
+            return True
+    return False

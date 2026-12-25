@@ -18,6 +18,7 @@ from townlight_records.request_pile.schemas import (
     AddIn,
     AnswerIn,
     AnswerTextIn,
+    AttachReleasedIn,
     CopyReuseIn,
     DueDateIn,
     ImportIn,
@@ -475,3 +476,21 @@ async def get_released_before(
 ):
     """Its own call, so the request opens at once."""
     return await _commit_call(session, released_before.released_before(session, request_id))
+
+
+@router.post("/requests/{request_id}/released-before/{copy_id}")
+async def post_released_before(
+    request: Request,
+    request_id: uuid.UUID,
+    copy_id: uuid.UUID,
+    data: AttachReleasedIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    """One press for one copy. It attaches the copy and releases nothing."""
+    return await _commit_call(
+        session, released_before.attach_released(
+            session, request_id, copy_id, data, actor=actor,
+            native_role=request.state.native_role,
+            profile_root=request.app.state.desktop_profile_root)
+    )

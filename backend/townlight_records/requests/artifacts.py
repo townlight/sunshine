@@ -357,10 +357,13 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
 
 
 async def fulfill(session, req, actor):
+    from townlight_records.requests import reuse
     from townlight_records.requests.planning_sources import validate_request
     await validate_request(session, req.id)
     workflow.ensure_active(req)
     require_current_approval(req)
+    if await reuse.has_stopped_copy(session, req, lock=True):
+        raise ValueError(reuse.STOPPED)
     if await copies_changed(session, req):
         raise ValueError(COPIES_CHANGED)
     if await received_changed(session, req):

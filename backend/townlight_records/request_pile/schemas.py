@@ -118,6 +118,15 @@ class CopyReuseIn(_Strict):
     version: int = Field(ge=0)
 
 
+class AttachReleasedIn(_Strict):
+    """The copy as one person saw it on the screen: its hash and the version of the answer."""
+
+    sha256: str = Field(pattern=_SHA256)
+    version: int = Field(ge=1)
+    # Only for a copy with blacked-out parts: the own reason of the person who attaches it.
+    reason: str = ""
+
+
 def parse_hhmm(text: str) -> time:
     parts = text.strip().split(":")
     if len(parts) != 2 or not all(part.isdigit() for part in parts):

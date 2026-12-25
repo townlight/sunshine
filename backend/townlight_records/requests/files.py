@@ -47,9 +47,7 @@ def verify_managed_file(profile_root: Path, receipt) -> Path:
     return path
 
 
-async def attach_document(session, req, actor, data, profile_root):
-    workflow.ensure_active(req)
-    path = verify_managed_file(profile_root, data.file)
+async def managed_source(session, actor):
     # Dedicated source identity is a domain source, not another file/state store.
     # Serialize its first creation across requests without a competing unique insert.
     await session.execute(text("SELECT pg_advisory_xact_lock(7265636)"))
@@ -60,6 +58,13 @@ async def attach_document(session, req, actor, data, profile_root):
                             connection_config={}, created_by=actor.user.id)
         session.add(source)
         await session.flush()
+    return source
+
+
+async def attach_document(session, req, actor, data, profile_root):
+    workflow.ensure_active(req)
+    path = verify_managed_file(profile_root, data.file)
+    source = await managed_source(session, actor)
     existing = (await session.execute(select(RequestFileEvidence, Document).join(
         RequestDocument, RequestDocument.id == RequestFileEvidence.id
     ).join(Document, RequestDocument.document_id == Document.id).where(
@@ -103,7 +108,9 @@ async def attach_release_copy(session, req, actor, attachment_id: uuid.UUID, dat
     if evidence is None or evidence.request_id != req.id:
         raise ValueError("The selected records document was not found in this request.")
     path = verify_managed_file(profile_root, data.file)
-    existing = await session.scalar(select(RequestReleaseCopy).where(RequestReleaseCopy.stored_path == str(path)))
+    # A copy that reuses a released file has the same path. Only the first copy owns it.
+    existing = await session.scalar(select(RequestReleaseCopy).where(
+        RequestReleaseCopy.stored_path == str(path), RequestReleaseCopy.reused_from_id.is_(None)))
     if existing:
         if (existing.attachment_id, existing.sha256, existing.status, existing.note, existing.added_by) != (
                 attachment_id, data.file.sha256, data.status, data.note, data.added_by or "records staff"):

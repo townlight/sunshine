@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import uuid
 from datetime import UTC, datetime
+from pathlib import Path
 
 from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -17,8 +18,12 @@ from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.document import Document
 from townlight_records.models.records_artifacts import RequestPublication
 from townlight_records.models.records_evidence import RequestExemptionDecision
-from townlight_records.models.records_files import ReleaseCopyReuse, RequestReleaseCopy
-from townlight_records.models.request import RecordsRequest, RequestDocument
+from townlight_records.models.records_files import (
+    ReleaseCopyReuse,
+    RequestFileEvidence,
+    RequestReleaseCopy,
+)
+from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_pile import RequestMark, RequestPile, RequestPileMember
 from townlight_records.models.user import User
 from townlight_records.request_pile.answers import (
@@ -36,7 +41,7 @@ from townlight_records.request_pile.queries import (
 )
 from townlight_records.request_pile.service import REQUEST_DONE, ConflictError, NotFoundError
 from townlight_records.request_pile.town_time import town_zone
-from townlight_records.requests import artifacts, reuse, workflow
+from townlight_records.requests import artifacts, files, reuse, workflow
 
 NO_COPY = "This copy was not found."
 CHOICE_CHANGED = "Someone else changed this choice. Reload and try again."
@@ -57,6 +62,13 @@ OTHER_DECISIONS = (
     "Townlight cannot tell which decision belongs to this copy. "
     "Open the earlier request to read them."
 )
+NOT_OFFERED = "This copy is no longer offered to others. Reload the page."
+FILE_CHANGED = (
+    "This released file is missing or was changed. Townlight did not attach it."
+)
+ATTACHED = "This copy is already attached to this request."
+OWN_REASON = "Write your own reason for the blacked-out parts."
+REQUEST_CHANGED = "This request changed. Reload and read it again."
 MAX_REASON = 2_000
 # The newest answered requests that one search reads, and the most copies on one screen.
 # 2,000 requests took more than five seconds.
@@ -130,6 +142,9 @@ async def _own_copy(session, req, title: str, copy: RequestReleaseCopy) -> dict:
         "needs_check": warned or (answer is not None and answer.audience == "withdrawn"),
         "can_offer": not problem, "why_not": problem or None,
         "reused": not first,
+        # A reused copy that may not be given out any more. It needs a newer copy.
+        "stopped": not first and await reuse.verified_release(
+            session, copy.id, for_request=req) is None,
         "given_to_answers": await session.scalar(
             select(func.count()).select_from(RequestReleaseCopy)
             .join(RecordsRequest, RecordsRequest.id == RequestReleaseCopy.request_id)
@@ -276,9 +291,7 @@ async def _found_in_pile(session, req) -> dict[uuid.UUID, str]:
     return found
 
 
-async def find_offers(
-    session, req, *, only: uuid.UUID | None = None
-) -> tuple[list[tuple[reuse.Release, str]], int, bool]:
+async def find_offers(session, req) -> tuple[list[tuple[reuse.Release, str]], int, bool]:
     """Every copy that may be offered for this open request now, the newest answer first.
 
     Both ways only find. `verified_release` decides, and a copy that fails it leaves no trace.
@@ -286,8 +299,6 @@ async def find_offers(
     found, looked_at, limited = await _found_by_words(session, req)
     for copy_id, why in (await _found_in_pile(session, req)).items():
         found[copy_id] = f"{why} {found[copy_id]}" if copy_id in found else why
-    if only is not None:
-        found = {copy_id: why for copy_id, why in found.items() if copy_id == only}
     order = [copy_id for copy_id, in await session.execute(
         select(RequestReleaseCopy.id)
         .join(RecordsRequest, RecordsRequest.id == RequestReleaseCopy.request_id)
@@ -367,3 +378,125 @@ async def released_before(session: AsyncSession, request_id: uuid.UUID) -> dict:
         "looked_at": looked_at, "limit_reached": limited, "why_none": why_none or None,
         "items": [await _offer_view(session, req, release, why) for release, why in offers],
     }
+
+
+# --- attach -------------------------------------------------------------------------------------
+
+
+def _read_released_file(profile_root: Path, copy: RequestReleaseCopy) -> tuple:
+    """Read the whole released file and compare size and hash. Gives its mark on the disk."""
+    seen = _file_mark(copy)
+    files.verify_managed_file(profile_root, copy)
+    return seen
+
+
+def _file_mark(copy: RequestReleaseCopy) -> tuple:
+    try:
+        found = Path(copy.stored_path).stat()
+    except OSError:
+        raise ValueError(FILE_CHANGED) from None
+    return found.st_ino, found.st_size, found.st_mtime_ns
+
+
+async def _offered(session, req, copy_id, data, *, by_words: bool, lock=False) -> reuse.Release:
+    """The copy, if it may be attached to this request at this moment, as the person saw it."""
+    problem = await _no_offer_reason(session, req)
+    if problem == REQUEST_DONE:
+        raise ConflictError(problem)
+    if problem:
+        raise ValueError(problem)
+    if await _is_attached(session, req, copy_id):
+        raise ConflictError(ATTACHED)
+    release = None
+    if by_words or copy_id in await _found_in_pile(session, req):
+        release = await reuse.verified_release(session, copy_id, for_request=req, lock=lock)
+    # One sentence for every case, also for a number that no copy has.
+    if (release is None or release.copy.sha256 != data.sha256
+            or release.answer.version != data.version):
+        raise ConflictError(NOT_OFFERED)
+    return release
+
+
+async def attach_released(
+    session: AsyncSession, request_id: uuid.UUID, copy_id: uuid.UUID, data, *, actor,
+    native_role: str, profile_root: Path,
+) -> dict:
+    """One person attaches one released copy to one open request. Releases and closes nothing.
+
+    The search and the reading of the file can take long, so they run before the locks. Under the
+    locks every rule is checked again. Lock order: pile lock, request row, reuse row, audit.
+    """
+    reason = checked_reason(data.reason)
+    req = await _request(session, request_id)
+    words = req.description
+    by_words = (not await _no_offer_reason(session, req)
+                and copy_id in (await _found_by_words(session, req))[0])
+    release = await _offered(session, req, copy_id, data, by_words=by_words)
+    redacted = release.copy.status == "redacted copy"
+    if redacted and not reason:
+        raise ValueError(OWN_REASON)
+    try:
+        seen = await asyncio.to_thread(_read_released_file, profile_root, release.copy)
+    except ValueError:
+        raise ConflictError(FILE_CHANGED) from None
+    async with _ten_second_locks(session):
+        await pile_lock(session)
+        req = await _request(session, request_id, lock=True)
+        if req.description != words:
+            raise ConflictError(REQUEST_CHANGED)
+        release = await _offered(session, req, copy_id, data, by_words=by_words, lock=True)
+        try:
+            if _file_mark(release.copy) != seen:
+                raise ConflictError(FILE_CHANGED)
+        except ValueError:
+            raise ConflictError(FILE_CHANGED) from None
+        await _add_released(session, req, release, reason if redacted else "",
+                            workflow.RecordsActor(actor, native_role))
+        return {"attached": True, "copy_id": str(copy_id), "sha256": release.copy.sha256}
+
+
+async def _add_released(session, req, release: reuse.Release, reason: str, person) -> None:
+    """The new document is the released file. Nothing of the first original is copied."""
+    first, title, basis = release.copy, release.title, same_copy_text(release)
+    number = clean(release.request.public_tracking_number) or "an earlier request"
+    origin = f"Released copy from {number}"
+    source = await files.managed_source(session, person)
+    document = Document(
+        source_id=source.id, source_path=first.stored_path, filename=first.file_name,
+        file_type=Path(first.stored_path).suffix.lstrip(".")[:50], file_hash=first.sha256,
+        file_size=first.size_bytes, display_name=title[:500], original_locked=True)
+    session.add(document)
+    await session.flush()
+    link = RequestDocument(request_id=req.id, document_id=document.id,
+                           attached_by=person.user.id, relevance_note=basis)
+    session.add(link)
+    await session.flush()
+    session.add(RequestFileEvidence(
+        id=link.id, request_id=req.id, title=title, original_path=origin, citation=basis,
+        added_by="records staff",
+        position=await workflow.next_position(session, RequestFileEvidence, req.id)))
+    await session.flush()
+    copy = RequestReleaseCopy(
+        request_id=req.id, attachment_id=link.id, original_path=origin,
+        stored_path=first.stored_path, file_name=first.file_name, sha256=first.sha256,
+        size_bytes=first.size_bytes, status=first.status, note=basis, added_by="records staff",
+        actor_id=person.user.id, reused_from_id=first.id,
+        position=await workflow.next_position(session, RequestReleaseCopy, req.id))
+    session.add(copy)
+    await session.flush()
+    await workflow.record_progress(
+        session, req, person, action="add-records-release-copy", status="release copy attached",
+        canonical_status=RequestStatus.IN_REVIEW, timeline_action="release copy attached",
+        timeline_note=f"{first.status} attached for {title}. {basis}; sha256 {first.sha256}.",
+        public_label="Release copy prepared",
+        public_summary="A release-ready or redacted copy was prepared for this request.",
+        audit_note=f"Attached {first.status} for {title}. {basis}; sha256 {first.sha256}.")
+    await workflow.record_exemption_decision(
+        session, req, person, source=title, kind="Released before",
+        finding=f"The same file as in {number}", decision="redact" if reason else "release",
+        basis=reason or basis, reviewer=clean(person.user.full_name or person.user.email))
+    await _audit(
+        session, "released-copy-attach", req.id, person.user, person.role,
+        "Attached a copy that was released before.", copy_id=str(copy.id),
+        first_copy_id=str(first.id), first_request_id=str(release.request.id),
+        sha256=first.sha256)

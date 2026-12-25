@@ -5,10 +5,12 @@ All names, places and files are made up.
 """
 
 import asyncio
+import hashlib
 import json
 import time
 import uuid
 from datetime import UTC, date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -18,18 +20,24 @@ from sqlalchemy import func, select
 from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
 from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
-from tests.test_request_answers import Desk, _alembic, everything, stored
+from tests.test_request_answers import Desk, _alembic, _waiting, everything, stored
 from tests.test_townlight_core_migration_gates import _ephemeral_db_sync_url
 from tests.test_townlight_core_migration_gates import fresh_db as fresh_db  # noqa: PLC0414
 from townlight_records.audit.logger import verify_chain
+from townlight_records.database import get_async_session
 from townlight_records.models.audit import AuditLog
-from townlight_records.models.records_files import ReleaseCopyReuse
-from townlight_records.models.request import RecordsRequest, RequestStatus
+from townlight_records.models.document import Document
+from townlight_records.models.records_artifacts import RequestArtifact
+from townlight_records.models.records_evidence import RequestExemptionDecision
+from townlight_records.models.records_files import ReleaseCopyReuse, RequestReleaseCopy
+from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_pile import RequestMark
-from townlight_records.request_pile import answers, released_before
+from townlight_records.models.user import User
+from townlight_records.request_pile import answers, released_before, service
 from townlight_records.request_pile.grouping import same_requests, suggest_piles
 from townlight_records.request_pile.reading import RequestText
-from townlight_records.requests import reuse
+from townlight_records.request_pile.schemas import AttachReleasedIn, CopyReuseIn
+from townlight_records.requests import artifacts, reuse, workflow
 
 PLAN = "Please send the 2020 road plan for Alder Street."
 MINE = "Please send my personnel file from 2020."
@@ -71,6 +79,20 @@ class Office(Desk):
 
     async def before(self, request_id, expected=200):
         return await self.call("GET", f"/requests/{request_id}/released-before", expected)
+
+    async def take(self, request_id, offer, expected=200, **changes):
+        """Press "Attach this copy"."""
+        return await self.call(
+            "POST", f"/requests/{request_id}/released-before/{offer['copy_id']}", expected, json={
+                "sha256": offer["sha256"], "version": offer["version"], "reason": "", **changes})
+
+    async def reused(self, title="Road plan", **changes):
+        """An answered request, its shared copy, and a new request that holds the copy too."""
+        first, item = await self.shared(title=title, **changes)
+        new = await self.request(name="Cy Quill")
+        offer, = (await self.before(new))["items"]
+        await self.take(new, offer, reason="Own reason")
+        return first, item, new
 
     async def shared(self, words=PLAN, title="Road plan", **changes):
         """An answered request, and a person said that anyone may have its copy."""
@@ -602,6 +624,470 @@ def test_the_largest_search_takes_at_most_five_seconds():
     elapsed = time.perf_counter() - started
     print(f"one against {len(items) - 1}: {elapsed:.2f} s, {len(found)} found")
     assert elapsed < 5.0, elapsed
+
+
+# --- attach -------------------------------------------------------------------------------------
+
+EVERY_TABLE = """SELECT table_name FROM information_schema.tables
+    WHERE table_schema = 'public' AND table_type = 'BASE TABLE' ORDER BY table_name"""
+
+
+async def every_row():
+    """Every row of every table of the database."""
+    async with session_factory() as session:
+        tables = list(await session.scalars(sa.text(EVERY_TABLE)))
+        return {table: {str(tuple(row)) for row in await session.execute(
+            sa.text(f'SELECT * FROM "{table}"'))} for table in tables}
+
+
+async def rows_of_the_town():
+    """Every row but the audit log, because every call to the server is logged there."""
+    return {table: rows for table, rows in (await every_row()).items() if table != "audit_log"}
+
+
+async def original_of(request_id):
+    async with session_factory() as session:
+        return (await session.execute(sa.text(
+            "SELECT d.file_hash, d.source_path, d.filename, e.original_path, c.original_path"
+            " FROM request_documents l JOIN documents d ON d.id = l.document_id"
+            " JOIN request_file_evidence e ON e.id = l.id"
+            " JOIN request_release_copies c ON c.attachment_id = l.id WHERE l.request_id = :r"),
+            {"r": uuid.UUID(request_id)})).one()
+
+
+async def released_file(copy_id):
+    async with session_factory() as session:
+        return Path((await session.get(RequestReleaseCopy, uuid.UUID(copy_id))).stored_path)
+
+
+async def test_marks_05_08_09_the_released_copy_goes_through_to_the_answer(office):
+    first, item = await office.shared()
+    original = await original_of(first)
+    new = await office.request(name="Cy Quill")
+    offer, = (await office.before(new))["items"]
+    before = await every_row()
+    assert await office.take(new, offer) == {
+        "attached": True, "copy_id": item["copy_id"], "sha256": item["sha256"]}
+
+    now = await stored(new)
+    # Attaching releases and closes nothing, and approves nothing.
+    assert (now.status, now.approved_at, now.fulfilled_at, now.closed_at) == (
+        RequestStatus.IN_REVIEW, None, None, None)
+    copy, = await office.copies(new)
+    assert [copy[key] for key in ("sha256", "size_bytes", "file_name", "status", "title")] == [
+        item[key] for key in ("sha256", "size_bytes", "file_name", "status", "title")]
+    # Who may have it is asked at the first copy only.
+    assert (copy["reused"], copy["stopped"], copy["can_offer"], copy["why_not"]) == (
+        True, False, False, reuse.MADE_ELSEWHERE)
+    assert await office.say(new, "requester_only", 422, copy=copy) == reuse.MADE_ELSEWHERE
+
+    assert (await office.view(new))["kind"] == "copies"
+    await office.press(await office.view(new))
+    assert await office.finish(new) == ["export", "package", "fulfil", "close"]
+    assert (await stored(new)).fulfilled_at is not None
+
+    after = await every_row()
+    added = {table: rows - before[table] for table, rows in after.items()}
+    async with session_factory() as session:
+        assert str(tuple((await session.execute(sa.text(
+            "SELECT * FROM records_requests WHERE id = :r"), {"r": uuid.UUID(first)})).one())
+        ) in before["records_requests"]
+    # No row of another request changed or went away.
+    for table in ("documents", "request_documents", "request_file_evidence", "request_artifacts",
+                  "request_release_copies", "request_exemption_decisions", "release_copy_reuse",
+                  "request_publications", "request_letters"):
+        assert before[table] <= after[table], table
+    # Nothing of the original is in a new row: no hash, no path, no name.
+    everywhere = json.dumps({table: sorted(rows) for table, rows in added.items()})
+    for value in original:
+        assert value not in everywhere, value
+        assert json.dumps(value)[1:-1] not in everywhere, value
+    assert item["sha256"] in everywhere
+    async with session_factory() as session:
+        decisions = list(await session.scalars(select(RequestExemptionDecision).where(
+            RequestExemptionDecision.request_id == uuid.UUID(new))))
+        package = await session.scalar(select(RequestArtifact).where(
+            RequestArtifact.request_id == uuid.UUID(new),
+            RequestArtifact.kind == "release-package"))
+        rows = (await session.execute(select(Document).join(
+            RequestDocument, RequestDocument.document_id == Document.id).where(
+            RequestDocument.request_id == uuid.UUID(new)))).scalars().all()
+    decision, = decisions
+    assert (decision.decision, decision.basis, decision.reviewer_label, decision.actor_id) == (
+        "release", f"Same copy as released in {offer['number']}", "Synthetic Records Officer",
+        office.actor_id)
+    assert item["sha256"] in package.content
+    document, = rows
+    assert (document.file_hash, document.metadata_ or None, document.department_id) == (
+        item["sha256"], None, None)
+    entry, = await audit_entries("released-copy-attach")
+    assert (entry.details["first_copy_id"], entry.details["first_request_id"],
+            entry.details["sha256"], entry.resource_id) == (
+        item["copy_id"], first, item["sha256"], new)
+    assert (await office.copies(first))[0]["given_to_answers"] == 1
+
+
+async def test_mark_05_no_route_gives_the_original_or_a_path_away(office):
+    first, item, new = await office.reused()
+    original = await original_of(first)
+    stored_path = str(await released_file(item["copy_id"]))
+    for path in (f"/requests/{new}/answer", f"/requests/{new}/copies", f"/requests/{new}",
+                 f"/requests/{new}/released-before", f"/requests/{first}/copies"):
+        body = json.dumps(await office.call("GET", path))
+        for value in (*original, stored_path):
+            assert json.dumps(value)[1:-1] not in body, (path, value)
+    view = await office.api.get(f"/desktop/v1/requests/{new}", headers=office.headers)
+    assert view.status_code == 200, view.text
+    for value in original:
+        assert json.dumps(value)[1:-1] not in view.text, value
+
+
+@pytest.mark.parametrize("damage", ["byte", "gone", "longer"])
+async def test_mark_06_a_changed_file_is_not_attached(office, damage):
+    _first, item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    path = await released_file(item["copy_id"])
+    contents = path.read_bytes()
+    if damage == "gone":
+        path.unlink()
+    else:
+        path.write_bytes(contents + b"x" if damage == "longer"
+                         else bytes([contents[0] ^ 1]) + contents[1:])
+    before = await rows_of_the_town()
+    assert await office.take(new, offer, 409) == released_before.FILE_CHANGED
+    assert await rows_of_the_town() == before
+    path.write_bytes(contents)
+    await office.take(new, offer)
+
+
+async def test_mark_06_a_file_that_changes_during_the_attach_is_not_attached(office, monkeypatch):
+    _first, item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    path, read = await released_file(item["copy_id"]), released_before._read_released_file
+
+    def read_then_change(*args):
+        seen = read(*args)
+        path.write_bytes(b"changed after the check")
+        return seen
+
+    monkeypatch.setattr(released_before, "_read_released_file", read_then_change)
+    before = await rows_of_the_town()
+    assert await office.take(new, offer, 409) == released_before.FILE_CHANGED
+    assert await rows_of_the_town() == before
+
+
+async def test_mark_07_a_redacted_copy_needs_the_own_reason(office):
+    first = await office.answered(status="redacted copy")
+    await office.say(first)
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    assert (offer["status"], offer["new_basis"]) == ("redacted copy", "")
+    assert offer["decisions"][0]["basis"] == "Open record"
+    before = await rows_of_the_town()
+    for reason in ("", "  \n "):
+        assert await office.take(new, offer, 422, reason=reason) == released_before.OWN_REASON
+    assert await rows_of_the_town() == before
+    await office.take(new, offer, reason=" The phone number is private. ")
+    async with session_factory() as session:
+        decision, = list(await session.scalars(select(RequestExemptionDecision).where(
+            RequestExemptionDecision.request_id == uuid.UUID(new))))
+    assert (decision.decision, decision.basis) == ("redact", "The phone number is private.")
+
+
+async def test_a_copy_that_is_not_offered_gives_one_answer_only(office):
+    first, item = await office.shared()
+    other = await office.answered("Please send the 2021 bridge plan.", "Bridge plan")
+    unanswered, = await office.copies(other)
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    await office.say(other)
+    fits_no_words = (await office.copies(other))[0]
+    before = await rows_of_the_town()
+    for wrong in ({**offer, "copy_id": str(uuid.uuid4())}, {**offer, "sha256": "a" * 64},
+                  {**offer, "version": 2}, {**unanswered, "version": 1}, fits_no_words):
+        assert await office.take(new, wrong, 409) == released_before.NOT_OFFERED
+    assert await rows_of_the_town() == before
+    await office.say(first, "requester_only")
+    changed = (await office.copies(first))[0]
+    for wrong in (offer, changed):
+        assert await office.take(new, wrong, 409) == released_before.NOT_OFFERED
+    await office.say(first)
+    # The person must see the newest answer first.
+    assert await office.take(new, offer, 409) == released_before.NOT_OFFERED
+    assert item["copy_id"] == offer["copy_id"]
+    await office.take(str(uuid.uuid4()), offer, 404)
+    assert await office.take(other, offer, 409) == "This request is already answered or closed."
+
+
+async def test_mark_04_my_words_stop_the_attach_too(office):
+    first, _item = await office.shared()
+    offer, = (await office.before(await office.request()))["items"]
+    new = await office.request("Please send my 2020 road plan for Alder Street.")
+    await office.pile(first, new)
+    assert await office.take(new, offer, 422) == released_before.ABOUT_SELF
+
+
+async def test_mark_16_attaching_twice_gives_one_copy(office):
+    _first, _item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    url = f"/desktop/v1/request-pile/requests/{new}/released-before/{offer['copy_id']}"
+    results = await asyncio.gather(*(office.api.post(url, headers=office.headers, json={
+        "sha256": offer["sha256"], "version": 1, "reason": ""}) for _ in range(2)))
+    assert sorted(result.status_code for result in results) == [200, 409]
+    assert await office.take(new, offer, 409) == released_before.ATTACHED
+    assert (await office.before(new))["items"][0]["attached"] is True
+    async with session_factory() as session:
+        for table in ("request_documents", "request_release_copies", "request_file_evidence",
+                      "request_exemption_decisions"):
+            assert await session.scalar(sa.text(
+                f"SELECT count(*) FROM {table} WHERE request_id = :r"),
+                {"r": uuid.UUID(new)}) == 1, table
+
+
+async def test_the_same_copy_goes_to_two_requests(office):
+    first, _item, one = await office.reused()
+    two = await office.request(name="Di Quill")
+    offer, = (await office.before(two))["items"]
+    await office.take(two, offer)
+    for request_id in (one, two):
+        await office.press(await office.view(request_id))
+        await office.finish(request_id)
+    item, = await office.copies(first)
+    assert item["given_to_answers"] == 2
+    # A third request finds the first copy only, once.
+    offer, = (await office.before(await office.request()))["items"]
+    assert offer["copy_id"] == item["copy_id"]
+
+
+# --- closing with a reused copy -----------------------------------------------------------------
+
+
+async def ready(office, request_id):
+    """Approve, and make the files. The next step is the closing."""
+    await office.press(await office.view(request_id))
+    for kind in ("response", "release-package"):
+        await office.make_file(request_id, kind)
+
+
+async def test_mark_10_a_withdrawn_copy_stops_the_closing(office):
+    first, _item, new = await office.reused()
+    await ready(office, new)
+    assert (await office.view(new))["next_step"] == "fulfil"
+    await office.say(first, "withdrawn", reason="The map was wrong")
+    assert (await office.view(new))["next_step"] == "approve"
+    copy, = await office.copies(new)
+    assert copy["stopped"] is True
+    before = await everything()
+    refused = await office.act(new, "fulfill-records-request", expected=400)
+    assert reuse.STOPPED in json.dumps(refused) and "map was wrong" not in json.dumps(refused)
+    assert await everything() == before
+    assert (await stored(new)).fulfilled_at is None
+    # A newer copy for the same document opens the way again.
+    async with session_factory() as session:
+        attachment = await session.scalar(select(RequestDocument.id).where(
+            RequestDocument.request_id == uuid.UUID(new)))
+    await office.attach_copy(new, attachment)
+    await office.press(await office.view(new))
+    await office.finish(new)
+    assert (await stored(new)).fulfilled_at is not None
+
+
+async def test_mark_10_no_letter_for_a_copy_that_is_not_offered_any_more(office):
+    first, _item, new = await office.reused()
+    view = await office.view(new)
+    assert view["kind"] == "copies"
+    await office.say(first, "requester_only")
+    now = await office.view(new)
+    assert (now["kind"], now["why"], now["kinds"][0]) == (None, reuse.STOPPED, {
+        "kind": "copies", "can_use": False, "why_not": reuse.STOPPED})
+    assert await office.press(view, 422) == reuse.STOPPED
+    assert (await stored(new)).approved_at is None and await office.letters(new) == []
+
+
+async def test_mark_11_a_withdrawn_first_copy_stops_a_reuse_of_a_reuse(office):
+    first, item, second = await office.reused()
+    await office.press(await office.view(second))
+    await office.finish(second)
+    third = await office.request("The drawings of the works near the school, please.")
+    await office.pile(second, third)
+    offer, = (await office.before(third))["items"]
+    assert (offer["copy_id"], offer["number"]) == (
+        item["copy_id"], (await stored(first)).public_tracking_number)
+    await office.take(third, offer)
+    async with session_factory() as session:
+        reused = set(await session.scalars(select(RequestReleaseCopy.reused_from_id).where(
+            RequestReleaseCopy.reused_from_id.is_not(None))))
+    assert reused == {uuid.UUID(item["copy_id"])}
+    await ready(office, third)
+    fourth = await office.request("The drawings of the works near the school, please.")
+    await office.pile(second, third, fourth)
+    assert len((await office.before(fourth))["items"]) == 1
+    await office.say(first, "withdrawn", reason="Wrong")
+    assert (await office.before(fourth))["items"] == []
+    assert reuse.STOPPED in json.dumps(
+        await office.act(third, "fulfill-records-request", expected=400))
+    # The answer that is already out stays as it is.
+    assert (await stored(second)).fulfilled_at is not None
+
+
+async def test_the_rules_of_build_1_hold_for_a_reused_copy(office):
+    _first, _item, new = await office.reused()
+    await ready(office, new)
+    # Another copy after the approval: the letter no longer fits.
+    await office.attach(new, "Second plan")
+    await office.act(new, "fulfill-records-request", expected=400)
+    await office.press(await office.view(new))
+    await office.finish(new)
+    assert (await stored(new)).fulfilled_at is not None
+
+
+async def test_mark_14_a_source_that_closes_stops_offer_attach_and_closing(office):
+    words = "Made-up planning item"
+    digest = hashlib.sha256(words.encode()).hexdigest()
+    item = {"source_id": "PLAN-1", "text": words, "sha256": digest, "visibility": "public"}
+
+    def provider(source_id):
+        return [item]
+
+    async def session_with_source():
+        async with session_factory() as session:
+            session.info["planning_source_provider"] = provider
+            yield session
+
+    # The route that closes a request takes the source from the app, the others from the session.
+    office.app.state.desktop_planning_sources = provider
+    office.app.dependency_overrides[get_async_session] = session_with_source
+    first, _copy = await office.shared()
+    await change("UPDATE documents SET file_hash = :sha, metadata = CAST(:data AS jsonb) WHERE id IN"
+                 " (SELECT document_id FROM request_documents WHERE request_id = :r)",
+                 r=uuid.UUID(first), sha=digest, data=json.dumps(
+                     {"planning_source": {"source_id": "PLAN-1", "sha256": digest}}))
+    new, late = await office.request(), await office.request()
+    offer, = (await office.before(new))["items"]
+    await office.take(new, offer)
+    await ready(office, new)
+    # The new document has no source data. Only the check of the first one can stop it.
+    item["visibility"] = "restricted"
+    assert (await office.before(late))["items"] == []
+    assert await office.take(late, offer, 409) == released_before.NOT_OFFERED
+    assert (await office.copies(first))[0]["why_not"] == reuse.SOURCE_CLOSED
+    assert reuse.STOPPED in json.dumps(
+        await office.act(new, "fulfill-records-request", expected=400))
+    item["visibility"] = "public"
+    await office.act(new, "fulfill-records-request")
+
+
+# --- two sessions at the same moment ------------------------------------------------------------
+
+
+def _said(audience, version=1, **changes):
+    return CopyReuseIn(audience=audience, reason="Wrong", checked=True, version=version, **changes)
+
+
+async def _withdraw(session, office, first, item):
+    return await released_before.set_reuse(
+        session, uuid.UUID(first), uuid.UUID(item["copy_id"]), _said("withdrawn"),
+        actor=await session.get(User, office.actor_id), native_role="records-staff")
+
+
+async def _attach(session, office, new, offer):
+    return await released_before.attach_released(
+        session, uuid.UUID(new), uuid.UUID(offer["copy_id"]),
+        AttachReleasedIn(sha256=offer["sha256"], version=offer["version"]),
+        actor=await session.get(User, office.actor_id), native_role="records-staff",
+        profile_root=office.app.state.desktop_profile_root)
+
+
+async def test_a_withdrawal_before_the_attach_wins(office):
+    first, item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    async with session_factory() as one, session_factory() as two:
+        await _withdraw(one, office, first, item)
+        # The second session still sees "anyone" when it starts, and waits.
+        task = asyncio.create_task(_attach(two, office, new, offer))
+        await _waiting("advisory")
+        await one.commit()
+        with pytest.raises(service.ConflictError, match="no longer offered"):
+            await task
+        await two.rollback()
+    assert await office.copies(new) == []
+
+
+async def test_an_attach_before_the_withdrawal_is_stopped_at_the_closing(office):
+    first, item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    async with session_factory() as one, session_factory() as two:
+        await _attach(one, office, new, offer)
+        task = asyncio.create_task(_withdraw(two, office, first, item))
+        await _waiting("advisory")
+        await one.commit()
+        assert (await task)["audience"] == "withdrawn"
+        await two.commit()
+    now = await office.view(new)
+    assert (now["why"], now["next_step"]) == (reuse.STOPPED, "approve")
+
+
+async def _fulfil(session, office, new):
+    req = await session.get(RecordsRequest, uuid.UUID(new), with_for_update=True)
+    actor = workflow.RecordsActor(await session.get(User, office.actor_id), "records-staff")
+    return await artifacts.fulfill(session, req, actor)
+
+
+async def test_a_withdrawal_waits_for_a_closing_that_came_first(office):
+    first, item, new = await office.reused()
+    await ready(office, new)
+    async with session_factory() as one, session_factory() as two:
+        await _fulfil(one, office, new)
+        # The closing holds the answer row, so the withdrawal cannot pass it.
+        task = asyncio.create_task(_withdraw(two, office, first, item))
+        await _waiting("transactionid")
+        await one.commit()
+        assert (await task)["given_to_answers"] == 1
+        await two.commit()
+    assert (await stored(new)).fulfilled_at is not None
+
+
+async def test_a_closing_waits_for_a_withdrawal_that_came_first(office):
+    first, item, new = await office.reused()
+    await ready(office, new)
+    async with session_factory() as one, session_factory() as two:
+        await _withdraw(one, office, first, item)
+        task = asyncio.create_task(_fulfil(two, office, new))
+        await _waiting("transactionid")
+        await one.commit()
+        with pytest.raises(ValueError, match="no longer offered"):
+            await task
+        await two.rollback()
+    assert (await stored(new)).fulfilled_at is None
+
+
+async def test_the_locks_of_an_attach_are_taken_in_order(office):
+    _first, _item = await office.shared()
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    seen = []
+    async with session_factory() as session:
+        connection = await session.connection()
+
+        @sa.event.listens_for(connection.sync_connection, "before_cursor_execute")
+        def watch(_conn, _cursor, statement, parameters, _context, _many):
+            if "pg_advisory_xact_lock(7265636)" in statement:
+                seen.append("source")
+            elif "pg_advisory_xact_lock" in statement:
+                seen.append("pile" if "1346985029" in str(parameters) else "audit")
+            elif "FROM records_requests" in statement and "FOR UPDATE" in statement:
+                seen.append("request")
+            elif "FROM release_copy_reuse" in statement and "FOR SHARE" in statement:
+                seen.append("reuse")
+
+        await _attach(session, office, new, offer)
+        await session.rollback()
+    assert list(dict.fromkeys(seen)) == ["pile", "request", "reuse", "source", "audit"]
 
 
 # --- the list of answered requests --------------------------------------------------------------
