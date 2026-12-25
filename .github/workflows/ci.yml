@@ -418,8 +418,8 @@ jobs:
 
   # -------------------------------------------------------------------------
   # Frontend — vitest and production build on native Node.
-  # Vite 6 requires Node 20+. No engines field is declared in package.json,
-  # so the version is pinned here to match local-dev expectations.
+  # frontend/package.json declares the supported Node versions in "engines"
+  # (^20.19.0 || >=22.12.0). This job runs on Node 22.
   # -------------------------------------------------------------------------
   frontend:
     needs: changes
@@ -436,7 +436,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Set up Node 22
-        # Matches the declared prerequisite in CONTRIBUTING.md ("Node.js 22+").
+        # Matches the declared prerequisite in CONTRIBUTING.md ("Node.js 22.12+").
         uses: actions/setup-node@v7
         with:
           node-version: '22'

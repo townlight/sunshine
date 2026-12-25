@@ -10,7 +10,7 @@ Thank you for your interest in contributing to Townlight Records. This project h
 
 - **Docker Desktop** (Windows, macOS) or **Docker Engine** (Linux)
 - **Python 3.12+** (for running tests locally)
-- **Node.js 22+** (for frontend development)
+- **Node.js 22.12+** (for frontend development)
 - **Git**
 
 ### Getting Started
