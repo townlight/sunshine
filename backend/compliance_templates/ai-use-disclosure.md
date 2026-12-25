@@ -8,7 +8,7 @@
 > **Drafting note. Delete this note before you publish.**
 >
 > - The features depend on the version your city runs. Delete each line about a feature your city does not have or does not use. For example, the Records screen of the Townlight Windows app has no AI search, no AI summary and no exemption scan. It does have a "Generate Local AI Draft" button on the city's main computer.
-> - Townlight Records has no setting that turns AI off for one request. The Records web server has no single setting that turns all AI off. In the Windows app, the city can choose "Continue without local AI" during setup.
+> - Townlight Records has no setting that turns AI off for one request. The Records web server has no single setting that turns all AI off. In the Windows app, the city can choose "Continue without local AI" during setup. This is not a lock: local AI can still be set up later.
 > - On the Records web server, search always uses a local AI model to compare meanings, and "Generate" for a response letter always tries the local AI model first. The AI summary of search results runs only when staff tick the box for it. The exemption scan, its extra AI pass and the review of each flag work only through the API; the web pages have no buttons for them. The web server also uses a local AI model on each document when it is added, to make it searchable by meaning.
 > - If your version has the request pile, the local AI that looks for repeat requests is off until a Townlight administrator turns it on. That switch is for the whole city, not for one request.
 > - Ask your IT staff to confirm that the model address (`OLLAMA_BASE_URL`) is a computer that {{CITY_NAME}} controls.
@@ -24,7 +24,7 @@
 - **Document search and retrieval:** Assists staff in locating responsive documents across municipal repositories by comparing the words and the meaning of a search with indexed records. If staff ask for it, it also writes a short summary of the results.
 - **Reading scanned documents:** Uses a local AI model to turn scanned pages and images into text that can be searched.
 - **Exemption identification:** Flags text that may be subject to an exemption (e.g., personally identifiable information, attorney-client privilege, law enforcement sensitive data). Pattern rules do this. Staff can also ask for an extra pass by the local AI model.
-- **Response drafting:** Generates a draft response letter from the request and the list of attached documents. In the Windows app, the draft also uses the requester's name, the deadline, the fee estimate, the messages about the request, and the notes, sources and exemption decisions that staff recorded. Staff review and edit every draft before release.
+- **Response drafting:** Generates a draft response letter from the request, the requester's name and the list of attached documents. In the Windows app, the draft also uses the deadline, the fee estimate, the messages about the request, and the notes, sources and exemption decisions that staff recorded. Staff review and edit every draft before release.
 - **Repeat requests (only if the request pile is installed and an administrator turned on its local AI):** Suggests which requests ask for the same records. Staff confirm or dismiss each suggestion.
 
 Townlight Records also estimates fees. This is simple arithmetic on the quantities, prices or amounts that staff enter. It does not use AI.

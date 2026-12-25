@@ -34,7 +34,7 @@ Townlight Records does not use:
 - Cloud-hosted application platforms (e.g., Heroku, Vercel, Azure App Service)
 - Cloud-hosted search or analytics services
 
-All application components — the web server, database, AI models, document storage, and search indices — run on locally hosted infrastructure described in Section 3 below. The fonts of the web pages are the one exception (see Section 1.3).
+All application components — the web server, database, AI models, document storage, and search indices — run on locally hosted infrastructure described in Section 3 below. There are two exceptions, and both load only page files, not city data: the fonts of the web pages (see Section 1.3), and the technical API help pages (`/docs` and `/redoc`), which load scripts from a public content network.
 
 ### 1.3 No Telemetry
 
@@ -75,7 +75,7 @@ All artificial intelligence and machine learning models used by Townlight Record
 | Requester contact info | Local PostgreSQL database | {{ENCRYPTION_AT_REST}} | Role-based; staff credentials |
 | AI model weights | Local file system | N/A (non-sensitive) | OS-level file permissions |
 | Application logs | Local file system | {{ENCRYPTION_AT_REST}} | IT administrator access |
-| Audit trail | Local PostgreSQL database | {{ENCRYPTION_AT_REST}} | Full log: administrators only. Staff can see the change history of exemption rules and, in the Windows app, may see short entries about requests. |
+| Audit trail | Local PostgreSQL database. On the Records web server, entries older than the set number of days are moved to archive files on the local file system. | {{ENCRYPTION_AT_REST}} | Full log: administrators only. Staff can see the change history of exemption rules and, in the Windows app, may see short entries about requests. Archive files: IT administrator access. |
 | Backups | {{BACKUP_LOCATION}} | {{BACKUP_ENCRYPTION}} | IT administrator access |
 
 ## 3. Hardware Specifications

@@ -51,12 +51,12 @@ The following table documents every decision point where Townlight Records produ
 | Repeat requests (only if the request pile is installed and an administrator turned on its local AI) | Suggests which requests ask for the same records | Staff confirms or dismisses each suggestion | Yes — an administrator can turn this AI off for the whole city |
 | Exemption identification | Flags text that may be exempt, with a category (pattern rules, plus an AI pass if staff ask for it) | Staff evaluates each suggestion against the actual document and statute | Yes — staff can reject all suggestions |
 | Redaction | Not involved | Staff makes every redaction | N/A — AI is excluded |
-| Response letter drafting | Generates draft response text from the request and the list of attached documents (in the Windows app, also from staff notes and exemption decisions) | Staff reviews, edits, and approves all language before sending | Yes — staff can replace the whole draft with their own text |
+| Response letter drafting | Generates draft response text from the request, the requester's name and the list of attached documents (in the Windows app, also from the deadline, the fee estimate, messages, staff notes and exemption decisions) | Staff reviews, edits, and approves all language before sending | Yes — staff can replace the whole draft with their own text |
 | Fee calculation | Not involved (arithmetic on amounts that staff enter) | Staff reviews and approves final fee amounts | N/A — no AI is used |
 | Request denial | Not involved | Authorized staff or city attorney makes all denial decisions | N/A — AI is excluded |
 | Appeal processing | Not involved | Staff and/or city attorney handle all appeal determinations | N/A — AI is excluded |
 
-**How review works:** Exemption flags wait for a staff member to accept or reject them. Response letters are saved as drafts, and Townlight Records does not send them. On the Records web server, only a reviewer or administrator can approve a letter, but the software does not check that every flag was reviewed, or that the letter was approved, before it is marked as sent. In the Windows app, a response cannot be exported or marked fulfilled until staff approve its exact text, and any later change to the text cancels the approval. For the web server, {{CITY_NAME}} makes this check part of its own procedure.
+**How review works:** Exemption flags wait for a staff member to accept or reject them. Response letters are saved as drafts, and Townlight Records does not send them. On the Records web server, only a reviewer or administrator can approve a letter, but the software does not check that every flag was reviewed, or that the letter was approved, before it is marked as sent. On the web server, a letter stays marked as approved even if staff change its text afterwards. In the Windows app, "Export Response" and "Mark Fulfilled" work only after staff approve the exact text, and any later change to the text cancels the approval. "Build Release Package" does not need approval, and its file contains the current draft. Staff must not send that file to a requester before the response is approved. {{CITY_NAME}} makes the checks that the software does not make part of its own procedure.
 
 ## 3. Data Governance
 
@@ -121,7 +121,7 @@ The following table documents every decision point where Townlight Records produ
 
 ### 5.4 Audit Trail
 
-- Townlight Records keeps an audit log of searches, exemption scans, staff decisions on exemption flags, response letter drafts and changes, and request status changes. The log records that a scan or draft was made; the flags and drafts are stored with the request. Exporting search results through the API is not logged.
+- Townlight Records keeps an audit log of searches, exemption scans, staff decisions on exemption flags, response letter drafts and changes, and request status changes. The log records that a scan or draft was made; the flags and drafts are stored with the request. On the Records web server, exporting search results to a CSV file (the "Export CSV" button on the Search page) is not logged.
 - The Records web server deletes audit entries after a set number of days (`AUDIT_RETENTION_DAYS`, 1,095 unless changed). It first saves an archive file, but that file does not include the details of each entry. {{CITY_NAME}} sets this number to match its records retention schedule.
 - Logs are available for internal audit, legal review, or public records requests as applicable.
 

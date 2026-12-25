@@ -32,7 +32,7 @@ This disclosure paragraph **must** be included in a response letter when any of 
 
 ### Edge Cases
 
-- **Partial AI use:** If AI was used for any substantive step (search, reading scans, exemption flags, or drafting), include the disclosure even if other steps were performed manually.
+- **Partial AI use:** If AI was used for any substantive step (search, reading scans, exemption flags from the extra AI pass, or drafting), include the disclosure even if other steps were performed manually.
 - **AI suggestions rejected:** If staff reviewed AI suggestions but rejected all of them and proceeded manually, disclosure is still recommended for transparency but may be noted as: "Townlight Records was consulted during processing; however, all responsive documents, exemptions, and redactions were determined independently by staff."
 - **Batch processing:** When responding to multiple requests in a batch where AI was used, include the disclosure in each individual response letter.
 
