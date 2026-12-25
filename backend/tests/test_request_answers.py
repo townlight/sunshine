@@ -539,20 +539,24 @@ async def test_the_true_close_needs_the_tick(desk):
     assert refused["detail"].startswith("Build the release package")
 
 
-async def _new_words(request_id, words):
-    """As the web app does: PATCH /requests/{id} with a new description."""
-    async with session_factory() as session:
-        req = await session.get(RecordsRequest, uuid.UUID(request_id))
-        req.description = words
-        await session.commit()
+@pytest.fixture
+def new_words(client, admin_token):
+    """The web app changes the words of a request."""
+    async def change(request_id, words):
+        done = await client.patch(
+            f"/requests/{request_id}", headers={"Authorization": f"Bearer {admin_token}"},
+            json={"description": words, "expected_version": (await stored(request_id)).version})
+        assert done.status_code == 200, done.text
+        assert (await stored(request_id)).description == words
+    return change
 
 
-async def test_new_words_after_the_approval_stop_the_close_without_a_package(desk):
+async def test_new_words_after_the_approval_stop_the_close_without_a_package(desk, new_words):
     request_id = await _part_request(desk, ASK)
     await desk.press(await desk.view(request_id))
     await desk.make_file(request_id, "response")
     assert (await desk.view(request_id))["next_step"] == "fulfil"
-    await _new_words(request_id, ASK + " And the drone logs.")
+    await new_words(request_id, ASK + " And the drone logs.")
     view = await desk.view(request_id)
     assert (view["kind"], view["next_step"]) == ("not_kept", "approve")
     assert view["why"].endswith("The words of the request changed after the letter was approved. "
@@ -561,20 +565,60 @@ async def test_new_words_after_the_approval_stop_the_close_without_a_package(des
     assert refused["detail"] == answers.FACTS_CHANGED
     assert (await stored(request_id)).fulfilled_at is None
     # The approval counts again for the same words, and a new one counts for the new words.
-    await _new_words(request_id, ASK)
+    await new_words(request_id, ASK)
     assert (await desk.view(request_id))["next_step"] == "fulfil"
-    await _new_words(request_id, ASK + " And the drone logs.")
+    await new_words(request_id, ASK + " And the drone logs.")
     await desk.press(await desk.view(request_id))
-    assert await desk.finish(request_id) == ["fulfil", "close"]
+    # The old export holds the old words, so it does not count.
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
 
 
-async def test_new_words_do_not_touch_a_letter_with_copies(desk):
+async def test_new_words_need_new_files_for_a_letter_with_copies(desk, new_words):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.decision(request_id)
+    await desk.press(await desk.view(request_id))
+    for kind in ("response", "release-package"):
+        await desk.make_file(request_id, kind)
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    await new_words(request_id, PLAIN + " And the bridge plan.")
+    assert (await desk.view(request_id))["next_step"] == "export"
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == (
+        "Export the current approved records response package before fulfillment.")
+    await desk.make_file(request_id, "response")
+    assert (await desk.view(request_id))["next_step"] == "package"
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"].startswith("Build the release package")
+    # Files from before migration 034 have no hash of the words. They count as before.
+    async with session_factory() as session:
+        await session.execute(text("UPDATE request_artifacts SET words_sha256 = NULL"))
+        await session.commit()
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+
+
+async def test_new_words_while_a_file_is_written(desk, new_words):
     request_id = await desk.request(PLAIN)
     await desk.attach(request_id)
     await desk.press(await desk.view(request_id))
+    plan = await prepare(desk.api, desk.proof, request_id, "response")
+    path = write_test_export(desk.app, plan)
+    await new_words(request_id, PLAIN + " And the bridge plan.")
+    refused = await complete(desk.api, desk.proof, request_id, plan, path, 400)
+    assert refused["detail"] == (
+        "The words of the request changed after this file was prepared. Prepare it again.")
+
+
+async def test_new_words_need_a_new_export_without_a_letter_of_this_screen(desk, new_words):
+    request_id = await desk.request(PLAIN)
+    await desk.act(request_id, "draft-records-response",
+                   {"responseDraft": "My own words", "citation": "FILE-1"})
+    await desk.act(request_id, "approve-records-response")
     await desk.make_file(request_id, "response")
-    await _new_words(request_id, PLAIN + " Thank you.")
-    assert (await desk.view(request_id))["next_step"] == "package"
+    await new_words(request_id, PLAIN + " And the bridge plan.")
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == (
+        "Export the current approved records response package before fulfillment.")
 
 
 async def test_a_message_after_the_approval_is_shown_and_stops_nothing(desk):
@@ -601,10 +645,10 @@ async def test_a_message_after_the_approval_is_shown_and_stops_nothing(desk):
     assert await desk.finish(request_id) == ["export", "fulfil", "close"]
 
 
-async def test_a_tick_for_other_words_of_the_request_does_not_count(desk):
+async def test_a_tick_for_other_words_of_the_request_does_not_count(desk, new_words):
     request_id = await _part_request(desk, ASK)
     view = await desk.view(request_id)
-    await _new_words(request_id, ASK + " And the drone logs.")
+    await new_words(request_id, ASK + " And the drone logs.")
     assert await desk.press(view, 409) == answers.FACTS_CHANGED
 
 
