@@ -38,6 +38,7 @@ from townlight_records.request_pile.grouping import same_requests, suggest_piles
 from townlight_records.request_pile.reading import RequestText
 from townlight_records.request_pile.schemas import AttachReleasedIn, CopyReuseIn
 from townlight_records.requests import artifacts, reuse, workflow
+from townlight_records.requests.native_public import public_state
 
 PLAN = "Please send the 2020 road plan for Alder Street."
 MINE = "Please send my personnel file from 2020."
@@ -85,6 +86,13 @@ class Office(Desk):
         return await self.call(
             "POST", f"/requests/{request_id}/released-before/{offer['copy_id']}", expected, json={
                 "sha256": offer["sha256"], "version": offer["version"], "reason": "", **changes})
+
+    async def act_artifact(self, request_id, expected):
+        """Ask for the release package. Gives the sentence of the server."""
+        answer = await self.api.post(f"/desktop/v1/requests/{request_id}/artifacts",
+                                     headers=self.headers, json={"kind": "release-package"})
+        assert answer.status_code == expected, answer.text
+        return answer.json()["detail"]
 
     async def reused(self, title="Road plan", **changes):
         """An answered request, its shared copy, and a new request that holds the copy too."""
@@ -399,7 +407,7 @@ async def test_a_copy_that_anyone_may_have_is_offered_with_its_facts(office):
         "why": offer["why"], "version": 1, "attached": False, "decisions_note": "",
         "decisions": [{"decision": "release", "basis": "Open record", "person": "records staff",
                        "on": today}],
-        "new_basis": f"Same copy as released in {number}"}
+        "new_basis": "Same copy as released before"}
     assert "Same period: calendar year 2020." in offer["why"] or "2020" in offer["why"]
     assert "Quill" not in json.dumps(body) and "stored_path" not in offer
     assert await everything() == before
@@ -680,6 +688,7 @@ async def test_marks_05_08_09_the_released_copy_goes_through_to_the_answer(offic
     # Who may have it is asked at the first copy only.
     assert (copy["reused"], copy["stopped"], copy["can_offer"], copy["why_not"]) == (
         True, False, False, reuse.MADE_ELSEWHERE)
+    assert (copy["first_number"], item["first_number"]) == (offer["number"], "")
     assert await office.say(new, "requester_only", 422, copy=copy) == reuse.MADE_ELSEWHERE
 
     assert (await office.view(new))["kind"] == "copies"
@@ -704,7 +713,14 @@ async def test_marks_05_08_09_the_released_copy_goes_through_to_the_answer(offic
         assert value not in everywhere, value
         assert json.dumps(value)[1:-1] not in everywhere, value
     assert item["sha256"] in everywhere
+    # The number of the earlier request is in the audit log only: the files, the decision, the
+    # timeline and the notices of this request can reach the requester.
+    for table, rows in added.items():
+        assert table == "audit_log" or not any(offer["number"] in row for row in rows), table
     async with session_factory() as session:
+        seen = await public_state(session, await session.get(RecordsRequest, uuid.UUID(new)))
+        assert offer["number"] not in seen[0].model_dump_json()
+        assert "Same copy as released before" in seen[0].citations
         decisions = list(await session.scalars(select(RequestExemptionDecision).where(
             RequestExemptionDecision.request_id == uuid.UUID(new))))
         package = await session.scalar(select(RequestArtifact).where(
@@ -715,7 +731,7 @@ async def test_marks_05_08_09_the_released_copy_goes_through_to_the_answer(offic
             RequestDocument.request_id == uuid.UUID(new)))).scalars().all()
     decision, = decisions
     assert (decision.decision, decision.basis, decision.reviewer_label, decision.actor_id) == (
-        "release", f"Same copy as released in {offer['number']}", "Synthetic Records Officer",
+        "release", "Same copy as released before", "Synthetic Records Officer",
         office.actor_id)
     assert item["sha256"] in package.content
     document, = rows
@@ -725,6 +741,7 @@ async def test_marks_05_08_09_the_released_copy_goes_through_to_the_answer(offic
     assert (entry.details["first_copy_id"], entry.details["first_request_id"],
             entry.details["sha256"], entry.resource_id) == (
         item["copy_id"], first, item["sha256"], new)
+    assert entry.details["first_request_number"] == offer["number"] in entry.details["note"]
     assert (await office.copies(first))[0]["given_to_answers"] == 1
 
 
@@ -880,7 +897,10 @@ async def test_mark_10_a_withdrawn_copy_stops_the_closing(office):
     await office.say(first, "withdrawn", reason="The map was wrong")
     assert (await office.view(new))["next_step"] == "approve"
     copy, = await office.copies(new)
-    assert copy["stopped"] is True
+    assert (copy["stopped"], copy["first_number"]) == (True, "")
+    assert (await office.view(new))["before_close"] == [reuse.STOPPED]
+    refused = await office.act_artifact(new, 400)
+    assert reuse.STOPPED in refused
     before = await everything()
     refused = await office.act(new, "fulfill-records-request", expected=400)
     assert reuse.STOPPED in json.dumps(refused) and "map was wrong" not in json.dumps(refused)
@@ -904,6 +924,8 @@ async def test_mark_10_no_letter_for_a_copy_that_is_not_offered_any_more(office)
     now = await office.view(new)
     assert (now["kind"], now["why"], now["kinds"][0]) == (None, reuse.STOPPED, {
         "kind": "copies", "can_use": False, "why_not": reuse.STOPPED})
+    # Nobody wrote an answer yet, and the list says it already.
+    assert now["before_close"] == [reuse.STOPPED]
     assert await office.press(view, 422) == reuse.STOPPED
     assert (await stored(new)).approved_at is None and await office.letters(new) == []
 
@@ -924,6 +946,29 @@ async def test_mark_10_the_web_app_cannot_answer_with_a_withdrawn_copy(
     assert (await stored(new)).status == RequestStatus.APPROVED
     await office.say(first, checked=True)
     assert (await answer_in_the_web_app()).status_code == 200
+
+
+async def test_the_file_of_a_reused_copy_is_checked_before_the_closing(office):
+    first, item, new = await office.reused()
+    assert (await office.view(new))["before_close"] == []
+    await office.press(await office.view(new))
+    path = await released_file(item["copy_id"])
+    contents = path.read_bytes()
+    path.write_bytes(b"other")
+    missing, = (await office.view(new))["before_close"]
+    assert missing == (f"The file of the release copy {item['file_name']} is missing or was changed. "
+                       "Attach the release copy again.")
+    assert missing in await office.act_artifact(new, 400)
+    # The way out: a new copy in this request. The first request keeps its own row.
+    async with session_factory() as session:
+        attachment = await session.scalar(select(RequestDocument.id).where(
+            RequestDocument.request_id == uuid.UUID(new)))
+    await office.attach_copy(new, attachment)
+    await office.press(await office.view(new))
+    assert (await office.view(new))["before_close"] == []
+    await office.finish(new)
+    assert path.read_bytes() == b"other" != contents
+    assert (await office.copies(first))[0]["sha256"] == item["sha256"]
 
 
 async def test_mark_11_a_withdrawn_first_copy_stops_a_reuse_of_a_reuse(office):

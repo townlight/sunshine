@@ -70,6 +70,10 @@ FILE_CHANGED = (
 FILE_DAMAGED = "This released file is missing or was changed. Townlight did not save it."
 ATTACHED = "This copy is already attached to this request."
 OWN_REASON = "Write your own reason for the blacked-out parts."
+# These two stand in the request, in its files and on the public status view. The requester can read
+# them, so they never name the earlier request. Its number is in the audit log only.
+SAME_COPY = "Same copy as released before"
+ORIGIN = "Released copy of an earlier answer"
 REQUEST_CHANGED = "This request changed. Reload and read it again."
 MAX_REASON = 2_000
 # The newest answered requests that one search reads, and the most copies on one screen.
@@ -132,6 +136,7 @@ async def _own_copy(session, req, title: str, copy: RequestReleaseCopy) -> dict:
     problem = await reuse.release_problem(session, req, copy)
     first = copy.reused_from_id is None
     warned = first and reuse.may_be_about_requester(req, title, copy.file_name)
+    release = None if first else await reuse.verified_release(session, copy.id, for_request=req)
     return {
         "copy_id": str(copy.id), "title": title, "file_name": copy.file_name,
         "size_bytes": copy.size_bytes, "sha256": copy.sha256, "status": copy.status,
@@ -145,8 +150,9 @@ async def _own_copy(session, req, title: str, copy: RequestReleaseCopy) -> dict:
         "can_offer": not problem, "why_not": problem or None,
         "reused": not first,
         # A reused copy that may not be given out any more. It needs a newer copy.
-        "stopped": not first and await reuse.verified_release(
-            session, copy.id, for_request=req) is None,
+        "stopped": not first and release is None,
+        # Only for staff, and only while the copy may be offered.
+        "first_number": (release.request.public_tracking_number or "") if release else "",
         "given_to_answers": await session.scalar(
             select(func.count()).select_from(RequestReleaseCopy)
             .join(RecordsRequest, RecordsRequest.id == RequestReleaseCopy.request_id)
@@ -338,12 +344,6 @@ async def _earlier_decisions(session, release: reuse.Release) -> list[dict] | No
         .order_by(RequestExemptionDecision.position, RequestExemptionDecision.id))]
 
 
-def same_copy_text(release: reuse.Release) -> str:
-    number = clean(release.request.public_tracking_number)
-    return f"Same copy as released in {number}" if number else (
-        "Same copy as released for an earlier request")
-
-
 async def _offer_view(session, req, release: reuse.Release, why: str) -> dict:
     copy, first = release.copy, release.request
     decisions = await _earlier_decisions(session, release)
@@ -359,7 +359,7 @@ async def _offer_view(session, req, release: reuse.Release, why: str) -> dict:
         "decisions": decisions or [],
         "decisions_note": OTHER_DECISIONS if decisions is None else "",
         # The new decision for a copy that is released as is. A redacted copy needs own words.
-        "new_basis": "" if copy.status == "redacted copy" else same_copy_text(release),
+        "new_basis": "" if copy.status == "redacted copy" else SAME_COPY,
         "version": release.answer.version,
         "attached": await _is_attached(session, req, copy.id),
     }
@@ -459,9 +459,8 @@ async def attach_released(
 
 async def _add_released(session, req, release: reuse.Release, reason: str, person) -> None:
     """The new document is the released file. Nothing of the first original is copied."""
-    first, title, basis = release.copy, release.title, same_copy_text(release)
-    number = clean(release.request.public_tracking_number) or "an earlier request"
-    origin = f"Released copy from {number}"
+    first, title, basis, origin = release.copy, release.title, SAME_COPY, ORIGIN
+    number = clean(release.request.public_tracking_number)
     source = await files.managed_source(session, person)
     document = Document(
         source_id=source.id, source_path=first.stored_path, filename=first.file_name,
@@ -495,11 +494,12 @@ async def _add_released(session, req, release: reuse.Release, reason: str, perso
         audit_note=f"Attached {first.status} for {title}. {basis}; sha256 {first.sha256}.")
     await workflow.record_exemption_decision(
         session, req, person, source=title, kind="Released before",
-        finding=f"The same file as in {number}", decision="redact" if reason else "release",
+        finding="The same file as in an earlier answer", decision="redact" if reason else "release",
         basis=reason or basis, reviewer=clean(person.user.full_name or person.user.email))
     await _audit(
         session, "released-copy-attach", req.id, person.user, person.role,
-        "Attached a copy that was released before.", copy_id=str(copy.id),
+        f"Attached a copy that was released before, in {number or 'an earlier request'}.",
+        copy_id=str(copy.id), first_request_number=number,
         first_copy_id=str(first.id), first_request_id=str(release.request.id),
         sha256=first.sha256)
 

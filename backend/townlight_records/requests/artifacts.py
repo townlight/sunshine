@@ -253,8 +253,9 @@ def _damaged_copies(profile_root, copies):
 async def package_problems(session, req, view, profile_root):
     """What a person must still do before the release package can be built. One rule for the
     package and for the screen that says it in advance."""
+    from townlight_records.requests import reuse
     counts = _counts(view)
-    problems = []
+    problems = [reuse.STOPPED] if await reuse.has_stopped_copy(session, req) else []
     if not view.documents and not view.search_sessions:
         problems.append("Attach request documents or save a structured search session before building a release package.")
     if not view.exemption_decisions:

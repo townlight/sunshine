@@ -628,9 +628,10 @@ async def _before_close(session, req, kind, current, step: str, profile_root) ->
 
     It asks the same functions as the package and the close, so they never disagree.
     """
-    if step in ("done", "close") or kind in ("question", "acknowledgement") or (
-            kind is None and not (req.response_draft or "").strip()):
+    if step in ("done", "close") or kind in ("question", "acknowledgement"):
         return []
+    if kind is None and not (req.response_draft or "").strip():
+        return [reuse.STOPPED] if await reuse.has_stopped_copy(session, req) else []
     nothing_found = await artifacts.nothing_found(session, req)
     if step != "approve" and (current is None or kind in (None, current.kind)):
         # The approval of today counts, with the files that it already has.

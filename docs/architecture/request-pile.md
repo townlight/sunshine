@@ -321,13 +321,17 @@ the name of the person who pressed. A redacted copy needs the person's own reaso
 is copied: no path, no hash, no source data. The file is not stored twice. The bytes are checked first, and
 the rules are checked again under the locks (pile, request, answer of the copy, audit).
 
+The new decision says "Same copy as released before". The requester can read it on the public status view
+and in the files of the answer, so it does not name the earlier request. That number is in the audit entry
+and in the answers for staff only.
+
 `reused_from_id` always names the first copy, so one withdrawal stops every reuse. Attaching approves,
 releases and closes nothing.
 
 ### When a copy is withdrawn later
 
-- A request that holds the copy and is still open cannot be approved with a `copies` letter, and it cannot be
-  marked as answered. The clerk attaches a newer copy to that document. A document cannot be taken out of a
+- A request that holds the copy and is still open cannot be approved with a `copies` letter, no release package
+  can be built, and it cannot be marked as answered. `before_close` says why. The clerk attaches a newer copy to that document. A document cannot be taken out of a
   request here, so without a newer copy the clerk needs a new request. The web app cannot set such a
   request to "fulfilled" either.
 - Requests that were already answered stay as they are. The list of copies says how many got it.
