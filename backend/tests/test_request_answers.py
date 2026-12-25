@@ -492,8 +492,7 @@ async def test_the_same_record_named_twice_is_not_another_record(desk):
     assert (await desk.view(request_id))["kind"] == "not_kept"
 
 
-@pytest.mark.parametrize("decision", ["confirm", "dismiss"])
-async def test_a_file_that_nobody_read_stops_the_not_kept_letter(desk, decision):
+async def test_a_file_that_nobody_read_stops_the_not_kept_letter(desk):
     request_id = await desk.request()
     await desk.list_of(POLICE)
     pile_id = await desk.pile(request_id)
@@ -501,14 +500,20 @@ async def test_a_file_that_nobody_read_stops_the_not_kept_letter(desk, decision)
         "kind": "not_kept", "body": "No {records}.", "version": 0, "pile_version": 3})
     before = await desk.view(request_id)
     await desk.unread_file(request_id)
-    view = await desk.view(request_id)
-    assert view["kinds"][1] == {"kind": "not_kept", "can_use": False,
-                                "why_not": answers.UNREAD_FILE}
-    assert view["kind"] == "acknowledgement" and answers.UNREAD_FILE in view["why"]
-    assert await desk.press(before, 422) == answers.UNREAD_FILE
-    member, = (await desk.call("GET", f"/piles/{pile_id}/answers"))["members"]
-    assert (member["state"], member["why"]) == ("needs_look", answers.UNREAD_FILE)
-    await desk.decide(request_id, "needs_reading", decision)
+    # "Yes, a person must read this" does not say that a person read it.
+    for state in ("suggested", "confirmed"):
+        assert (await desk.marks(request_id, "needs_reading"))[0].state == state
+        view = await desk.view(request_id)
+        assert view["kinds"][1] == {
+            "kind": "not_kept", "can_use": False,
+            "why_not": "A file of this request has no text that Townlight can read. "
+                       "Open the file, read it, and press: I read the file."}
+        assert view["kind"] == "acknowledgement" and answers.UNREAD_FILE in view["why"]
+        assert await desk.press(before, 422) == answers.UNREAD_FILE
+        member, = (await desk.call("GET", f"/piles/{pile_id}/answers"))["members"]
+        assert (member["state"], member["why"]) == ("needs_look", answers.UNREAD_FILE)
+        await desk.decide(request_id, "needs_reading",
+                          "confirm" if state == "suggested" else "dismiss")
     assert (await desk.view(request_id))["kind"] == "not_kept"
     assert (await desk.call("GET", f"/piles/{pile_id}/answers"))["counts"]["to_approve"] == 1
     await desk.press(await desk.view(request_id))
@@ -521,11 +526,40 @@ async def test_a_file_that_nobody_read_stops_the_true_close(desk):
     await desk.press(await desk.view(request_id))
     await desk.make_file(request_id, "response")
     await desk.unread_file(request_id)
-    assert (await desk.view(request_id))["next_step"] == "package"
-    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
-    assert refused["detail"].startswith("Build the release package")
-    await desk.decide(request_id, "needs_reading")
+    for decision in ("confirm", "dismiss"):
+        assert (await desk.view(request_id))["next_step"] == "package"
+        refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+        assert refused["detail"].startswith("Build the release package")
+        await desk.decide(request_id, "needs_reading", decision)
     await desk.act(request_id, "fulfill-records-request")
+
+
+async def test_only_a_confirmed_file_mark_can_be_decided_again(desk):
+    request_id = await desk.request("Send me the police reports.")
+    await desk.list_of(POLICE)
+    await desk.unread_file(request_id)
+
+    async def decide(kind, decision, expected=200):
+        mark, = await desk.marks(request_id, kind)
+        return await desk.call("POST", f"/marks/{mark.id}/decide", expected,
+                               json={"decision": decision})
+
+    await decide("needs_reading", "confirm")
+    # The same answer twice changes nothing.
+    assert await decide("needs_reading", "confirm", 409) == "This mark was already decided."
+    assert (await decide("needs_reading", "dismiss"))["state"] == "dismissed"
+    for decision in ("confirm", "dismiss"):
+        assert await decide("needs_reading", decision, 409) == "This mark was already decided."
+    # The other kinds stay as they were decided.
+    for kind in ("not_kept", "too_vague"):
+        await decide(kind, "confirm")
+        assert await decide(kind, "dismiss", 409) == "This mark was already decided."
+    async with session_factory() as session:
+        entries = list(await session.scalars(select(AuditLog).where(
+            AuditLog.action == "request-pile-decide-mark").order_by(AuditLog.id)))
+        assert [(entry.details["old"]["state"], entry.details["new"]["state"])
+                for entry in entries[:2]] == [("suggested", "confirmed"),
+                                              ("confirmed", "dismissed")]
 
 
 @pytest.mark.parametrize("row", [{"date_guessed": True}, {"received_at": None}])

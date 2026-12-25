@@ -108,10 +108,13 @@ async def finished_artifacts(session, req):
 
 
 async def has_unread_file(session, request_id):
-    """A scan or a file without readable text, and no person decided that mark yet."""
+    """A scan or a file without readable text, and no person said that they read it.
+
+    "Yes, a person must read this" (confirmed) still means that nobody read it.
+    """
     return await session.scalar(select(RequestMark.id).where(
         RequestMark.request_id == request_id, RequestMark.kind == "needs_reading",
-        RequestMark.state == "suggested").limit(1)) is not None
+        RequestMark.state != "dismissed").limit(1)) is not None
 
 
 async def closes_without_package(session, req):

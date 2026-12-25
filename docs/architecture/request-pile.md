@@ -183,7 +183,9 @@ The first kind that fits is offered. The clerk can choose another kind that fits
   town's list finds are taken out, and the rest is read again for record kinds and record families.
   A person who dismissed the mark for one of two records also stops the letter. **Limit:** a record
   that the word lists do not know is not noticed. So the person must read the request.
-- An open mark "a person must read this" stops the `not_kept` letter until a person decides it.
+- A mark "a person must read this" stops the `not_kept` letter until a person dismisses it ("I read
+  the file"). A confirmed mark still stops it: the file must still be read. So this kind can be
+  dismissed after it was confirmed. The other marks stay as they were decided.
 - The record and its keeper come from the town's list of today, not from the saved mark. If the
   list changed, the screen shows the words that the person confirmed and says that the list
   changed. If the record is no longer on the list, there is no letter.
@@ -222,8 +224,8 @@ The checks for closing are the same as before, with two changes in `requests/art
 
 - **"We do not keep this" needs no release package**, because there is nothing to pack. This
   counts only when the newest saved letter is `not_kept`, its text is the approved response, and
-  the request has no document, no release copy, no exemption decision or flag, and no open mark
-  "a person must read this". An approval, an exported response and a named person are still needed.
+  the request has no document, no release copy, no exemption decision or flag, and no mark
+  "a person must read this" that nobody dismissed. An approval, an exported response and a named person are still needed.
 - **The copies must be the approved ones.** If a copy or a document was added or changed after a
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old
