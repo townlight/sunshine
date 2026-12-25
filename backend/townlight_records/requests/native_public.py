@@ -16,24 +16,24 @@ from townlight_records.notifications.service import queue_local_notification
 from townlight_records.requests import service, workflow
 
 
-def public_view(view, *, include_thread=False):
+def public_view(view):
     updates = {key: [] for key in ("clarification_notes", "search_notes", "search_sessions", "exemption_reviews",
                                   "exemption_decisions", "fee_line_items", "approval_notes", "release_packages",
                                   "timeline", "documents")}
     updates.update({key: "" for key in ("requester_contact", "assigned_to", "fee_estimate", "fee_waiver_reason", "response_draft")})
-    updates["messages"] = [m for m in view.messages if m.visibility == "requester thread"] if include_thread else []
+    updates["messages"] = [m for m in view.messages if m.visibility == "requester thread"]
     return view.model_copy(update=updates)
 
 
-async def public_state(session, matched=None):
-    released = (await session.execute(select(RecordsRequest).where(
-        RecordsRequest.fulfilled_at.is_not(None)
-    ).order_by(RecordsRequest.created_at.desc(), RecordsRequest.id))).scalars().all()
-    views = [public_view(await request_view(session, req)) for req in released]
-    # Preserve rc.3: released status view takes precedence over matched thread.
-    if matched is not None and not any(view.request_id == str(matched.id) for view in views):
-        views.insert(0, public_view(await request_view(session, matched), include_thread=True))
-    return views
+async def public_state(session, verified=None):
+    """Return the one request that the visitor proved is theirs, or nothing.
+
+    The walk-up screen has no sign-in. Other requests, fulfilled or not, must
+    never leave the server through it.
+    """
+    if verified is None:
+        return []
+    return [public_view(await request_view(session, verified))]
 
 
 def ascii_lower(value):
@@ -45,10 +45,13 @@ async def find_request(session, tracking, contact, *, lock=False):
     stmt = select(RecordsRequest).where(RecordsRequest.public_tracking_number == tracking.strip().upper())
     if lock:
         stmt = stmt.with_for_update()
+    # An unknown number and a wrong contact take the same path and get the same
+    # answer, so a visitor cannot test which numbers exist.
     req = await session.scalar(stmt)
-    if req and hmac.compare_digest(ascii_lower(req.requester_contact).encode(), ascii_lower(contact.strip()).encode()):
-        return req
-    return None
+    given = ascii_lower(contact.strip()).encode()
+    stored = ascii_lower(req.requester_contact).encode() if req else b""
+    matches = hmac.compare_digest(stored, given)
+    return req if matches and given else None
 
 
 async def submit(session, data):

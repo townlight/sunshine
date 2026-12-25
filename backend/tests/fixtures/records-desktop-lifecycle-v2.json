@@ -283,8 +283,8 @@
       "release_packages",
       "timeline"
     ],
-    "requester_thread_visible_for_unreleased_matching_contact": true,
-    "released_lookup_uses_existing_status_only_projection": true,
+    "requester_thread_visible_for_matching_contact": true,
+    "other_requests_never_sent": true,
     "legacy_export_path_strings_retained_no_file_distribution": true,
     "internal_messages_excluded": true
   },
