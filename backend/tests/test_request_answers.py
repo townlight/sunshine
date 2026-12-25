@@ -1152,6 +1152,12 @@ async def test_mark_05_one_found_thing_needs_a_package_again(desk, found):
     if found == "nothing":
         await desk.act(request_id, "fulfill-records-request")
         return
+    if found == "document":
+        # The export was made without this document, so it does not count any more.
+        assert (await desk.view(request_id))["next_step"] == "export"
+        refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+        assert refused["detail"].startswith("Export the current approved")
+        await desk.make_file(request_id, "response")
     assert (await desk.view(request_id))["next_step"] == "package"
     refused = await desk.act(request_id, "fulfill-records-request", expected=400)
     assert refused["detail"].startswith("Build the release package")
