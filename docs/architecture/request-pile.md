@@ -328,7 +328,8 @@ releases and closes nothing.
 
 - A request that holds the copy and is still open cannot be approved with a `copies` letter, and it cannot be
   marked as answered. The clerk attaches a newer copy to that document. A document cannot be taken out of a
-  request here, so without a newer copy the clerk needs a new request.
+  request here, so without a newer copy the clerk needs a new request. The web app cannot set such a
+  request to "fulfilled" either.
 - Requests that were already answered stay as they are. The list of copies says how many got it.
 
 ## Where it lives

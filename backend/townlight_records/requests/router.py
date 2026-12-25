@@ -37,6 +37,7 @@ from townlight_records.models.user import User, UserRole
 from townlight_records.notifications.service import queue_notification
 from townlight_records.request_pile.queries import build_context, read_settings_row
 from townlight_records.request_pile.town_time import due_day
+from townlight_records.requests import reuse
 from townlight_records.requests.service import RequestIntake, create_records_request
 from townlight_records.requests.workflow import replace_response_text, stamp_response_approval
 from townlight_records.schemas.request import (
@@ -309,6 +310,10 @@ async def update_request(
                 status_code=400,
                 detail=f"Cannot transition from {req.status.value} to {data.status.value}",
             )
+        # The web app closes a request without the checks of the desktop. This one counts here too.
+        if (data.status == RequestStatus.FULFILLED
+                and await reuse.has_stopped_copy(session, req, lock=True)):
+            raise HTTPException(status_code=400, detail=reuse.STOPPED)
         req.status = data.status
         if data.status in (RequestStatus.FULFILLED, RequestStatus.CLOSED):
             req.closed_at = datetime.now(UTC)

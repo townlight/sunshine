@@ -619,9 +619,10 @@ def test_the_largest_search_takes_at_most_five_seconds():
         f"Hello, please send me the {records[index % 5]} for {10 + index % 400} "
         f"{streets[index % 4]} for calendar year {2000 + index % 25}. " + "Thank you. " * 5),
         date(2027, 6, 15)) for index in range(released_before.MOST_LOOKED_AT + 1)]
-    started = time.perf_counter()
+    # The time of the processor. Other jobs on the test machine must not change the result.
+    started = time.process_time()
     found = same_requests(items[0], items[1:])
-    elapsed = time.perf_counter() - started
+    elapsed = time.process_time() - started
     print(f"one against {len(items) - 1}: {elapsed:.2f} s, {len(found)} found")
     assert elapsed < 5.0, elapsed
 
@@ -905,6 +906,24 @@ async def test_mark_10_no_letter_for_a_copy_that_is_not_offered_any_more(office)
         "kind": "copies", "can_use": False, "why_not": reuse.STOPPED})
     assert await office.press(view, 422) == reuse.STOPPED
     assert (await stored(new)).approved_at is None and await office.letters(new) == []
+
+
+async def test_mark_10_the_web_app_cannot_answer_with_a_withdrawn_copy(
+        office, client, admin_token):
+    first, _item, new = await office.reused()
+    await office.press(await office.view(new))
+    assert (await stored(new)).status == RequestStatus.APPROVED
+
+    async def answer_in_the_web_app():
+        return await client.patch(f"/requests/{new}", json={"status": "fulfilled"},
+                                  headers={"Authorization": f"Bearer {admin_token}"})
+
+    await office.say(first, "withdrawn", reason="Wrong")
+    refused = await answer_in_the_web_app()
+    assert (refused.status_code, refused.json()["detail"]) == (400, reuse.STOPPED)
+    assert (await stored(new)).status == RequestStatus.APPROVED
+    await office.say(first, checked=True)
+    assert (await answer_in_the_web_app()).status_code == 200
 
 
 async def test_mark_11_a_withdrawn_first_copy_stops_a_reuse_of_a_reuse(office):
