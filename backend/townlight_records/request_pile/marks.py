@@ -14,6 +14,12 @@ class Mark:
     kind: str
     reason: str
     words: str
+    # Facts for a letter. They come from the town's list and the missing parts, never from a
+    # sentence that was saved before.
+    label: str = ""
+    kept_by: str = ""
+    partial: bool = False
+    missing: tuple[str, ...] = ()
 
 
 def _phrase_pattern(phrase: str) -> re.Pattern[str] | None:
@@ -40,6 +46,11 @@ def _kept_sentence(label: str, kept_by: str) -> str:
     return f"{who} keeps {them}."
 
 
+def join_words(parts: Sequence[str]) -> str:
+    """One, two or more parts as English words: a, a and b, a, b and c."""
+    return " and ".join(filter(None, (", ".join(parts[:-1]), *parts[-1:])))
+
+
 def _too_vague_mark(item: RequestText, ask) -> Mark | None:
     has_record = bool(ask.families or ask.record_kinds)
     has_thing = bool(
@@ -58,17 +69,19 @@ def _too_vague_mark(item: RequestText, ask) -> Mark | None:
         missing.append("which dates")
     if not missing:
         return None
-    if len(missing) == 1:
-        need = missing[0]
-    elif len(missing) == 2:
-        need = f"{missing[0]} and {missing[1]}"
-    else:
-        need = ", ".join(missing[:-1]) + f" and {missing[-1]}"
+    need = join_words(missing)
     reason = f"Too vague: the request does not say {need}. A clerk cannot start a search."
     text = item.text or ""
     stripped = text.strip()
     words = stripped[:200]
-    return Mark("too_vague", reason, words)
+    return Mark("too_vague", reason, words, missing=tuple(missing))
+
+
+def line_finds(line: NotKept, words: str) -> bool:
+    """True when this line of the town's list finds exactly these words."""
+    norm = norm_text(words)
+    patterns = (_phrase_pattern(phrase) for phrase in line.phrases)
+    return any(pattern is not None and pattern.fullmatch(norm) for pattern in patterns)
 
 
 def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
@@ -114,5 +127,8 @@ def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
             )
         else:
             reason = f"The town does not keep {line.label}. {who_sentence}"
-        marks.append(Mark("not_kept", reason, text[match.start():match.end()]))
+        marks.append(Mark(
+            "not_kept", reason, text[match.start():match.end()],
+            label=line.label, kept_by=line.kept_by, partial=partial,
+        ))
     return marks
