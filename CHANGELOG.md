@@ -60,8 +60,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Offer a letter for one request: released copies, "we do not keep this", a question or an acknowledgement. A clerk reads it, can edit it and approves it for that one request. Townlight sends nothing and uses no AI for this. The town can change the four standard texts, and a confirmed pile can have its own wording.
 - Close a request for records the town does not keep without a release package. This works only after a person approved that letter, and only when the request has no document, release copy, exemption decision or flag, or file that nobody read.
 - Refuse to mark a request as answered when its documents or release copies changed after the letter with the list of copies was approved. After the new approval it needs a new export and a new package.
-- Say "only part of this request is not kept" also when the rest names a record family, such as payroll. Before, only single record kinds counted.
-- Never put a guessed received date into a letter. A clerk can confirm or correct the received date of an open request. The due date is counted again only if no person set or checked it.
+- Before the letter "we do not keep this" is approved, a person must say that the request asks for nothing else. Townlight shows words of the request that may ask for more, such as "photos". They are a warning and stop nothing. The mark no longer says "Only part of this request is not kept".
+- Never put a guessed received date into a letter. A clerk can confirm or correct the received date of an open request. The due date is counted again only if Townlight counted it and no person set or checked it. A corrected date needs a new approval of a letter that uses it.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 

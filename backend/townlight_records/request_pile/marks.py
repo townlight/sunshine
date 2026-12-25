@@ -6,7 +6,11 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .reading import NotKept, RequestText, read_ask
-from .textbase import norm_text
+from .textbase import asked_index, match_phrases, norm_text, prepare
+
+MAX_MORE_WORDS = 5
+_MORE = " The request may ask for more: "
+_OLD_PART = "Only part of this request is not kept: the town"
 
 
 @dataclass(frozen=True)
@@ -18,7 +22,8 @@ class Mark:
     # sentence that was saved before.
     label: str = ""
     kept_by: str = ""
-    partial: bool = False
+    # Words of the request that may ask for other records. A guess: it only warns a person.
+    more_words: tuple[str, ...] = ()
     missing: tuple[str, ...] = ()
 
 
@@ -84,20 +89,46 @@ def line_finds(line: NotKept, words: str) -> bool:
     return any(pattern is not None and pattern.fullmatch(norm) for pattern in patterns)
 
 
-def _asks_for_more(item: RequestText, text: str, norm: str, lines: Sequence[NotKept]) -> bool:
-    """True when the request names records outside the words that the town's list finds.
+def kept_claim(reason: str) -> str:
+    """The part of a mark that is a fact from the town's list, without the guess about more."""
+    if reason.startswith(_OLD_PART):
+        reason = "The town" + reason[len(_OLD_PART):]
+    return reason.split(_MORE)[0]
 
-    The found words are taken out and the rest is read again. A record kind or a record family
-    in the rest is something that the town did not say it does not keep.
+
+def warns_of_more(reason: str) -> bool:
+    """True when the saved mark says that the request may ask for more."""
+    return reason.startswith(_OLD_PART) or _MORE in reason
+
+
+def _more_words(item: RequestText, text: str, norm: str, lines: Sequence[NotKept]) -> tuple:
+    """Words that may ask for records outside the words that the town's list finds.
+
+    The found words are covered and the rest is read again for record kinds, record families and
+    asked things. A person decides if they matter: "email me the reports" asks for no emails.
     """
     rest = list(text)
     for line in lines:
         for phrase in line.phrases:
             pattern = _phrase_pattern(phrase)
             for match in pattern.finditer(norm) if pattern is not None else ():
-                rest[match.start():match.end()] = " " * (match.end() - match.start())
-    ask = read_ask(RequestText(item.key, "".join(rest), item.received_on))
-    return bool(ask.record_kinds or ask.families)
+                # One long word, not a gap: the words on both sides must not join.
+                rest[match.start():match.end()] = "x" * (match.end() - match.start())
+    covered = "".join(rest)
+    ask = read_ask(RequestText(item.key, covered, item.received_on))
+    words = [found.words for found in (*ask.record_kinds, *ask.families)]
+    words += [found for *_, found in match_phrases(
+        list(prepare(covered).tokens), covered, asked_index())]
+    spans = set()
+    for found in words:
+        place = re.search(rf"(?<![^\W_]){re.escape(found)}(?![^\W_])", covered)
+        if place is not None:
+            spans.add(place.span())
+    result: dict[str, str] = {}
+    for start, end in sorted(spans):
+        if not any(a <= start and end <= b and (a, b) != (start, end) for a, b in spans):
+            result.setdefault(text[start:end].lower(), text[start:end])
+    return tuple(result.values())[:MAX_MORE_WORDS]
 
 
 def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
@@ -109,9 +140,8 @@ def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
         marks.append(vague)
     text = item.text or ""
     norm = norm_text(text)
-    own_kinds = {found.value for found in ask.record_kinds}
     lines = sorted(not_kept, key=lambda line: (line.label, line.phrases, line.kept_by))
-    hits: list[tuple[NotKept, re.Match[str], set[str]]] = []
+    hits: list[tuple[NotKept, re.Match[str]]] = []
     for line in lines:
         best: re.Match[str] | None = None
         for phrase in sorted(line.phrases):
@@ -126,26 +156,13 @@ def suggest_marks(item: RequestText, not_kept: Sequence[NotKept]) -> list[Mark]:
                 best = match
         if best is None:
             continue
-        phrase_text = text[best.start():best.end()]
-        phrase_kinds = {
-            found.value
-            for found in read_ask(RequestText("_phrase", phrase_text, None)).record_kinds
-        }
-        hits.append((line, best, phrase_kinds))
-    covered = set().union(*(kinds for _, _, kinds in hits)) if hits else set()
-    partial = bool(own_kinds - covered) or (
-        bool(hits) and _asks_for_more(item, text, norm, lines))
-    for line, match, _ in hits:
-        who_sentence = _kept_sentence(line.label, line.kept_by)
-        if partial:
-            reason = (
-                f"Only part of this request is not kept: the town does not keep "
-                f"{line.label}. {who_sentence}"
-            )
-        else:
-            reason = f"The town does not keep {line.label}. {who_sentence}"
+        hits.append((line, best))
+    more = _more_words(item, text, norm, lines) if hits else ()
+    warning = f"{_MORE}{', '.join(' '.join(words.split()) for words in more)}." if more else ""
+    for line, match in hits:
+        reason = f"The town does not keep {line.label}. {_kept_sentence(line.label, line.kept_by)}"
         marks.append(Mark(
-            "not_kept", reason, text[match.start():match.end()],
-            label=line.label, kept_by=line.kept_by, partial=partial,
+            "not_kept", reason + warning, text[match.start():match.end()],
+            label=line.label, kept_by=line.kept_by, more_words=more,
         ))
     return marks

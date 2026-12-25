@@ -16,6 +16,8 @@ from townlight_records.models.records_files import RequestFileEvidence, RequestR
 from townlight_records.models.request import RequestDocument, RequestStatus
 from townlight_records.models.request_answers import RequestLetter
 from townlight_records.models.request_pile import RequestMark
+from townlight_records.request_pile.queries import build_context, read_settings_row
+from townlight_records.request_pile.town_time import town_zone
 from townlight_records.requests import workflow
 from townlight_records.requests.files import managed_records_root
 
@@ -79,11 +81,20 @@ async def copies_changed(session, req):
             and letter.copies_sha256 != copies_hash(await document_copies(session, req.id)))
 
 
+async def letter_redated(session, req, letter):
+    """A person corrected the received date to another day after this letter was approved."""
+    if letter is None or letter.received_at is None:
+        return False
+    zone = town_zone(build_context(await read_settings_row(session)).timezone)
+    return (letter.received_at.astimezone(zone).date()
+            != req.date_received.astimezone(zone).date())
+
+
 async def received_changed(session, req):
-    """The approved letter shows a received date that a person corrected later."""
+    """The approved letter uses a received date that is not the date of today any more."""
     letter = await newest_letter(session, req.id, ("copies", "not_kept"))
     return (letter is not None and letter.text_sha256 == req.approved_response_sha256
-            and letter.received_at is not None and letter.received_at != req.date_received)
+            and await letter_redated(session, req, letter))
 
 
 async def has_response_letter(session, request_id):
@@ -120,10 +131,12 @@ async def has_unread_file(session, request_id):
 async def closes_without_package(session, req):
     """Only for "the town does not keep these records", with nothing found or decided.
 
+    A person said that the request asks for nothing else.
     A web document has no file evidence and a web review leaves a flag, so both count too.
     """
     letter = await newest_letter(session, req.id)
-    if (letter is None or letter.kind != "not_kept" or req.approved_response_sha256 is None
+    if (letter is None or letter.kind != "not_kept" or not letter.asks_nothing_else
+            or req.approved_response_sha256 is None
             or letter.text_sha256 != req.approved_response_sha256):
         return False
     if await has_unread_file(session, req.id):

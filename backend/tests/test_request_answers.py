@@ -104,7 +104,10 @@ class Desk:
         return await self.call("POST", f"/requests/{view['request_id']}/answer", expected, json={
             "kind": view["kind"], "text": view["text"], "pile_id": None,
             "expected_response_sha256": view["saved_response_sha256"],
-            "basis_sha256": view["basis_sha256"], **changes})
+            "basis_sha256": view["basis_sha256"],
+            # The screen sends the tick of the person with this letter only.
+            **({"asks_nothing_else": True}
+               if changes.get("kind", view["kind"]) == "not_kept" else {}), **changes})
 
     async def marks(self, request_id, kind=None):
         async with session_factory() as session:
@@ -296,13 +299,16 @@ def test_not_kept_facts_come_from_the_list_of_today():
     both[1].state = "dismissed"
     assert answers.read_not_kept(item, both, (police, school)).problem == answers.ONLY_PART
     assert answers.read_not_kept(item, both[1:], (school,)).problem == answers.NO_RECORD
-    # "Only part" counts when the saved mark says it, and also when only the list of today does.
+    # The guess that a request asks for more blocks nothing, and it is no change of the list.
     whole, part = RequestText("two", ASK, None), RequestText("three", PART, None)
-    for asked, reason in ((whole, "Only part of this request is not kept: police reports."),
-                          (part, "The town does not keep police reports.")):
-        mark = SimpleNamespace(state="confirmed", reason=reason,
-                               evidence={"words": "police reports"})
-        assert answers.read_not_kept(asked, [mark], (police,)).problem == answers.ONLY_PART
+    kept = "he town does not keep police reports. The county sheriff keeps them."
+    for asked, more in ((whole, ()), (part, ("building permits",))):
+        for reason in (f"T{kept}", f"Only part of this request is not kept: t{kept}",
+                       f"T{kept} The request may ask for more: photos."):
+            mark = SimpleNamespace(state="confirmed", reason=reason,
+                                   evidence={"words": "police reports"})
+            read = answers.read_not_kept(asked, [mark], (police,))
+            assert (read.problem, read.list_changed, read.more_words) == ("", False, more)
 
 
 async def test_mark_21_an_unknown_field_is_refused_and_the_old_text_stays(desk):
@@ -425,6 +431,7 @@ async def test_mark_01_a_letter_with_the_facts_and_no_ai(desk, monkeypatch):
         "source": "standard", "copies": [], "contact": "eve@example.org",
         "saved_response_sha256": artifacts.text_hash(""), "approved_response_sha256": None,
         "basis_sha256": view["basis_sha256"], "confirms_mark": False, "next_step": "approve",
+        "more_words": [],
     }
     assert len(view["basis_sha256"]) == 64
 
@@ -443,46 +450,102 @@ async def test_mark_02_a_blank_keeper_gives_no_keeper_line(desk):
         "Records office")
 
 
-async def test_mark_03_a_request_that_is_partly_not_kept_gets_no_such_letter(desk):
-    request_id = await desk.request(PART)
-    await desk.list_of(POLICE)
-    for confirmed in (False, True):
-        view = await desk.view(request_id)
-        assert view["kind"] == "acknowledgement"
-        assert view["kinds"][1] == {
-            "kind": "not_kept", "can_use": False,
-            "why_not": "Only part of this request is about records you do not keep. "
-                       "Answer the other part too."}
-        assert answers.ONLY_PART in view["why"]
-        assert await desk.view(request_id, 422, kind="not_kept") == answers.ONLY_PART
-        assert await desk.press(view, 422, kind="not_kept") == answers.ONLY_PART
-        if not confirmed:
-            await desk.decide(request_id, "not_kept")
-    assert await desk.letters() == []
-
-
-@pytest.mark.parametrize("words", [
-    "Please send the police reports and the payroll records for 2020.",
-    "The police reports for 2020, and also the salary of each officer.",
-    "Send the police reports, and use of force reports, for 14 Kestrel Lane in 2020.",
-    "I want the police reports for 2020. I also want the invoices for the new cars.",
-])
-async def test_mark_03_a_record_family_that_is_not_on_the_list_counts(desk, words):
-    """The reader knows more records by family than by kind. Both stop the letter."""
+async def _part_request(desk, words=PART):
     request_id = await desk.request(words)
     await desk.list_of(POLICE)
-    assert (await desk.marks(request_id, "not_kept"))[0].reason.startswith("Only part")
-    await desk.decide(request_id, "not_kept")
+    return request_id
+
+
+async def test_mark_03_other_words_warn_and_a_person_decides(desk):
+    """Townlight does not pick the letter, but it does not stop the person either."""
+    request_id = await _part_request(desk)
+    for confirmed in (False, True):
+        view = await desk.view(request_id)
+        assert (view["kind"], view["more_words"]) == ("acknowledgement", [])
+        assert view["kinds"][1] == {"kind": "not_kept", "can_use": True, "why_not": None}
+        assert view["why"].endswith(
+            "The request may ask for more than the records on your list. "
+            "Read the whole request, then choose the letter.")
+        chosen = await desk.view(request_id, kind="not_kept")
+        assert (chosen["kind"], chosen["more_words"]) == ("not_kept", ["building permits"])
+        assert "The town does not keep police reports." in chosen["text"]
+        if not confirmed:
+            await desk.decide(request_id, "not_kept")
+    await desk.press(chosen)
+    assert (await desk.view(request_id))["kind"] == "not_kept"
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+@pytest.mark.parametrize(("words", "more"), [
+    ("Please send the police reports and the payroll records for 2020.", ["payroll records"]),
+    ("Please email me the police reports for 2020.", ["email"]),
+    ("I need the police reports for 2020 for an insurance claim.", ["insurance claim"]),
+    ("The police reports for 2020, with all Photos and the video.", ["Photos", "video"]),
+    ("The police reports and the drone logs for 2020.", []),
+    (ASK, []),
+])
+async def test_the_other_words_are_exact_and_never_block(desk, words, more):
+    request_id = await _part_request(desk, words)
+    view = await desk.view(request_id, kind="not_kept")
+    assert view["more_words"] == more
+    assert (await desk.view(request_id))["kind"] == ("acknowledgement" if more else "not_kept")
+    mark, = await desk.marks(request_id, "not_kept")
+    assert mark.reason == "The town does not keep police reports. The county sheriff keeps them." + (
+        f" The request may ask for more: {', '.join(more)}." if more else "")
+    await desk.press(view)
+
+
+async def test_the_not_kept_letter_needs_the_word_of_a_person(desk):
+    request_id = await _part_request(desk, ASK)
     view = await desk.view(request_id)
-    assert view["kinds"][1]["why_not"] == answers.ONLY_PART
-    assert await desk.press(view, 422, kind="not_kept") == answers.ONLY_PART
-    # The own words of a clerk go the old way, so the closing needs a package.
-    await desk.act(request_id, "draft-records-response",
-                   {"responseDraft": "We do not keep them.", "citation": "Town list"})
-    await desk.act(request_id, "approve-records-response")
+    tick = "Read the whole request. Then tick: It asks for nothing else."
+    assert await desk.press(view, 422, asks_nothing_else=False) == tick
+    body = {"kind": "not_kept", "text": view["text"], "pile_id": None,
+            "expected_response_sha256": view["saved_response_sha256"],
+            "basis_sha256": view["basis_sha256"]}
+    path = f"/requests/{request_id}/answer"
+    assert await desk.call("POST", path, 422, json=body) == tick
+    assert await desk.letters() == [] and (await stored(request_id)).approved_at is None
+    await desk.press(view)
+    letter, = await desk.letters(request_id)
+    assert (letter.asks_nothing_else, letter.actor_id) == (True, desk.actor_id)
+    async with session_factory() as session:
+        entry = await session.scalar(select(AuditLog).where(
+            AuditLog.action == "request-answer-approve"))
+        assert entry.details["asks_nothing_else"] is True and entry.user_id == desk.actor_id
+    # A new approval needs a new tick.
+    assert await desk.press(await desk.view(request_id), 422, asks_nothing_else=False) == tick
+
+
+async def test_other_kinds_ignore_the_tick(desk):
+    for tick in (True, False):
+        request_id = await desk.request(PLAIN)
+        await desk.press(await desk.view(request_id), asks_nothing_else=tick)
+        letter, = await desk.letters(request_id)
+        assert letter.asks_nothing_else is False
+
+
+async def test_the_true_close_needs_the_tick(desk):
+    request_id = await _part_request(desk, ASK)
+    await desk.press(await desk.view(request_id))
     await desk.make_file(request_id, "response")
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    async with session_factory() as session:
+        await session.execute(sa.update(RequestLetter).values(asks_nothing_else=False))
+        await session.commit()
+    assert (await desk.view(request_id))["next_step"] == "package"
     refused = await desk.act(request_id, "fulfill-records-request", expected=400)
     assert refused["detail"].startswith("Build the release package")
+
+
+async def test_a_tick_for_other_words_of_the_request_does_not_count(desk):
+    request_id = await _part_request(desk, ASK)
+    view = await desk.view(request_id)
+    async with session_factory() as session:
+        req = await session.get(RecordsRequest, uuid.UUID(request_id))
+        req.description = ASK + " And the drone logs."
+        await session.commit()
+    assert await desk.press(view, 409) == answers.FACTS_CHANGED
 
 
 async def test_the_same_record_named_twice_is_not_another_record(desk):
@@ -740,6 +803,23 @@ async def test_the_due_date_is_counted_again_only_when_nobody_checked_it(desk):
     assert (await _received(desk, request_id, None))["notice"] == ""
 
 
+async def test_a_due_date_that_townlight_did_not_count_stays(desk):
+    """The web app saves the date of a clerk at intake without "deadline_reviewed_at"."""
+    due = datetime(2026, 11, 20, 6, 59, 59, tzinfo=UTC)
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=due)
+    no_date = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await _with_law(desk)
+    item = await _received(desk, request_id, None)
+    assert (item["due_on"], item["notice"]) == ("2026-11-19", "")
+    item = await _received(desk, request_id, "2026-09-18")
+    assert (item["due_on"], item["notice"]) == (
+        "2026-11-19", ("A person set or checked the due date, so it did not change. "
+                       "Check that it still fits the received date."))
+    assert (await stored(request_id)).statutory_deadline == due
+    item = await _received(desk, no_date, "2026-09-18")
+    assert (item["due_on"], item["notice"]) == (None, "")
+
+
 async def test_a_due_date_stays_when_no_law_rule_can_count_it(desk):
     due = datetime(2026, 11, 20, 6, 59, 59, tzinfo=UTC)
     request_id = await _guessed_request(desk, statutory_deadline=due, deadline_basis="Old basis")
@@ -779,6 +859,68 @@ async def test_an_approved_letter_with_an_old_received_date_cannot_close(desk):
     assert (await stored(request_id)).fulfilled_at is None
     await desk.press(view)
     assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+async def test_a_date_that_goes_back_to_the_approved_day_needs_no_new_approval(desk):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    await desk.press(await desk.view(request_id))
+    await _received(desk, request_id, "2026-11-02")
+    assert (await desk.view(request_id))["next_step"] == "approve"
+    # The day of the approval again. The time is noon now, not 13:30.
+    await _received(desk, request_id, "2026-11-03")
+    assert (await stored(request_id)).date_received != OLD_DAY
+    view = await desk.view(request_id)
+    assert view["next_step"] == "export" and artifacts.RECEIVED_CHANGED not in view["why"]
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+async def test_an_edited_letter_is_tied_to_the_received_date_too(desk):
+    """The clerk wrote the date in another way, so the exact words are not in the letter."""
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    view = await desk.view(request_id)
+    await desk.press(view, text=view["text"].replace("November 3, 2026", "11/3/2026"))
+    await desk.make_file(request_id, "response")
+    await _received(desk, request_id, "2026-11-02")
+    assert (await desk.view(request_id))["next_step"] == "approve"
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == artifacts.RECEIVED_CHANGED
+
+
+@pytest.mark.parametrize("approved", [True, False])
+async def test_a_letter_with_the_old_received_date_is_refused(desk, approved):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    view = await desk.view(request_id)
+    old = view["text"] + "\nCall us."
+    if approved:
+        await desk.press(view, text=old)
+    else:
+        await desk.act(request_id, "draft-records-response", {"responseDraft": old})
+    await _received(desk, request_id, "2026-11-02")
+    await _received(desk, request_id, "2026-11-01")
+    view = await desk.view(request_id)
+    assert view["text"] == old and view["next_step"] == "approve"
+    before = await everything()
+    assert await desk.press(view, 422) == (
+        "The letter still has the old received date, November 3, 2026. "
+        "The received date is now November 1, 2026. Correct the letter.")
+    # Also a date that was right only for a moment.
+    assert (await desk.press(view, 422, text=old.replace("November 3", "November 2"))).startswith(
+        "The letter still has the old received date, November 2, 2026.")
+    assert await everything() == before
+    # Both dates can be right: "we first wrote November 3".
+    await desk.press(view, text=old + " It came on November 1, 2026.")
+
+
+async def test_an_old_date_in_a_letter_without_the_received_field_is_fine(desk):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    await desk.call("PUT", "/answer-texts/not_kept", json={"body": "No {records}.", "version": 0})
+    await _received(desk, request_id, "2026-11-02")
+    view = await desk.view(request_id)
+    await desk.press(view, text=view["text"] + " The council met on November 3, 2026.")
 
 
 async def test_an_approved_letter_without_the_received_date_is_not_disturbed(desk):
@@ -1147,7 +1289,7 @@ async def _waiting(kind):
 
 
 def _body(view, **changes):
-    return AnswerIn(kind=view["kind"], text=view["text"],
+    return AnswerIn(kind=view["kind"], text=view["text"], asks_nothing_else=view["kind"] == "not_kept",
                     expected_response_sha256=view["saved_response_sha256"],
                     basis_sha256=view["basis_sha256"], **changes)
 
@@ -1669,7 +1811,7 @@ async def test_the_member_list_of_a_pile(desk):
     assert [(row["name"], row["state"], row["why"]) for row in listed["members"]] == [
         ("closed", "answered", ""), ("approved", "approved", ""),
         ("asked", "question_saved", ""), ("draft", "needs_look", answers.HAS_DRAFT),
-        ("plain", "needs_look", answers.NO_RECORD), ("part", "needs_look", answers.ONLY_PART),
+        ("plain", "needs_look", answers.NO_RECORD), ("part", "needs_look", answers.MAY_ASK_MORE),
         ("gone", "needs_look", answers.LIST_GONE), ("open", "to_approve", ""),
         ("new", "needs_look", answers.NOT_IN_PILE)]
     assert listed["counts"] == {
