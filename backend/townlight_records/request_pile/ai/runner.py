@@ -210,11 +210,15 @@ class Runner:
         return min(AFTER_PROBLEM, max(IDLE, time.monotonic() - self._marked))
 
     async def _show(self, **values) -> None:
-        """Save how far the work is. It never turns the step on or off."""
+        """Save how far the work is. It never turns the step on or off.
+
+        Work from before an "off" saves nothing, also when somebody turned it on again at once.
+        """
         async with self._sessions() as session:
             await session.execute(
                 update(RequestPileAI)
-                .where(RequestPileAI.enabled, RequestPileAI.worker == self._me)
+                .where(RequestPileAI.enabled, RequestPileAI.worker == self._me,
+                       RequestPileAI.changed_at == self._changed_at)
                 .values(seen_at=datetime.now(UTC), **values))
             await session.commit()
 

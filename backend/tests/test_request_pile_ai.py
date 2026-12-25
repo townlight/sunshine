@@ -316,6 +316,44 @@ async def test_off_and_on_again_during_one_question_starts_new_work(native_api, 
     await runner.close()
 
 
+@pytest.mark.parametrize("then", ["next step", "problem"])
+async def test_the_old_work_writes_nothing_over_the_new_start(native_api, program, monkeypatch,
+                                                              then):
+    """Off and on during the last question of a step. No look comes before the next save."""
+    _api, _proof, actor_id, _app = native_api
+    monkeypatch.setattr(runner_module, "AT_ONCE", 1)
+    # "next step": each question looks first. "problem": the model stops before the next look.
+    monkeypatch.setattr(runner_module, "LOOK_AGAIN", 0.0 if then == "next step" else 1000.0)
+    await _requests(actor_id, [*CRASH, *POOL])
+    await _turn(actor_id, True)
+    pressed = []
+
+    class Actor:
+        id = actor_id
+
+    async def off_and_on():
+        if not pressed and len(program.asked) == (await _state()).total:
+            async with session_factory() as session:
+                for enabled in (False, True):
+                    await service.set_ai(session, enabled, actor=Actor, native_role="local-admin")
+                await session.commit()
+            pressed.append(len(program.asked))
+            if then == "problem":
+                program.fail = lambda _prompt, _text: True
+
+    program.on_ask = off_and_on
+    runner = _runner(program)
+    await runner.once()
+    assert pressed
+    state = await _state()
+    assert (state.phase, state.problem, state.step, state.done, state.total) == (
+        "waiting", "", 0, 0, 0)
+    program.fail = lambda _prompt, _text: False
+    await runner.once()
+    assert (await _state()).phase == "ready"
+    await runner.close()
+
+
 async def test_turning_it_off_during_the_work_stops_the_work(native_api, program, monkeypatch):
     _api, _proof, actor_id, _app = native_api
     monkeypatch.setattr(runner_module, "LOOK_AGAIN", 0.0)
