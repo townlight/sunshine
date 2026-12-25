@@ -7,6 +7,7 @@ The rules for what may be offered are in `requests/reuse.py`.
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
@@ -66,6 +67,7 @@ NOT_OFFERED = "This copy is no longer offered to others. Reload the page."
 FILE_CHANGED = (
     "This released file is missing or was changed. Townlight did not attach it."
 )
+FILE_DAMAGED = "This released file is missing or was changed. Townlight did not save it."
 ATTACHED = "This copy is already attached to this request."
 OWN_REASON = "Write your own reason for the blacked-out parts."
 REQUEST_CHANGED = "This request changed. Reload and read it again."
@@ -500,3 +502,48 @@ async def _add_released(session, req, release: reuse.Release, reason: str, perso
         "Attached a copy that was released before.", copy_id=str(copy.id),
         first_copy_id=str(first.id), first_request_id=str(release.request.id),
         sha256=first.sha256)
+
+
+# --- the file of a released copy ----------------------------------------------------------------
+
+
+def _open_released_file(profile_root: Path, copy: RequestReleaseCopy):
+    """Check the bytes and give them from the same open file. No other file can take its place."""
+    stream = None
+    try:
+        path = Path(copy.stored_path).resolve(strict=True)
+        if not path.is_relative_to(files.managed_records_root(profile_root)) or not path.is_file():
+            raise ValueError
+        stream = path.open("rb")
+        digest = hashlib.file_digest(stream, "sha256").hexdigest()
+        if digest != copy.sha256 or stream.seek(0, 2) != copy.size_bytes:
+            raise ValueError
+        stream.seek(0)
+    except (OSError, ValueError):
+        if stream is not None:
+            stream.close()
+        raise ConflictError(FILE_DAMAGED) from None
+    return stream
+
+
+async def open_copy(
+    session: AsyncSession, copy_id: uuid.UUID, *, actor, native_role: str, profile_root: Path,
+):
+    """The open file of a copy that may be offered at this moment. Never the original."""
+    asked = await session.get(RequestReleaseCopy, copy_id)
+    holder = (await session.get(RecordsRequest, asked.request_id)
+              if asked is not None and asked.reused_from_id is not None else None)
+    release = await reuse.verified_release(session, copy_id, for_request=holder, lock=True)
+    if release is None:
+        # The same words for a copy that nobody may have and for a number that no copy has.
+        raise NotFoundError(NO_COPY)
+    stream = await asyncio.to_thread(_open_released_file, profile_root, release.copy)
+    try:
+        await _audit(session, "release-copy-saved", release.request.id, actor, native_role,
+                     "Saved a released copy.", copy_id=str(release.copy.id),
+                     sha256=release.copy.sha256)
+        await session.commit()
+    except BaseException:
+        stream.close()
+        raise
+    return stream, release.copy

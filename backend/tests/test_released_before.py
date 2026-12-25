@@ -1090,6 +1090,87 @@ async def test_the_locks_of_an_attach_are_taken_in_order(office):
     assert list(dict.fromkeys(seen)) == ["pile", "request", "reuse", "source", "audit"]
 
 
+# --- the file of a released copy ----------------------------------------------------------------
+
+
+async def fetch(office, copy_id):
+    return await office.api.get(f"/desktop/v1/request-pile/copies/{copy_id}/file",
+                                headers=office.headers)
+
+
+async def test_the_file_of_a_copy_that_anyone_may_have(office):
+    first, item, new = await office.reused()
+    path = await released_file(item["copy_id"])
+    original = await original_of(first)
+    reused_copy, = await office.copies(new)
+    for copy_id in (item["copy_id"], reused_copy["copy_id"]):
+        answer = await fetch(office, copy_id)
+        assert answer.status_code == 200 and answer.content == path.read_bytes()
+        assert (answer.headers["x-content-sha256"], answer.headers["content-length"]) == (
+            item["sha256"], str(item["size_bytes"]))
+        assert (answer.headers["x-content-type-options"], answer.headers["cache-control"]) == (
+            "nosniff", "no-store")
+        # Not the original, and no path or name in a header.
+        assert hashlib.sha256(answer.content).hexdigest() != original[0]
+        for value in (*original, path.name, "copy-"):
+            assert value not in str(answer.headers), value
+    entries = await audit_entries("release-copy-saved")
+    assert len(entries) == 2
+    for entry in entries:
+        assert (entry.details["copy_id"], entry.details["sha256"], entry.user_id) == (
+            item["copy_id"], item["sha256"], office.actor_id)
+        assert str(path) not in str(entry.details) and path.name not in str(entry.details)
+    office.headers = {}
+    assert (await fetch(office, item["copy_id"])).status_code == 401
+
+
+async def test_mark_02_no_file_of_a_copy_without_a_yes(office):
+    first, item, new = await office.reused()
+    reused_copy, = await office.copies(new)
+    unanswered = await office.answered("Please send the 2021 bridge plan.", "Bridge plan")
+    bridge, = await office.copies(unanswered)
+    unknown = await fetch(office, uuid.uuid4())
+    assert (unknown.status_code, unknown.json()["detail"]) == (404, released_before.NO_COPY)
+
+    async def refused(copy_id):
+        answer = await fetch(office, copy_id)
+        assert (answer.status_code, answer.content) == (404, unknown.content)
+        assert "x-content-sha256" not in answer.headers
+
+    await refused(bridge["copy_id"])
+    for audience in ("requester_only", "withdrawn"):
+        await office.say(first, audience, reason="Wrong")
+        await refused(item["copy_id"])
+        await refused(reused_copy["copy_id"])
+    # A document has no route here, so its number gives nothing.
+    async with session_factory() as session:
+        for number in await session.scalars(select(RequestDocument.id)):
+            await refused(number)
+    assert await audit_entries("release-copy-saved") == []
+
+
+async def test_mark_06_a_damaged_or_outside_file_is_not_given(office, tmp_path):
+    _first, item = await office.shared()
+    path = await released_file(item["copy_id"])
+    contents = path.read_bytes()
+    outside = tmp_path / "outside.txt"
+    outside.write_bytes(contents)
+    path.write_bytes(contents[:-1] + b"?")
+
+    async def damaged():
+        answer = await fetch(office, item["copy_id"])
+        assert (answer.status_code, answer.json()["detail"]) == (409, released_before.FILE_DAMAGED)
+
+    await damaged()
+    path.write_bytes(contents + b"x")
+    await damaged()
+    path.unlink()
+    await damaged()
+    await change(COPY.format("stored_path = :p"), c=uuid.UUID(item["copy_id"]), p=str(outside))
+    await damaged()
+    assert await audit_entries("release-copy-saved") == []
+
+
 # --- the list of answered requests --------------------------------------------------------------
 
 

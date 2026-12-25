@@ -6,7 +6,9 @@ import uuid
 from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi.responses import StreamingResponse
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.background import BackgroundTask
 
 from townlight_records.database import get_async_session
 from townlight_records.models.user import User
@@ -494,3 +496,28 @@ async def post_released_before(
             native_role=request.state.native_role,
             profile_root=request.app.state.desktop_profile_root)
     )
+
+
+@router.get("/copies/{copy_id}/file")
+async def get_copy_file(
+    request: Request,
+    copy_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    """The bytes of a released copy that anyone may have, for the city computer."""
+    stream, copy = await _commit_call(
+        session, released_before.open_copy(
+            session, copy_id, actor=actor, native_role=request.state.native_role,
+            profile_root=request.app.state.desktop_profile_root)
+    )
+
+    def chunks():
+        with stream:
+            while chunk := stream.read(1024 * 1024):
+                yield chunk
+
+    return StreamingResponse(
+        chunks(), media_type="application/octet-stream", background=BackgroundTask(stream.close),
+        headers={"Content-Length": str(copy.size_bytes), "X-Content-SHA256": copy.sha256,
+                 "X-Content-Type-Options": "nosniff", "Cache-Control": "no-store"})
