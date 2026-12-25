@@ -17,6 +17,8 @@ early which requests cannot be answered as written.
 3. Suggests which requests belong together.
 4. Suggests which requests are too vague, and which ask for records this town
    does not keep.
+5. Offers a letter for one request, from a standard text and saved facts. See
+   [Draft answers](#draft-answers).
 
 ## What it never does
 
@@ -29,8 +31,8 @@ early which requests cannot be answered as written.
 - It treats request text as untrusted data, never as an instruction.
 - It never moves, marks, answers or deletes mail.
 
-Drafting answers, group approval, reuse of released records and a public
-website are not part of this piece.
+Approval of many requests at once, reuse of released records and a public website
+are not part of this piece.
 
 ## Due dates
 
@@ -154,6 +156,65 @@ from an open request. If more than 20,000 parts match, it makes no link.
   not keep. The town writes that list, with who does keep them. The software
   cannot know that a record does not exist. Only a search shows that.
 - **A person must read this**: a scan, or a file with no readable text.
+
+## Draft answers
+
+Townlight fills a standard text with the facts of one request. A person reads the letter,
+can edit it, and approves it with one press. That press counts for that one request only. No
+route approves more than one request. Townlight sends no letter and closes nothing by itself.
+This part uses no AI.
+
+### Which letter is offered
+
+The first kind that fits is offered. The clerk can choose another kind that fits.
+
+| Kind | When |
+|---|---|
+| `copies` | there is a document, and every document has a release copy |
+| `not_kept` | the request has a mark "we do not keep this", for the whole request |
+| `question` | a person confirmed the mark "too vague" |
+| `acknowledgement` | the status is still "received" and no acknowledgement was saved before |
+
+- If a part of the request is about other records, there is no `not_kept` letter. A person who
+  dismissed the mark for one of two records also stops it.
+- The record and its keeper come from the town's list of today, not from the saved mark. If the
+  list changed, the screen says so. If the record is no longer on the list, there is no letter.
+- The words of a request never go into a letter. They never choose a field or give an order.
+- A draft that a person or the local AI wrote stays on the screen. Only an approval replaces it.
+
+### The texts
+
+Four texts ship with the product (`BUILT_IN_TEXTS` in `request_pile/answers.py`). The town can
+change each one. The fields are `{name}`, `{number}`, `{received}`, `{due}`, `{records}`,
+`{keepers}`, `{missing}` and `{copies}`. A line with an empty field is left out, so put
+`{keepers}` on its own line. A value is filled in once and never read again for fields.
+
+A confirmed pile with the relation "same request" can have its own wording. Each member still
+gets its own name, number and dates, and its own approval.
+
+### What an approval saves
+
+`copies` and `not_kept` become the approved response of the request. For `not_kept` the same
+press also confirms the mark. `question` becomes a request for more information, and
+`acknowledgement` a message. These two are never the response, so they cannot close a request.
+
+Each save adds one row to `request_letters`: the kind, the person, the time and hashes. It holds
+no letter text. The audit log gets no letter text and no contact data from this step.
+
+The save is refused with 409 when the draft, a fact, a copy or a standard text changed after the
+person opened the letter. The order of locks is: pile, request, marks, audit. A save waits at most
+10 seconds for each lock, because an import can hold the pile lock for a long time.
+
+### Closing
+
+The checks for closing are the same as before, with two changes in `requests/artifacts.py`:
+
+- **"We do not keep this" needs no release package**, because there is nothing to pack. This
+  counts only when the newest saved letter is `not_kept`, its text is the approved response, and
+  the request has no document, no release copy and no exemption decision or flag. An approval, an
+  exported response and a named person are still needed.
+- **The copies must be the approved ones.** If a copy was added or changed after a `copies` letter
+  was approved, the request cannot be marked as answered until a person approves the letter again.
 
 ## Where it lives
 

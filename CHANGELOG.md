@@ -57,6 +57,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Find more repeats with small changes in the wording, and keep requests apart when a number, street, name, board, period or kind of paper differs. A town record can tie a parcel, account or case number to an address; the reason names that record. The rules use no AI model. They do not find most repeats that people tell in their own words.
 - Add a local AI step that finds more repeats in people's own words. It is off until a Townlight administrator turns it on. It runs only on the city's computer, with two pinned models (Gemma 4 E4B and Qwen3-Embedding 0.6B, a 7.2 GB download). It only suggests piles. A clerk confirms or dismisses each one. Turn it off and the rules work as before.
 - Read "the May 14 Cannery Road fire" as a day and a street, not as house number 14. Read "FY 2026-27" as one fiscal year. Join a form letter that two people sent with another name below it.
+- Offer a letter for one request: released copies, "we do not keep this", a question or an acknowledgement. A clerk reads it, can edit it and approves it for that one request. Townlight sends nothing and uses no AI for this. The town can change the four standard texts, and a confirmed pile can have its own wording.
+- Close a request for records the town does not keep without a release package. This works only after a person approved that letter, and only when the request has no document, release copy, or exemption decision or flag.
+- Refuse to mark a request as answered when its release copies changed after the letter with the list of copies was approved.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 
