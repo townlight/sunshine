@@ -465,3 +465,13 @@ async def put_copy_reuse(
         session, released_before.set_reuse(session, request_id, copy_id, data, actor=actor,
                                            native_role=request.state.native_role)
     )
+
+
+@router.get("/requests/{request_id}/released-before")
+async def get_released_before(
+    request_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    """Its own call, so the request opens at once."""
+    return await _commit_call(session, released_before.released_before(session, request_id))

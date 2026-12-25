@@ -5,8 +5,11 @@ All names, places and files are made up.
 """
 
 import asyncio
+import json
+import time
 import uuid
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 import sqlalchemy as sa
@@ -22,7 +25,10 @@ from townlight_records.audit.logger import verify_chain
 from townlight_records.models.audit import AuditLog
 from townlight_records.models.records_files import ReleaseCopyReuse
 from townlight_records.models.request import RecordsRequest, RequestStatus
-from townlight_records.request_pile import released_before
+from townlight_records.models.request_pile import RequestMark
+from townlight_records.request_pile import answers, released_before
+from townlight_records.request_pile.grouping import same_requests, suggest_piles
+from townlight_records.request_pile.reading import RequestText
 from townlight_records.requests import reuse
 
 PLAN = "Please send the 2020 road plan for Alder Street."
@@ -62,6 +68,9 @@ class Office(Desk):
             "PUT", f"/requests/{request_id}/copies/{copy['copy_id']}/reuse", expected, json={
                 "audience": audience, "reason": "", "checked": False, "version": copy["version"],
                 **changes})
+
+    async def before(self, request_id, expected=200):
+        return await self.call("GET", f"/requests/{request_id}/released-before", expected)
 
     async def shared(self, words=PLAN, title="Road plan", **changes):
         """An answered request, and a person said that anyone may have its copy."""
@@ -166,6 +175,7 @@ async def test_only_a_signed_in_clerk_can_read_or_answer(office):
     office.headers = {}
     await office.copies(request_id, 401)
     await office.say(request_id, expected=401, copy=copy)
+    await office.before(request_id, 401)
     await office.call("GET", "/requests", 401, params={"view": "answered"})
 
 
@@ -337,6 +347,261 @@ async def test_two_departments_do_not_share_a_copy(office):
         found = await verified(
             item["copy_id"], for_request=RecordsRequest(department_id=second))
         assert (found is not None) is fits
+
+
+# --- finding an earlier answer -------------------------------------------------------------------
+
+
+def secrets_of(item, *more):
+    return [item["title"], item["file_name"], item["sha256"], item["copy_id"], *more]
+
+
+def assert_nothing_of(body, item, *more):
+    for value in secrets_of(item, *more):
+        assert value not in json.dumps(body), value
+
+
+async def test_a_copy_that_anyone_may_have_is_offered_with_its_facts(office):
+    request_id, item = await office.shared(title="Alder road plan", name="Ada Quill")
+    new = await office.request(name="Bea Quill")
+    before = await everything()
+    body = await office.before(new)
+    assert (body["looked_at"], body["limit_reached"], body["why_none"]) == (1, False, None)
+    offer, = body["items"]
+    today = datetime.now(ZoneInfo("UTC")).date().isoformat()
+    number = (await stored(request_id)).public_tracking_number
+    assert offer == {
+        **{key: item[key] for key in ("copy_id", "title", "file_name", "size_bytes", "sha256",
+                                      "status")},
+        "number": number, "released_on": today, "released_by": "Synthetic Records Officer",
+        "why": offer["why"], "version": 1, "attached": False, "decisions_note": "",
+        "decisions": [{"decision": "release", "basis": "Open record", "person": "records staff",
+                       "on": today}],
+        "new_basis": f"Same copy as released in {number}"}
+    assert "Same period: calendar year 2020." in offer["why"] or "2020" in offer["why"]
+    assert "Quill" not in json.dumps(body) and "stored_path" not in offer
+    assert await everything() == before
+
+
+async def test_mark_01_after_the_update_nothing_is_offered(office):
+    request_id = await office.answered()
+    new = await office.request()
+    body = await office.before(new)
+    assert body == {"looked_at": 0, "limit_reached": False, "why_none": None, "items": []}
+    item, = await office.copies(request_id)
+    await office.say(request_id)
+    assert [offer["copy_id"] for offer in (await office.before(new))["items"]] == [item["copy_id"]]
+
+
+@pytest.mark.parametrize("audience", [None, "requester_only", "withdrawn"])
+async def test_mark_02_a_copy_without_a_yes_leaves_no_trace(office, audience):
+    request_id = await office.answered(title="Alder road plan", name="Ada Quill")
+    if audience is not None:
+        await office.say(request_id)
+        await office.say(request_id, audience, reason="It shows a private yard")
+    item, = await office.copies(request_id)
+    twin, new = await office.request(name="Bea Quill"), await office.request(name="Cy Quill")
+    await office.pile(request_id, twin, new)
+    body = await office.before(new)
+    assert body == {"looked_at": 0, "limit_reached": False, "why_none": None, "items": []}
+    number = (await stored(request_id)).public_tracking_number
+    for path in (f"/requests/{new}", f"/requests/{new}/answer", f"/requests/{new}/copies"):
+        assert_nothing_of(await office.call("GET", path), item, number, "private yard")
+
+
+async def test_mark_02_a_yes_and_a_no_in_one_answer(office):
+    request_id = await office.request()
+    await office.attach(request_id, "Alder road plan")
+    await office.attach(request_id, "Alder claim of a neighbour")
+    await office.decided(request_id, basis="Open record")
+    await office.decided(request_id, basis="The neighbour agreed to the claim")
+    await office.press(await office.view(request_id))
+    await office.finish(request_id)
+    plan, claim = await office.copies(request_id)
+    await office.say(request_id, copy=plan)
+    new = await office.request()
+    offer, = (await office.before(new))["items"]
+    # A decision has no link to a document, so none is shown: it could be about the other copy.
+    assert (offer["title"], offer["decisions"], offer["decisions_note"]) == (
+        "Alder road plan", [], released_before.OTHER_DECISIONS)
+    assert_nothing_of(offer, claim, "neighbour")
+    await office.say(request_id, "requester_only", copy=claim)
+    offer, = (await office.before(new))["items"]
+    assert_nothing_of(offer, claim, "neighbour")
+    claim = (await office.copies(request_id))[1]
+    await office.say(request_id, copy=claim)
+    offers = (await office.before(new))["items"]
+    assert [len(offer["decisions"]) for offer in offers] == [2, 2]
+
+
+async def test_decisions_that_do_not_fit_the_copy_are_not_shown(office):
+    request_id = await office.request()
+    await office.attach(request_id)
+    await office.decided(request_id)
+    await office.act(request_id, "add-records-exemption-decision", {
+        "exemptionSource": "A private letter", "exemptionKind": "x", "exemptionFinding": "y",
+        "exemptionDecision": "exempt", "exemptionBasis": "It is about a neighbour"})
+    await office.press(await office.view(request_id))
+    await office.finish(request_id)
+    await office.say(request_id)
+    offer, = (await office.before(await office.request()))["items"]
+    assert [row["decision"] for row in offer["decisions"]] == ["release"]
+    assert "neighbour" not in json.dumps(offer) and "private letter" not in json.dumps(offer)
+
+
+async def test_mark_03_a_personnel_file_is_offered_to_nobody(office):
+    request_id = await office.answered(MINE, "Personnel file", name="Ada Quill")
+    await office.say(request_id, "requester_only")
+    item, = await office.copies(request_id)
+    for name in ("Bea Quill", "Ada Quill"):
+        body = await office.before(await office.request(MINE, name=name))
+        assert (body["items"], body["looked_at"]) == ([], 0)
+        assert_nothing_of(body, item)
+
+
+async def test_mark_04_my_words_get_no_offer_by_either_way(office):
+    words = "Please send my 2020 road plan for Alder Street."
+    request_id = await office.answered()
+    await office.say(request_id)
+    item, = await office.copies(request_id)
+    new = await office.request(words)
+    await office.pile(request_id, new)
+    body = await office.before(new)
+    assert body == {"looked_at": 0, "limit_reached": False, "items": [],
+                    "why_none": released_before.ABOUT_SELF}
+    assert_nothing_of(body, item)
+
+
+async def test_a_vague_an_unread_an_empty_and_a_done_request_get_no_offer(office):
+    request_id, _item = await office.shared()
+    vague, unread, empty = [await office.request(words) for words in (PLAN, PLAN, " \n")]
+    async with session_factory() as session:
+        session.add(RequestMark(request_id=uuid.UUID(vague), kind="too_vague", reason="x",
+                                state="suggested"))
+        await session.commit()
+    await office.unread_file(unread)
+    for new, why in ((vague, released_before.TOO_VAGUE), (unread, answers.UNREAD_FILE),
+                     (empty, released_before.NO_TEXT),
+                     (request_id, "This request is already answered or closed.")):
+        body = await office.before(new)
+        assert (body["items"], body["looked_at"], body["why_none"]) == ([], 0, why)
+    await office.decide(vague, "too_vague", "dismiss")
+    await office.decide(unread, "needs_reading", "dismiss")
+    assert len((await office.before(vague))["items"]) == 1
+    assert len((await office.before(unread))["items"]) == 1
+
+
+async def test_marks_12_13_a_copy_that_fails_a_check_leaves_no_trace(office):
+    request_id, item = await office.shared()
+    new = await office.request()
+    await office.pile(request_id, new)
+    assert len((await office.before(new))["items"]) == 1
+    await change("UPDATE documents SET department_id = gen_random_uuid()")
+    body = await office.before(new)
+    assert (body["items"], body["looked_at"]) == ([], 0)
+    await change("UPDATE documents SET department_id = NULL")
+    await change(COPY.format("file_name = 'plan (typed reference marker)'"),
+                 c=uuid.UUID(item["copy_id"]))
+    body = await office.before(new)
+    assert body["items"] == [] and body["why_none"] is None
+    assert_nothing_of(body, {**item, "file_name": "plan (typed"})
+
+
+@pytest.mark.parametrize("words", [
+    "Please send the 2024 budget for the water fund.",      # another year
+    "Please send the 2023 overtime report for the water fund.",
+    "Please send the inspection cards for 14 Kestrel Lane in 2023.",
+])
+async def test_mark_15_the_same_subject_is_not_enough(office, words):
+    await office.shared("Please send the 2023 budget for the water fund.", "Budget 2023")
+    await office.shared("Please send the police reports for 14 Kestrel Lane in 2023.", "Reports",
+                        name="Bea Quill")
+    body = await office.before(await office.request(words))
+    assert (body["looked_at"], body["items"], body["why_none"]) == (2, [], None)
+    same = await office.before(
+        await office.request("Please send the 2023 budget for the water fund."))
+    assert [offer["title"] for offer in same["items"]] == ["Budget 2023"]
+
+
+async def test_a_confirmed_pile_is_the_second_way_in(office):
+    request_id, item = await office.shared()
+    other = "Could you mail the drawings of the works near the school?"
+    new = await office.request(other)
+    assert (await office.before(new))["items"] == []
+    for options in ({"state": "suggested"}, {"relation": "same_subject"}):
+        await office.pile(request_id, new, **options)
+    await office.pile(request_id, suggested=(new,))
+    await office.pile(new, suggested=(request_id,))
+    assert (await office.before(new))["items"] == []
+    await office.pile(request_id, new)
+    offer, = (await office.before(new))["items"]
+    number = (await stored(request_id)).public_tracking_number
+    assert (offer["copy_id"], offer["why"]) == (
+        item["copy_id"], f"A person confirmed that this request and {number} ask for the same.")
+    # Found in both ways, it stands there once.
+    both = await office.request()
+    await office.pile(request_id, both)
+    offer, = (await office.before(both))["items"]
+    assert offer["why"].startswith("A person confirmed") and "2020" in offer["why"]
+
+
+async def test_mark_17_no_ai_is_needed_or_used(office, monkeypatch):
+    def no_network(*args, **kwargs):
+        raise AssertionError("no model may be called")
+
+    monkeypatch.setattr("httpx.AsyncHTTPTransport.handle_async_request", no_network)
+    monkeypatch.setattr("httpx.HTTPTransport.handle_request", no_network)
+    await office.shared()
+    assert len((await office.before(await office.request()))["items"]) == 1
+    async with session_factory() as session:
+        assert not await session.scalar(sa.text("SELECT count(*) FROM request_pile_ai WHERE enabled"))
+
+
+async def test_the_search_has_a_limit_and_says_so(office, monkeypatch):
+    await office.shared("Please send the 2019 budget for the water fund.", "Old")
+    await office.shared(title="New")
+    monkeypatch.setattr(released_before, "MOST_LOOKED_AT", 1)
+    body = await office.before(await office.request())
+    assert (body["looked_at"], body["limit_reached"]) == (1, True)
+    assert [offer["title"] for offer in body["items"]] == ["New"]
+    monkeypatch.setattr(released_before, "MOST_LOOKED_AT", 2)
+    assert (await office.before(await office.request()))["limit_reached"] is False
+
+
+def test_one_against_many_gives_the_same_answer_as_the_piles():
+    items = [RequestText(str(index), text, date(2027, 6, 1)) for index, text in enumerate(SAMPLES)]
+    together = {frozenset(pile.member_keys) for pile in suggest_piles(items)
+                if pile.relation == "same_request"}
+    for item in items:
+        mates = set().union(*(group for group in together if item.key in group)) - {item.key}
+        found = same_requests(item, [other for other in items if other.key != item.key])
+        assert set(found) == mates, item.text
+    assert together == {frozenset({"0", "1"}), frozenset({"2", "3"})}
+
+
+SAMPLES = (
+    "Please send the police report for 14 Kestrel Lane in March 2022.",
+    "I want the police report for 14 Kestrel Lane, March 2022.",
+    "Please send the 2020 road plan for Alder Street.",
+    "The 2020 road plan for Alder Street, please.",
+    "Please send the police report for 16 Kestrel Lane in March 2022.",
+    "Please send the police report for 14 Kestrel Lane in March 2023.",
+)
+
+
+def test_the_largest_search_takes_at_most_five_seconds():
+    streets = ["Kestrel Lane", "Thistle Court", "Mallow Street", "Fennwick Road"]
+    records = ["building permits and inspection cards", "septic records and property card",
+               "drainage report", "invoices and correspondence", "police log and call sheets"]
+    items = [RequestText(f"T{index:04d}", (
+        f"Hello, please send me the {records[index % 5]} for {10 + index % 400} "
+        f"{streets[index % 4]} for calendar year {2000 + index % 25}. " + "Thank you. " * 5),
+        date(2027, 6, 15)) for index in range(released_before.MOST_LOOKED_AT + 1)]
+    started = time.perf_counter()
+    found = same_requests(items[0], items[1:])
+    elapsed = time.perf_counter() - started
+    print(f"one against {len(items) - 1}: {elapsed:.2f} s, {len(found)} found")
+    assert elapsed < 5.0, elapsed
 
 
 # --- the list of answered requests --------------------------------------------------------------

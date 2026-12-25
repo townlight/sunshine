@@ -566,6 +566,11 @@ def _pairs(things: Sequence[Thing]) -> set[tuple[int, int]]:
             for pos, left in enumerate(shelf) for right in shelf[pos + 1:]}
 
 
+def same_request(a: Thing, b: Thing) -> bool:
+    """The rule of a pile for two requests alone: they can join, and nothing speaks against it."""
+    return bool(_pairs((a, b))) and likeness(a, b) > 0
+
+
 def group_same(things: Sequence[Thing]) -> list[list[int]]:
     """Groups of places in `things`. Surest pairs join first; no group holds a conflict."""
     scores = {pair: value for pair in _pairs(things)

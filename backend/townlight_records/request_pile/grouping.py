@@ -24,6 +24,7 @@ from .matching import (
     listed_kinds,
     lone_names,
     numbered,
+    same_request,
     shared_link,
     sorts_of,
     topic_words,
@@ -505,14 +506,35 @@ class Reading:
         return [[self.things[index].key for index in group] for group in self.groups]
 
 
-def read_requests(items: Sequence[RequestText], links: Sequence[Link] = ()) -> Reading:
-    """Read all requests once. Input order does not matter."""
+def _read(items: Sequence[RequestText],
+          links: Sequence[Link] = ()) -> tuple[list[_Item], list[Thing]]:
     ordered = _in_order(items)
     fixed = repair_texts([item.text or "" for item in ordered])
     ordered = [replace(item, text=text) for item, text in zip(ordered, fixed, strict=True)]
     parsed = _build_items(ordered)
-    things = _things(ordered, parsed, links)
+    return parsed, _things(ordered, parsed, links)
+
+
+def read_requests(items: Sequence[RequestText], links: Sequence[Link] = ()) -> Reading:
+    """Read all requests once. Input order does not matter."""
+    parsed, things = _read(items, links)
     return Reading(parsed, things, group_same(things))
+
+
+def same_requests(new: RequestText, others: Sequence[RequestText]) -> dict[str, str]:
+    """The keys of the other requests that ask for the same as the new one, each with the reason.
+
+    One against many, with the rules and the words of a same-request pile. Every other request is
+    compared with the new one only. The same subject is never enough.
+    """
+    parsed, things = _read([new, *others])
+    place = next(index for index, thing in enumerate(things) if thing.key == new.key)
+    found = {}
+    for index, thing in enumerate(things):
+        if index != place and same_request(things[place], thing):
+            pile = _same_request_pile([parsed[place], parsed[index]], [things[place], thing])
+            found[thing.key] = pile.reasons[new.key]
+    return found
 
 
 def suggest_piles(items: Sequence[RequestText], links: Sequence[Link] = ()) -> list[Pile]:

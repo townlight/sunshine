@@ -6,21 +6,37 @@ The rules for what may be offered are in `requests/reuse.py`.
 
 from __future__ import annotations
 
+import asyncio
 import uuid
 from datetime import UTC, datetime
 
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
+from townlight_records.models.document import Document
+from townlight_records.models.records_artifacts import RequestPublication
+from townlight_records.models.records_evidence import RequestExemptionDecision
 from townlight_records.models.records_files import ReleaseCopyReuse, RequestReleaseCopy
-from townlight_records.models.request import RecordsRequest
+from townlight_records.models.request import RecordsRequest, RequestDocument
+from townlight_records.models.request_pile import RequestMark, RequestPile, RequestPileMember
 from townlight_records.models.user import User
-from townlight_records.request_pile.answers import NO_REQUEST, _ten_second_locks, clean
-from townlight_records.request_pile.queries import build_context, pile_lock, read_settings_row
-from townlight_records.request_pile.service import ConflictError, NotFoundError
+from townlight_records.request_pile.answers import (
+    NO_REQUEST,
+    UNREAD_FILE,
+    _ten_second_locks,
+    clean,
+)
+from townlight_records.request_pile.grouping import same_requests
+from townlight_records.request_pile.queries import (
+    build_context,
+    pile_lock,
+    read_settings_row,
+    request_texts,
+)
+from townlight_records.request_pile.service import REQUEST_DONE, ConflictError, NotFoundError
 from townlight_records.request_pile.town_time import town_zone
-from townlight_records.requests import artifacts, reuse
+from townlight_records.requests import artifacts, reuse, workflow
 
 NO_COPY = "This copy was not found."
 CHOICE_CHANGED = "Someone else changed this choice. Reload and try again."
@@ -28,7 +44,24 @@ SAY_WHY = "Write why this copy must not be offered any more."
 CHECK_FIRST = "Check first that this copy is not about a private person."
 REASON_LONG = "The reason is longer than 2,000 characters. Make it shorter."
 REASON_SIGNS = "The reason has a character that Townlight cannot save."
+ABOUT_SELF = (
+    "This request may be about the person who asked. "
+    "Townlight offers no copies of earlier answers for it."
+)
+NO_TEXT = "This request has no text that Townlight can read."
+TOO_VAGUE = (
+    "This request has the mark: too vague. "
+    "Townlight offers no copies of earlier answers for it."
+)
+OTHER_DECISIONS = (
+    "Townlight cannot tell which decision belongs to this copy. "
+    "Open the earlier request to read them."
+)
 MAX_REASON = 2_000
+# The newest answered requests that one search reads, and the most copies on one screen.
+# 2,000 requests took more than five seconds.
+MOST_LOOKED_AT = 1_000
+MOST_OFFERS = 50
 
 
 async def _request(session, request_id: uuid.UUID, *, lock: bool = False) -> RecordsRequest:
@@ -161,3 +194,176 @@ async def set_reuse(
             warning_shown=warned, checked=data.checked, version=answer.version,
         )
         return await _own_copy(session, req, title, copy)
+
+
+# --- released before ----------------------------------------------------------------------------
+
+
+async def _no_offer_reason(session, req) -> str:
+    """Why Townlight looks for nothing. It is about the new request only, never about a copy."""
+    try:
+        workflow.ensure_active(req)
+    except ValueError:
+        return REQUEST_DONE
+    if not (req.description or "").strip():
+        return NO_TEXT
+    if reuse.own_words(req.description):
+        return ABOUT_SELF
+    kinds = set(await session.scalars(select(RequestMark.kind).where(
+        RequestMark.request_id == req.id, RequestMark.state != "dismissed")))
+    if "needs_reading" in kinds:
+        return UNREAD_FILE
+    return TOO_VAGUE if "too_vague" in kinds else ""
+
+
+def _anyone(*conditions):
+    """First copies with the answer "anyone". `verified_release` does the full check later."""
+    return (select(RequestReleaseCopy.id)
+            .join(ReleaseCopyReuse, ReleaseCopyReuse.copy_id == RequestReleaseCopy.id)
+            .join(RequestDocument, RequestDocument.id == RequestReleaseCopy.attachment_id)
+            .join(Document, Document.id == RequestDocument.document_id)
+            .where(ReleaseCopyReuse.audience == "anyone",
+                   RequestReleaseCopy.reused_from_id.is_(None),
+                   Document.department_id.is_(None), *conditions))
+
+
+async def _found_by_words(session, req) -> tuple[dict[uuid.UUID, str], int, bool]:
+    """First copies of answered requests that ask for the same, with the reason."""
+    earlier = select(
+        RecordsRequest.id, RecordsRequest.description, RecordsRequest.date_received,
+    ).where(
+        RecordsRequest.id != req.id, RecordsRequest.fulfilled_at.is_not(None),
+        _anyone(RequestReleaseCopy.request_id == RecordsRequest.id).exists(),
+    ).order_by(RecordsRequest.fulfilled_at.desc(), RecordsRequest.id).limit(MOST_LOOKED_AT + 1)
+    if req.department_id is not None:
+        earlier = earlier.where(or_(RecordsRequest.department_id.is_(None),
+                                    RecordsRequest.department_id == req.department_id))
+    rows = (await session.execute(earlier)).all()
+    limited, rows = len(rows) > MOST_LOOKED_AT, rows[:MOST_LOOKED_AT]
+    if not rows:
+        return {}, 0, False
+    ctx = build_context(await read_settings_row(session))
+    same = await asyncio.to_thread(
+        same_requests, request_texts([req], ctx)[0], request_texts(rows, ctx))
+    copies = (await session.execute(
+        _anyone(RequestReleaseCopy.request_id.in_([uuid.UUID(key) for key in same]))
+        .add_columns(RequestReleaseCopy.request_id))).all() if same else []
+    return {copy_id: same[str(request_id)] for copy_id, request_id in copies}, len(rows), limited
+
+
+async def _found_in_pile(session, req) -> dict[uuid.UUID, str]:
+    """First copies that an answered member holds, in a pile that a person confirmed."""
+    mine = (select(RequestPileMember.pile_id)
+            .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
+            .where(RequestPileMember.request_id == req.id,
+                   RequestPileMember.state == "confirmed",
+                   RequestPile.state == "confirmed", RequestPile.relation == "same_request"))
+    rows = (await session.execute(
+        select(func.coalesce(RequestReleaseCopy.reused_from_id, RequestReleaseCopy.id),
+               RecordsRequest.public_tracking_number)
+        .join(RecordsRequest, RecordsRequest.id == RequestReleaseCopy.request_id)
+        .join(RequestPileMember, RequestPileMember.request_id == RecordsRequest.id)
+        .where(RequestPileMember.pile_id.in_(mine), RequestPileMember.state == "confirmed",
+               RecordsRequest.id != req.id, RecordsRequest.fulfilled_at.is_not(None))
+        .distinct(RequestReleaseCopy.attachment_id)
+        .order_by(RequestReleaseCopy.attachment_id, RequestReleaseCopy.position.desc(),
+                  RequestReleaseCopy.id.desc())
+    )).all()
+    found: dict[uuid.UUID, str] = {}
+    for copy_id, number in sorted(rows, key=lambda row: row[1] or ""):
+        found.setdefault(copy_id, "A person confirmed that this request and "
+                         f"{clean(number) or 'an earlier request'} ask for the same.")
+    return found
+
+
+async def find_offers(
+    session, req, *, only: uuid.UUID | None = None
+) -> tuple[list[tuple[reuse.Release, str]], int, bool]:
+    """Every copy that may be offered for this open request now, the newest answer first.
+
+    Both ways only find. `verified_release` decides, and a copy that fails it leaves no trace.
+    """
+    found, looked_at, limited = await _found_by_words(session, req)
+    for copy_id, why in (await _found_in_pile(session, req)).items():
+        found[copy_id] = f"{why} {found[copy_id]}" if copy_id in found else why
+    if only is not None:
+        found = {copy_id: why for copy_id, why in found.items() if copy_id == only}
+    order = [copy_id for copy_id, in await session.execute(
+        select(RequestReleaseCopy.id)
+        .join(RecordsRequest, RecordsRequest.id == RequestReleaseCopy.request_id)
+        .where(RequestReleaseCopy.id.in_(found))
+        .order_by(RecordsRequest.fulfilled_at.desc().nulls_last(), RecordsRequest.id,
+                  RequestReleaseCopy.position, RequestReleaseCopy.id))] if found else []
+    offers = []
+    for copy_id in order:
+        release = await reuse.verified_release(session, copy_id, for_request=req)
+        if release is not None:
+            offers.append((release, found[copy_id]))
+        if len(offers) == MOST_OFFERS:
+            break
+    return offers, looked_at, limited
+
+
+async def _earlier_decisions(session, release: reuse.Release) -> list[dict] | None:
+    """What was decided for this copy then, or None when that cannot be told.
+
+    A decision has no link to a document. So it is shown only when every document of that request
+    may be offered too. Else it could give away something about another copy.
+    """
+    for _id, _title, copy in await artifacts.document_copies(session, release.request.id):
+        if copy is None or await reuse.verified_release(session, copy.id) is None:
+            return None
+    kind = "redact" if release.copy.status == "redacted copy" else "release"
+    return [{
+        "decision": row.decision, "basis": row.basis,
+        "person": clean(row.reviewer_label) or await _person(session, row.actor_id),
+        "on": await _town_day(session, row.created_at),
+    } for row in await session.scalars(
+        select(RequestExemptionDecision).where(
+            RequestExemptionDecision.request_id == release.request.id,
+            RequestExemptionDecision.decision == kind)
+        .order_by(RequestExemptionDecision.position, RequestExemptionDecision.id))]
+
+
+def same_copy_text(release: reuse.Release) -> str:
+    number = clean(release.request.public_tracking_number)
+    return f"Same copy as released in {number}" if number else (
+        "Same copy as released for an earlier request")
+
+
+async def _offer_view(session, req, release: reuse.Release, why: str) -> dict:
+    copy, first = release.copy, release.request
+    decisions = await _earlier_decisions(session, release)
+    publisher = await session.scalar(
+        select(RequestPublication.actor_id).where(RequestPublication.request_id == first.id)
+        .order_by(RequestPublication.created_at.desc(), RequestPublication.id).limit(1))
+    return {
+        "copy_id": str(copy.id), "title": release.title, "file_name": copy.file_name,
+        "size_bytes": copy.size_bytes, "sha256": copy.sha256, "status": copy.status,
+        "number": first.public_tracking_number or "",
+        "released_on": await _town_day(session, first.fulfilled_at),
+        "released_by": await _person(session, publisher), "why": why,
+        "decisions": decisions or [],
+        "decisions_note": OTHER_DECISIONS if decisions is None else "",
+        # The new decision for a copy that is released as is. A redacted copy needs own words.
+        "new_basis": "" if copy.status == "redacted copy" else same_copy_text(release),
+        "version": release.answer.version,
+        "attached": await _is_attached(session, req, copy.id),
+    }
+
+
+async def _is_attached(session, req, copy_id: uuid.UUID) -> bool:
+    return await session.scalar(select(RequestReleaseCopy.id).where(
+        RequestReleaseCopy.request_id == req.id,
+        RequestReleaseCopy.reused_from_id == copy_id).limit(1)) is not None
+
+
+async def released_before(session: AsyncSession, request_id: uuid.UUID) -> dict:
+    """The released copies that may be offered for one open request. Writes nothing, uses no AI."""
+    req = await _request(session, request_id)
+    why_none = await _no_offer_reason(session, req)
+    offers, looked_at, limited = ([], 0, False) if why_none else await find_offers(session, req)
+    return {
+        "looked_at": looked_at, "limit_reached": limited, "why_none": why_none or None,
+        "items": [await _offer_view(session, req, release, why) for release, why in offers],
+    }
