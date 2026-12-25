@@ -40,6 +40,11 @@ from townlight_records.models.request import (
     RequestDocument,
     RequestStatus,
 )
+from townlight_records.models.request_answers import (
+    RequestAnswerText,
+    RequestLetter,
+    RequestPileAnswer,
+)
 from townlight_records.models.request_pile import (
     RequestImport,
     RequestImportRow,
@@ -88,6 +93,7 @@ __all__ = [
     "NotificationTemplate",
     "PromptTemplate",
     "RecordsRequest",
+    "RequestAnswerText",
     "RequestArtifact",
     "RequestDocument",
     "RequestEvidenceNote",
@@ -95,11 +101,13 @@ __all__ = [
     "RequestFileEvidence",
     "RequestImport",
     "RequestImportRow",
+    "RequestLetter",
     "RequestMark",
     "RequestMessage",
     "RequestPile",
     "RequestPileAI",
     "RequestPileAIAnswer",
+    "RequestPileAnswer",
     "RequestPileMember",
     "RequestPileSettings",
     "RequestPublicStatus",
