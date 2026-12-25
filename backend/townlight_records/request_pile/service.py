@@ -902,7 +902,10 @@ async def decide_mark(
     )
     if mark is None:
         raise NotFoundError("This mark was not found.")
-    if mark.state != "suggested":
+    # "Yes, a person must read this" is not the end: later a person says "I read the file".
+    read_later = (mark.kind == "needs_reading" and mark.state == "confirmed"
+                  and decision == "dismiss")
+    if mark.state != "suggested" and not read_later:
         raise ConflictError("This mark was already decided.")
     old = {"state": mark.state}
     mark.state = "confirmed" if decision == "confirm" else "dismissed"

@@ -124,8 +124,8 @@ ACKNOWLEDGED = "An acknowledgement was saved before."
 HAS_DRAFT = "This request already has a draft."
 NO_ANSWER = "Townlight has no standard answer for this request. Write your own answer."
 UNREAD_FILE = (
-    "A file of this request has no text that Townlight can read. Open the file and read it. "
-    "Then decide the mark: A person must read this."
+    "A file of this request has no text that Townlight can read. "
+    "Open the file, read it, and press: I read the file."
 )
 RECEIVED_GUESSED = (
     "The received date is a guess, and nobody has checked it. "
@@ -433,9 +433,8 @@ async def _facts(
     facts.has_record_mark = bool(live)
     read = await asyncio.to_thread(read_not_kept, item, saved, ctx.not_kept)
     problem = read.problem
-    if live and not problem and any(
-            mark.kind == "needs_reading" and mark.state == "suggested" for mark in marks):
-        problem = UNREAD_FILE
+    if live and not problem:
+        problem = _unread_reason(marks)
     if problem:
         facts.why_not["not_kept"] = problem
     else:
@@ -804,8 +803,9 @@ def _list_reason(saved: list, lines: tuple[NotKept, ...]) -> str:
 
 
 def _unread_reason(marks: list) -> str:
+    """Only "I read the file" (dismissed) ends this. "Yes, a person must read it" does not."""
     return UNREAD_FILE if any(
-        mark.kind == "needs_reading" and mark.state == "suggested" for mark in marks) else ""
+        mark.kind == "needs_reading" and mark.state != "dismissed" for mark in marks) else ""
 
 
 def _member_state(row, letter_kind, marks, documents, wording, lines, texts) -> tuple[str, str]:
