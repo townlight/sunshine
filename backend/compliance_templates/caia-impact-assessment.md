@@ -26,13 +26,13 @@ Under the Colorado AI Act (SB 24-205), a "high-risk artificial intelligence syst
 
 Townlight Records is classified as **not high-risk** for the following reasons:
 
-1. **No autonomous decision-making:** Townlight Records does not make, and is not a substantial factor in making, any consequential decision. The system provides suggestions and draft content that must be reviewed and approved by authorized human staff before any action is taken.
+1. **No autonomous decision-making:** Townlight Records does not make, and is not a substantial factor in making, any consequential decision. The system provides suggestions and draft content. {{CITY_NAME}} requires authorized staff to review and approve them before any action is taken.
 
-2. **Advisory role only:** The system functions as a staff productivity tool that assists with document search, reading scanned pages, exemption identification, response drafting and, if the city turns it on, finding repeat requests. It does not determine whether a records request is granted, denied, or partially fulfilled.
+2. **Advisory role only:** The system functions as a staff productivity tool that assists with document search, reading scanned pages, exemption identification, response drafting and, only if the request pile is installed and an administrator turned on its local AI, finding repeat requests. It does not determine whether a records request is granted, denied, or partially fulfilled.
 
-3. **No direct impact on individuals:** The system does not evaluate, score, classify, or make determinations about individual requesters. It processes documents and request text, not people.
+3. **No direct impact on individuals:** The system does not evaluate, score, classify, or make determinations about individual requesters. It processes documents and request text. The model that drafts a letter also receives the requester's name.
 
-4. **Human review:** {{CITY_NAME}} requires staff to review every output of the system before it affects the outcome of a records request. Staff retain full authority to accept, modify, or reject any AI suggestion.
+4. **Human review:** {{CITY_NAME}} requires staff to review every output of the system before it affects the outcome of a records request. Staff can accept or reject any exemption flag and can change any draft.
 
 5. **No consequential government services determination:** Processing efficiency for records requests does not constitute a consequential decision regarding access to government services. The legal right to records is determined by statute, and the AI does not alter that right.
 
@@ -40,7 +40,7 @@ Townlight Records is classified as **not high-risk** for the following reasons:
 
 Despite the non-high-risk classification, {{CITY_NAME}} voluntarily adopts the following practices consistent with the spirit of the Colorado AI Act to demonstrate responsible AI governance.
 
-## 2. Human-in-the-Loop Enforcement
+## 2. Human Review
 
 The following table documents every decision point where Townlight Records produces output that could influence records request processing, and the corresponding human oversight requirement:
 
@@ -51,12 +51,12 @@ The following table documents every decision point where Townlight Records produ
 | Repeat requests (only if the request pile is installed and an administrator turned on its local AI) | Suggests which requests ask for the same records | Staff confirms or dismisses each suggestion | Yes — an administrator can turn this AI off for the whole city |
 | Exemption identification | Flags text that may be exempt, with a category (pattern rules, plus an AI pass if staff ask for it) | Staff evaluates each suggestion against the actual document and statute | Yes — staff can reject all suggestions |
 | Redaction | Not involved | Staff makes every redaction | N/A — AI is excluded |
-| Response letter drafting | Generates draft response text from the request, the attached documents and the recorded exemptions | Staff reviews, edits, and approves all language before sending | Yes — staff can replace the whole draft with their own text |
-| Fee calculation | Not involved (arithmetic: page count entered by staff, times the fee schedule rate) | Staff reviews and approves final fee amounts | N/A — no AI is used |
+| Response letter drafting | Generates draft response text from the request and the list of attached documents (in the Windows app, also from staff notes and exemption decisions) | Staff reviews, edits, and approves all language before sending | Yes — staff can replace the whole draft with their own text |
+| Fee calculation | Not involved (arithmetic on amounts that staff enter) | Staff reviews and approves final fee amounts | N/A — no AI is used |
 | Request denial | Not involved | Authorized staff or city attorney makes all denial decisions | N/A — AI is excluded |
 | Appeal processing | Not involved | Staff and/or city attorney handle all appeal determinations | N/A — AI is excluded |
 
-**How review works:** Exemption flags wait for a staff member to accept or reject them. Response letters are saved as drafts, and Townlight Records does not send them. The software does not check that every flag was reviewed, or that a letter was approved, before staff mark the letter as sent. {{CITY_NAME}} makes this check part of its own procedure.
+**How review works:** Exemption flags wait for a staff member to accept or reject them. Response letters are saved as drafts, and Townlight Records does not send them. On the Records web server, only a reviewer or administrator can approve a letter, but the software does not check that every flag was reviewed, or that the letter was approved, before it is marked as sent. In the Windows app, a response cannot be exported or marked fulfilled until staff approve its exact text, and any later change to the text cancels the approval. For the web server, {{CITY_NAME}} makes this check part of its own procedure.
 
 ## 3. Data Governance
 
@@ -67,12 +67,13 @@ The following table documents every decision point where Townlight Records produ
 | Municipal documents | {{CITY_NAME}} document repositories | Potentially | Per {{CITY_NAME}} retention schedule |
 | Records requests | Requester submissions | Yes (contact info) | Per {{CITY_NAME}} retention schedule |
 | AI model weights | Pre-trained open-source models | No | Indefinite (static, not updated from data) |
-| System logs | Application audit trail | Yes (staff IDs, requester names, search words, the start of the request text) | Per {{CITY_NAME}} retention schedule |
+| System logs | Application audit trail | Yes (staff IDs, requester names, search words, request text, letter text and network addresses) | Per {{CITY_NAME}} retention schedule |
 
 ### 3.2 Data Residency
 
 - All data is stored and processed on hardware owned by {{CITY_NAME}}, located at {{CITY_NAME}} facilities.
-- Townlight Records connects to an outside service only if {{CITY_NAME}} sets it up, for example an email server or a Microsoft 365 or SharePoint source. [List each one here, or write "none".]
+- The Townlight Records server connects to an outside service only if {{CITY_NAME}} sets it up, for example an email server or a Microsoft 365 or SharePoint source. [List each one here, or write "none".]
+- The web pages of the Records web server load fonts from Google, so each user's browser connects to Google. The font request does not contain request or document text.
 - AI models run on {{CITY_NAME}}'s hardware; documents and request text are not sent to an outside AI service. The model files are downloaded from the internet.
 - No telemetry or usage analytics are transmitted externally.
 
@@ -120,8 +121,8 @@ The following table documents every decision point where Townlight Records produ
 
 ### 5.4 Audit Trail
 
-- Townlight Records keeps an audit log of searches, exemption scans, staff decisions on exemption flags, response letter drafts and changes, and request status changes. The log records that a scan or draft was made; the flags and drafts are stored with the request.
-- Audit logs are retained per {{CITY_NAME}}'s records retention schedule.
+- Townlight Records keeps an audit log of searches, exemption scans, staff decisions on exemption flags, response letter drafts and changes, and request status changes. The log records that a scan or draft was made; the flags and drafts are stored with the request. Exporting search results through the API is not logged.
+- The Records web server deletes audit entries after a set number of days (`AUDIT_RETENTION_DAYS`, 1,095 unless changed). It first saves an archive file, but that file does not include the details of each entry. {{CITY_NAME}} sets this number to match its records retention schedule.
 - Logs are available for internal audit, legal review, or public records requests as applicable.
 
 ## 6. Certification

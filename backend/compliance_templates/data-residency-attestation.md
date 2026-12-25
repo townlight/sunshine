@@ -34,7 +34,7 @@ Townlight Records does not use:
 - Cloud-hosted application platforms (e.g., Heroku, Vercel, Azure App Service)
 - Cloud-hosted search or analytics services
 
-All application components — the web server, database, AI models, document storage, and search indices — run on locally hosted infrastructure described in Section 3 below.
+All application components — the web server, database, AI models, document storage, and search indices — run on locally hosted infrastructure described in Section 3 below. The fonts of the web pages are the one exception (see Section 1.3).
 
 ### 1.3 No Telemetry
 
@@ -42,8 +42,10 @@ Townlight Records does not send usage data to its makers or to any other company
 
 - No usage analytics or telemetry data is collected or transmitted.
 - No crash reports or error logs are sent to external services.
-- No document content, metadata, or user information is sent outside {{CITY_NAME}}'s network, except to the services listed in Section 1.2. If outgoing email is set up, status notices with the requester's name and request number go through that email server.
+- No document content or request data is sent outside {{CITY_NAME}}'s network, except to the services listed in Section 1.2. If outgoing email is set up, status notices with the requester's name and request number go through that email server.
 - The application does not phone home, check for updates externally, or communicate with any Townlight Records project infrastructure.
+
+The web pages of the Records web server load fonts from Google, so each user's browser connects to Google. The font request does not contain request or document text.
 
 ### 1.4 Local AI Models
 
@@ -73,7 +75,7 @@ All artificial intelligence and machine learning models used by Townlight Record
 | Requester contact info | Local PostgreSQL database | {{ENCRYPTION_AT_REST}} | Role-based; staff credentials |
 | AI model weights | Local file system | N/A (non-sensitive) | OS-level file permissions |
 | Application logs | Local file system | {{ENCRYPTION_AT_REST}} | IT administrator access |
-| Audit trail | Local PostgreSQL database | {{ENCRYPTION_AT_REST}} | Administrators only |
+| Audit trail | Local PostgreSQL database | {{ENCRYPTION_AT_REST}} | Full log: administrators only. Staff can see the change history of exemption rules and, in the Windows app, may see short entries about requests. |
 | Backups | {{BACKUP_LOCATION}} | {{BACKUP_ENCRYPTION}} | IT administrator access |
 
 ## 3. Hardware Specifications

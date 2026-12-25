@@ -23,7 +23,7 @@ This disclosure paragraph **must** be included in a response letter when any of 
 | Feature Used | Include Disclosure? | Rationale |
 |---|---|---|
 | AI-assisted document search/retrieval | **Yes** | AI influenced which documents were identified as responsive |
-| AI-suggested exemptions | **Yes** | AI contributed to the exemption analysis |
+| Exemption flags from the extra AI pass | **Yes** | AI contributed to the exemption analysis |
 | Text of scanned documents read by AI | **Yes** | AI influenced which documents could be found |
 | Local AI that suggests repeat requests (request pile, if installed and turned on) | **Yes** | AI influenced which requests were handled together |
 | AI-drafted response letter | **Yes** | AI generated language included in the correspondence |

@@ -7,9 +7,9 @@
 
 > **Drafting note. Delete this note before you publish.**
 >
-> - The features depend on the version your city runs. Delete each line about a feature your city does not have or does not use. For example, in the Townlight Windows app staff write the response draft themselves.
-> - Townlight Records has no setting that turns AI off for one request, and no single setting that turns all AI off for the city.
-> - On the Records web server, search always uses a local AI model to compare meanings, and "Generate" for a response letter always tries the local AI model first. The AI summary of search results runs only when staff tick the box for it. The extra AI pass for exemptions runs only when it is asked for through the API; the web pages have no button for it.
+> - The features depend on the version your city runs. Delete each line about a feature your city does not have or does not use. For example, the Records screen of the Townlight Windows app has no AI search, no AI summary and no exemption scan. It does have a "Generate Local AI Draft" button on the city's main computer.
+> - Townlight Records has no setting that turns AI off for one request. The Records web server has no single setting that turns all AI off. In the Windows app, the city can choose "Continue without local AI" during setup.
+> - On the Records web server, search always uses a local AI model to compare meanings, and "Generate" for a response letter always tries the local AI model first. The AI summary of search results runs only when staff tick the box for it. The exemption scan, its extra AI pass and the review of each flag work only through the API; the web pages have no buttons for them. The web server also uses a local AI model on each document when it is added, to make it searchable by meaning.
 > - If your version has the request pile, the local AI that looks for repeat requests is off until a Townlight administrator turns it on. That switch is for the whole city, not for one request.
 > - Ask your IT staff to confirm that the model address (`OLLAMA_BASE_URL`) is a computer that {{CITY_NAME}} controls.
 
@@ -24,10 +24,10 @@
 - **Document search and retrieval:** Assists staff in locating responsive documents across municipal repositories by comparing the words and the meaning of a search with indexed records. If staff ask for it, it also writes a short summary of the results.
 - **Reading scanned documents:** Uses a local AI model to turn scanned pages and images into text that can be searched.
 - **Exemption identification:** Flags text that may be subject to an exemption (e.g., personally identifiable information, attorney-client privilege, law enforcement sensitive data). Pattern rules do this. Staff can also ask for an extra pass by the local AI model.
-- **Response drafting:** Generates a draft response letter from the request, the list of attached documents and the exemptions recorded for them. Staff review and edit every draft before release.
+- **Response drafting:** Generates a draft response letter from the request and the list of attached documents. In the Windows app, the draft also uses the search notes, sources and exemption decisions that staff recorded. Staff review and edit every draft before release.
 - **Repeat requests (only if the request pile is installed and an administrator turned on its local AI):** Suggests which requests ask for the same records. Staff confirm or dismiss each suggestion.
 
-Townlight Records also estimates fees. This is simple arithmetic (a page count that staff enter, times a rate from the fee schedule). It does not use AI.
+Townlight Records also estimates fees. This is simple arithmetic on the quantities, prices or amounts that staff enter. It does not use AI.
 
 <a id="what-civicsunshine-does-not-do"></a>
 
@@ -45,11 +45,11 @@ Townlight Records also estimates fees. This is simple arithmetic (a page count t
 
 | Decision Point | AI Role | Human Role |
 |---|---|---|
-| Exemption determination | Flags text that may be exempt, with a category | Staff reviews, accepts, modifies, or rejects each suggestion |
+| Exemption determination | Flags text that may be exempt, with a category | Staff reviews each suggestion and accepts or rejects it |
 | Document redaction | None | Staff makes every redaction |
 | Response letter content | Drafts response language | Staff reviews and edits all language before release |
 | Request denial | Not involved in denial decisions | Authorized staff or city attorney makes all denial decisions |
-| Fee calculation | None (arithmetic from the fee schedule) | Staff reviews and approves final fee amounts |
+| Fee calculation | None (arithmetic on amounts that staff enter) | Staff reviews and approves final fee amounts |
 | Appeal handling | None | Staff and/or city attorney handle all appeals |
 
 It is {{CITY_NAME}}'s policy that a qualified staff member reviews the complete response and approves it before it is sent. Townlight Records does not send response letters by itself.
@@ -60,7 +60,8 @@ It is {{CITY_NAME}}'s policy that a qualified staff member reviews the complete 
 
 - The system runs on hardware owned and maintained by {{CITY_NAME}}.
 - All AI models run on {{CITY_NAME}}'s hardware. Documents and request text are not sent to an outside AI service.
-- Townlight Records connects to an outside service only if {{CITY_NAME}} sets it up, for example an email server or a Microsoft 365 or SharePoint source. AI model files are downloaded from the internet; no request or document is sent for that.
+- The Townlight Records server connects to an outside service only if {{CITY_NAME}} sets it up, for example an email server or a Microsoft 365 or SharePoint source. AI model files are downloaded from the internet; no request or document is sent for that.
+- The web pages of the Records web server load fonts from Google, so each user's browser connects to Google. The font request does not contain request or document text.
 - {{CITY_NAME}} retains full ownership of all data, models, and outputs.
 - The system includes no telemetry, analytics, or usage reporting that transmits data externally.
 
