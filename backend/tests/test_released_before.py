@@ -32,6 +32,9 @@ MINE = "Please send my personnel file from 2020."
 class Office(Desk):
     """A records office that answers requests with released copies."""
 
+    async def request(self, words=PLAN, **changes):
+        return await super().request(words, **changes)
+
     async def answered(self, words=PLAN, title="Road plan", *, status="release-ready copy",
                        close=True, **changes):
         """A request that a person answered with one released copy. Nobody said who may have it."""
@@ -215,6 +218,125 @@ async def test_two_answers_from_the_same_start(office):
         for audience in ("anyone", "requester_only")))
     assert sorted(result.status_code for result in results) == [200, 409]
     assert (await office.copies(request_id))[0]["version"] == 1
+
+
+# --- what may be offered -------------------------------------------------------------------------
+
+
+async def change(statement, **values):
+    async with session_factory() as session:
+        done = await session.execute(sa.text(statement), values)
+        assert done.rowcount > 0, statement
+        await session.commit()
+
+
+async def verified(copy_id, **options):
+    async with session_factory() as session:
+        return await reuse.verified_release(session, uuid.UUID(copy_id), **options)
+
+
+async def test_mark_02_only_the_answer_anyone_makes_a_copy_ready_to_offer(office):
+    request_id = await office.answered()
+    copy_id = (await office.copies(request_id))[0]["copy_id"]
+    assert await verified(copy_id) is None
+    await office.say(request_id)
+    found = await verified(copy_id)
+    assert (str(found.copy.id), str(found.request.id), found.title) == (
+        copy_id, request_id, "Road plan")
+    await office.say(request_id, "requester_only")
+    assert await verified(copy_id) is None
+    await office.say(request_id)
+    await office.say(request_id, "withdrawn", reason="Wrong map")
+    assert await verified(copy_id) is None
+    assert await verified(str(uuid.uuid4())) is None
+
+
+ARTIFACT = "UPDATE request_artifacts SET {} WHERE request_id = :r AND kind = 'release-package'"
+COPY = "UPDATE request_release_copies SET {} WHERE id = :c"
+
+
+@pytest.mark.parametrize(("statement", "why"), [
+    ("UPDATE records_requests SET fulfilled_at = NULL WHERE id = :r", "NOT_ANSWERED"),
+    ("UPDATE records_requests SET response_draft = 'Other words' WHERE id = :r", "NO_APPROVAL"),
+    ("UPDATE records_requests SET approved_at = NULL WHERE id = :r", "NO_APPROVAL"),
+    ("DELETE FROM request_publications WHERE request_id = :r", "NO_APPROVAL"),
+    ("UPDATE records_requests SET description = 'Other words' WHERE id = :r", "NOT_IN_PACKAGE"),
+    (ARTIFACT.format("completed_at = NULL, export_path = NULL"), "NOT_IN_PACKAGE"),
+    (ARTIFACT.format("response_sha256 = repeat('a', 64)"), "NOT_IN_PACKAGE"),
+    (ARTIFACT.format("copies_sha256 = repeat('a', 64)"), "NOT_IN_PACKAGE"),
+    (ARTIFACT.format("content = 'nothing'"), "NOT_IN_PACKAGE"),
+    (ARTIFACT.format("created_at = created_at - interval '1 day'"), "NOT_IN_PACKAGE"),
+    # How the import of an old Townlight file stores its packages.
+    (ARTIFACT.format("response_sha256 = '', copies_sha256 = NULL, words_sha256 = NULL"),
+     "OLD_FILE"),
+    ("UPDATE documents SET department_id = gen_random_uuid()", "IN_DEPARTMENT"),
+    (COPY.format("file_name = 'plan.pdf (typed reference marker)'"), "MARKER"),
+    ("UPDATE documents SET file_hash = (SELECT sha256 FROM request_release_copies WHERE id = :c)",
+     "NOT_BLACKED_OUT"),
+    (("INSERT INTO request_release_copies (id, request_id, attachment_id, original_path,"
+     " stored_path,"
+     " file_name, sha256, status, note, added_by, size_bytes, actor_id, position)"
+     " SELECT gen_random_uuid(), request_id, attachment_id, 'x', 'x', 'x', 'x', status, '', 'x', 1,"
+     " actor_id, position + 1 FROM request_release_copies WHERE id = :c"), "REPLACED"),
+    ("""UPDATE documents SET metadata = '{"planning_source": {"source_id": "p", "sha256": "x"}}'""",
+     "SOURCE_CLOSED"),
+])
+async def test_marks_12_13_each_missing_proof_stops_the_offer(office, statement, why):
+    request_id = await office.answered(status="redacted copy")
+    item = await office.say(request_id)
+    assert await verified(item["copy_id"]) is not None
+    await change(statement, **{key: uuid.UUID(value) for key, value in (
+        ("r", request_id), ("c", item["copy_id"])) if f":{key}" in statement})
+    assert await verified(item["copy_id"]) is None
+    if why == "REPLACED":
+        return
+    now, = await office.copies(request_id)
+    assert (now["can_offer"], now["why_not"]) == (False, getattr(reuse, why))
+    # A "no" stays possible, a new "yes" does not.
+    assert await office.say(request_id, expected=422) == getattr(reuse, why)
+    if why != "NOT_ANSWERED":
+        await office.say(request_id, "withdrawn", reason="Not right")
+        assert await office.say(request_id, expected=422, checked=True) == getattr(reuse, why)
+
+
+async def test_mark_13_a_replaced_copy_gets_no_yes(office):
+    request_id = await office.request()
+    await office.decided(request_id)
+    attachment = await office.attach(request_id)
+    old, = await office.copies(request_id)
+    await office.attach_copy(request_id, attachment)
+    await office.press(await office.view(request_id))
+    await office.finish(request_id)
+    new, = await office.copies(request_id)
+    assert new["copy_id"] != old["copy_id"]
+    assert await office.say(request_id, expected=422, copy=old) == reuse.REPLACED
+    assert (await office.say(request_id))["copy_id"] == new["copy_id"]
+
+
+async def test_one_no_counts_for_the_same_file_in_another_answer(office):
+    one, item = await office.shared()
+    two, other = await office.shared()
+    await change("UPDATE request_release_copies SET sha256 = :sha WHERE id = :c",
+                 sha=item["sha256"], c=uuid.UUID(other["copy_id"]))
+    assert await verified(item["copy_id"]) is not None
+    await office.say(two, "requester_only")
+    assert await verified(item["copy_id"]) is None
+    now, = await office.copies(one)
+    assert now["why_not"] == reuse.SAID_NO
+    # The reason gives nothing of the other answer away.
+    assert (await stored(two)).public_tracking_number not in now["why_not"]
+
+
+async def test_two_departments_do_not_share_a_copy(office):
+    request_id, item = await office.shared()
+    one, two = uuid.uuid4(), uuid.uuid4()
+    for first, second, fits in ((None, one, True), (one, None, True), (one, one, True),
+                                (one, two, False)):
+        await change("UPDATE records_requests SET department_id = :d WHERE id = :r",
+                     d=first, r=uuid.UUID(request_id))
+        found = await verified(
+            item["copy_id"], for_request=RecordsRequest(department_id=second))
+        assert (found is not None) is fits
 
 
 # --- the list of answered requests --------------------------------------------------------------
