@@ -600,6 +600,7 @@ async def test_migration_032_matches_models_and_repeats_with_rows(client):
                     "request_imports", "request_import_rows", "request_piles",
                     "request_pile_members", "request_marks", "request_pile_settings",
                     "request_pile_ai", "request_pile_ai_answers",
+                    "request_answer_texts", "request_pile_answers", "request_letters",
                 }
                 for diff in compare_metadata(ctx, Base.metadata):
                     text = str(diff)
