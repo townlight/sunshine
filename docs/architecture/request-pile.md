@@ -175,10 +175,16 @@ The first kind that fits is offered. The clerk can choose another kind that fits
 | `question` | a person confirmed the mark "too vague" |
 | `acknowledgement` | the status is still "received" and no acknowledgement was saved before |
 
-- If a part of the request is about other records, there is no `not_kept` letter. A person who
-  dismissed the mark for one of two records also stops it.
+- If a part of the request is about other records, there is no `not_kept` letter. The words that the
+  town's list finds are taken out, and the rest is read again for record kinds and record families.
+  A person who dismissed the mark for one of two records also stops the letter. **Limit:** a record
+  that the word lists do not know is not noticed. So the person must read the request.
+- An open mark "a person must read this" stops the `not_kept` letter until a person decides it.
 - The record and its keeper come from the town's list of today, not from the saved mark. If the
-  list changed, the screen says so. If the record is no longer on the list, there is no letter.
+  list changed, the screen shows the words that the person confirmed and says that the list
+  changed. If the record is no longer on the list, there is no letter.
+- A guessed received date never goes into a letter. A text that uses `{received}` cannot be used for
+  such a request. A text that uses `{due}` can be used after a person set the due date.
 - The words of a request never go into a letter. They never choose a field or give an order.
 - A draft that a person or the local AI wrote stays on the screen. Only an approval replaces it.
 
@@ -211,10 +217,12 @@ The checks for closing are the same as before, with two changes in `requests/art
 
 - **"We do not keep this" needs no release package**, because there is nothing to pack. This
   counts only when the newest saved letter is `not_kept`, its text is the approved response, and
-  the request has no document, no release copy and no exemption decision or flag. An approval, an
-  exported response and a named person are still needed.
-- **The copies must be the approved ones.** If a copy was added or changed after a `copies` letter
-  was approved, the request cannot be marked as answered until a person approves the letter again.
+  the request has no document, no release copy, no exemption decision or flag, and no open mark
+  "a person must read this". An approval, an exported response and a named person are still needed.
+- **The copies must be the approved ones.** If a copy or a document was added or changed after a
+  `copies` letter was approved, the request cannot be marked as answered until a person approves the
+  letter again. Then it needs a new export and a new package, because the old ones hold the old
+  copies. For a request that has no letter from this part, the old checks stay as they were.
 
 ## Where it lives
 

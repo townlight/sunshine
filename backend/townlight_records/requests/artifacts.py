@@ -15,6 +15,7 @@ from townlight_records.models.records_evidence import RequestExemptionDecision
 from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
 from townlight_records.models.request import RequestDocument, RequestStatus
 from townlight_records.models.request_answers import RequestLetter
+from townlight_records.models.request_pile import RequestMark
 from townlight_records.requests import workflow
 from townlight_records.requests.files import managed_records_root
 
@@ -44,7 +45,7 @@ async def newest_letter(session, request_id, kinds=None):
 
 
 async def document_copies(session, request_id):
-    """Every document of the request as (title, latest release copy or None)."""
+    """Every document of the request as (document id, title, latest release copy or None)."""
     documents = (await session.execute(
         select(RequestDocument.id, RequestFileEvidence.title)
         .outerjoin(RequestFileEvidence, RequestFileEvidence.id == RequestDocument.id)
@@ -54,13 +55,17 @@ async def document_copies(session, request_id):
     latest = {copy.attachment_id: copy for copy in await session.scalars(
         select(RequestReleaseCopy).where(RequestReleaseCopy.request_id == request_id)
         .order_by(RequestReleaseCopy.position, RequestReleaseCopy.id))}
-    return [(title or "", latest.get(document_id)) for document_id, title in documents]
+    return [(document_id, title or "", latest.get(document_id)) for document_id, title in documents]
 
 
 def copies_hash(documents):
-    """Only which latest copies there are. A new wording or due date never changes it."""
+    """Which documents there are, and the latest copy of each one.
+
+    A document without a copy counts too. A new wording or due date never changes it.
+    """
     return text_hash(json.dumps(sorted(
-        [str(copy.id), copy.sha256] for _title, copy in documents if copy is not None)))
+        [str(document_id), str(copy.id) if copy is not None else "",
+         copy.sha256 if copy is not None else ""] for document_id, _title, copy in documents)))
 
 
 async def copies_changed(session, req):
@@ -71,6 +76,34 @@ async def copies_changed(session, req):
             and letter.copies_sha256 != copies_hash(await document_copies(session, req.id)))
 
 
+async def has_response_letter(session, request_id):
+    """A person approved an answer here. Then exports count only with the copies of today."""
+    return await newest_letter(session, request_id, ("copies", "not_kept")) is not None
+
+
+async def finished_artifacts(session, req):
+    """The finished exports and packages that still fit the approved response.
+
+    With a letter from the request pile they must fit the release copies too, or a package with a
+    withdrawn copy would count. A request without such a letter follows the old rule.
+    """
+    statement = select(RequestArtifact).where(
+        RequestArtifact.request_id == req.id, RequestArtifact.completed_at.is_not(None),
+        RequestArtifact.response_sha256 == req.approved_response_sha256,
+    )
+    if await has_response_letter(session, req.id):
+        statement = statement.where(RequestArtifact.copies_sha256 == copies_hash(
+            await document_copies(session, req.id)))
+    return (await session.execute(statement)).scalars().all()
+
+
+async def has_unread_file(session, request_id):
+    """A scan or a file without readable text, and no person decided that mark yet."""
+    return await session.scalar(select(RequestMark.id).where(
+        RequestMark.request_id == request_id, RequestMark.kind == "needs_reading",
+        RequestMark.state == "suggested").limit(1)) is not None
+
+
 async def closes_without_package(session, req):
     """Only for "the town does not keep these records", with nothing found or decided.
 
@@ -79,6 +112,8 @@ async def closes_without_package(session, req):
     letter = await newest_letter(session, req.id)
     if (letter is None or letter.kind != "not_kept" or req.approved_response_sha256 is None
             or letter.text_sha256 != req.approved_response_sha256):
+        return False
+    if await has_unread_file(session, req.id):
         return False
     for model in (RequestDocument, RequestFileEvidence, RequestReleaseCopy,
                   RequestExemptionDecision, ExemptionFlag):
@@ -149,6 +184,7 @@ async def prepare_artifact(session, req, actor, kind, *, demo_fixture=None):
         content += "\n## Package Counts\n" + "\n".join(f"{key.replace('_', ' ').title()}: {value}" for key, value in counts.items()) + "\n"
     artifact = RequestArtifact(id=uuid.uuid4(), request_id=req.id, kind=kind, content=content,
                                sha256=text_hash(content), response_sha256=text_hash(req.response_draft or ""),
+                               copies_sha256=copies_hash(await document_copies(session, req.id)),
                                actor_id=actor.user.id, **counts)
     session.add(artifact)
     await session.flush()
@@ -191,6 +227,9 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
         require_current_approval(req)
         if text_hash(req.response_draft) != artifact.response_sha256:
             raise ValueError("The response changed after export preparation. Prepare the approved current response again.")
+    if (artifact.copies_sha256 is not None and await has_response_letter(session, req.id)
+            and artifact.copies_sha256 != copies_hash(await document_copies(session, req.id))):
+        raise ValueError("The copies changed after this file was prepared. Prepare it again.")
     artifact.export_path = path
     artifact.completed_at = datetime.now(UTC)
     response = artifact.kind == "response"
@@ -215,10 +254,7 @@ async def fulfill(session, req, actor):
         raise ValueError(COPIES_CHANGED)
     # Retain historical exports, but only the current approved response's
     # completed artifacts can satisfy fulfillment or appear in its receipt.
-    completed = (await session.execute(select(RequestArtifact).where(
-        RequestArtifact.request_id == req.id, RequestArtifact.completed_at.is_not(None),
-        RequestArtifact.response_sha256 == req.approved_response_sha256,
-    ))).scalars().all()
+    completed = await finished_artifacts(session, req)
     if not any(row.kind == "response" for row in completed):
         raise ValueError("Export the current approved records response package before fulfillment.")
     not_kept = await closes_without_package(session, req)

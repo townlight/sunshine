@@ -33,7 +33,8 @@ def upgrade() -> None:
     op.create_table(
         "request_answer_texts",
         sa.Column("kind", sa.String(20), primary_key=True),
-        sa.Column("body", sa.Text(), nullable=False),
+        # Empty means the built-in text again. The row stays, so its version never goes back.
+        sa.Column("body", sa.Text(), nullable=True),
         sa.Column("version", sa.Integer(), nullable=False, server_default="1"),
         _user("updated_by"),
         _now("updated_at"),
@@ -81,13 +82,18 @@ def upgrade() -> None:
     )
 
 
+    # Which release copies an export or a package was made with. Old rows stay empty.
+    op.add_column("request_artifacts", sa.Column("copies_sha256", sa.String(64), nullable=True))
+
+
 def downgrade() -> None:
     if op.get_bind().scalar(sa.text(
         "SELECT EXISTS(SELECT 1 FROM request_letters) "
         "OR EXISTS(SELECT 1 FROM request_pile_answers) "
-        "OR EXISTS(SELECT 1 FROM request_answer_texts)"
+        "OR EXISTS(SELECT 1 FROM request_answer_texts WHERE body IS NOT NULL)"
     )):
         raise RuntimeError("Saved answers exist; preserve them and repair forward.")
+    op.drop_column("request_artifacts", "copies_sha256")
     op.drop_table("request_letters")
     op.drop_table("request_pile_answers")
     op.drop_table("request_answer_texts")

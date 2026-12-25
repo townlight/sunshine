@@ -23,7 +23,7 @@ _KINDS = "kind IN ('copies', 'not_kept', 'question', 'acknowledgement')"
 
 
 class RequestAnswerText(Base):
-    """The town's own standard text for one kind. No row means the built-in text."""
+    """The town's own standard text for one kind. No row, or no body, means the built-in text."""
 
     __tablename__ = "request_answer_texts"
     __table_args__ = (
@@ -32,7 +32,8 @@ class RequestAnswerText(Base):
     )
 
     kind: Mapped[str] = mapped_column(String(20), primary_key=True)
-    body: Mapped[str] = mapped_column(Text, nullable=False)
+    # The row stays after a reset, so the version never goes back.
+    body: Mapped[str | None] = mapped_column(Text, nullable=True)
     version: Mapped[int] = mapped_column(Integer, nullable=False, default=1, server_default="1")
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True

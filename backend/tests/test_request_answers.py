@@ -37,7 +37,13 @@ from townlight_records.models.records_evidence import RequestEvidenceNote, Reque
 from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
 from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_answers import RequestAnswerText, RequestLetter
-from townlight_records.models.request_pile import RequestMark, RequestPile, RequestPileMember
+from townlight_records.models.request_pile import (
+    RequestImport,
+    RequestImportRow,
+    RequestMark,
+    RequestPile,
+    RequestPileMember,
+)
 from townlight_records.models.request_workflow import RequestMessage, RequestTimeline
 from townlight_records.models.user import User
 from townlight_records.request_pile import answers, service
@@ -122,13 +128,15 @@ class Desk:
             await self.attach_copy(request_id, attachment, status=status)
         return attachment
 
-    async def attach_copy(self, request_id, attachment, *, status="release-ready copy"):
+    async def attach_copy(self, request_id, attachment, *, status="release-ready copy",
+                          file_name=None):
         name = uuid.uuid4().hex
         made = await self.api.post(
             f"/desktop/v1/requests/{request_id}/documents/{attachment}/release-copy",
             headers=self.headers, json={
                 "status": status, "note": "Read by a person",
-                "file": staged_file(self.app, f"copy-{name[:6]}.txt", name.encode())})
+                "file": {**staged_file(self.app, f"copy-{name[:6]}.txt", name.encode()),
+                         **({"file_name": file_name} if file_name else {})}})
         assert made.status_code == 200, made.text
 
     async def act(self, request_id, action, payload=None, expected=200):
@@ -157,6 +165,25 @@ class Desk:
                 await self.act(request_id, {"fulfil": "fulfill-records-request",
                                             "close": "close-records-request"}[step])
         return steps
+
+    async def imported(self, request_id, **row):
+        """The import row of a request, for example with a guessed date."""
+        async with session_factory() as session:
+            batch = RequestImport(source_kind="files", state="added", created_by=self.actor_id)
+            session.add(batch)
+            await session.flush()
+            session.add(RequestImportRow(**{
+                "import_id": batch.id, "position": 1, "request_id": uuid.UUID(request_id),
+                "state": "added", "source_hash": uuid.uuid4().hex * 2,
+                "received_at": datetime(2027, 8, 3, 2, 0, tzinfo=UTC), **row}))
+            await session.commit()
+
+    async def unread_file(self, request_id):
+        async with session_factory() as session:
+            session.add(RequestMark(
+                request_id=uuid.UUID(request_id), kind="needs_reading", state="suggested",
+                reason="A person must read this.", evidence={"attachment_names": ["scan.pdf"]}))
+            await session.commit()
 
     async def pile(self, *members, relation="same_request", state="confirmed", suggested=()):
         async with session_factory() as session:
@@ -305,7 +332,47 @@ async def test_mark_21_an_unknown_field_is_refused_and_the_old_text_stays(desk):
     await desk.call("PUT", "/answer-texts/not_kept", 422, json={"version": 1})
     assert await desk.call("GET", "/answer-texts") == good
     back = await desk.call("PUT", "/answer-texts/not_kept", json={"body": None, "version": 1})
-    assert back == first
+    row = next(row for row in back["texts"] if row["kind"] == "not_kept")
+    assert row == {"kind": "not_kept", "body": answers.BUILT_IN_TEXTS["not_kept"],
+                   "built_in": True, "version": 2}
+    assert [row for row in back["texts"] if row["kind"] != "not_kept"] == [
+        row for row in first["texts"] if row["kind"] != "not_kept"]
+
+
+async def test_an_old_version_of_a_text_never_wins_after_a_reset(desk):
+    async def save(body, version, expected=200):
+        return await desk.call("PUT", "/answer-texts/copies", expected,
+                               json={"body": body, "version": version})
+
+    async def current():
+        return next(row for row in (await desk.call("GET", "/answer-texts"))["texts"]
+                    if row["kind"] == "copies")
+
+    # Two clerks see version 1. One goes back to the built-in text and writes a new one.
+    await save("First {copies}", 0)
+    old = (await current())["version"]
+    await save(None, old)
+    reset = await current()
+    assert reset["built_in"] and reset["body"] == answers.BUILT_IN_TEXTS["copies"]
+    # A screen from before the first save cannot win either.
+    assert await save("Late {copies}", 0, 409) == answers.TEXT_CHANGED
+    await save("New {copies}", reset["version"])
+    # The other clerk still has the old number, for a text and for a reset.
+    for body in ("Old {copies}", None):
+        assert await save(body, old, 409) == answers.TEXT_CHANGED
+    now = await current()
+    assert (now["body"], now["built_in"]) == ("New {copies}", False)
+    assert old < reset["version"] < now["version"]
+
+
+async def test_a_letter_uses_the_built_in_text_after_a_reset(desk):
+    request_id = await desk.request(PLAIN)
+    before = await desk.view(request_id)
+    path = "/answer-texts/acknowledgement"
+    await desk.call("PUT", path, json={"body": "Hello {name}", "version": 0})
+    assert (await desk.view(request_id))["text"] == "Hello Eve Marsh"
+    await desk.call("PUT", path, json={"body": None, "version": 1})
+    assert (await desk.view(request_id))["text"] == before["text"]
 
 
 async def test_two_people_save_the_same_standard_text(desk):
@@ -391,6 +458,113 @@ async def test_mark_03_a_request_that_is_partly_not_kept_gets_no_such_letter(des
         if not confirmed:
             await desk.decide(request_id, "not_kept")
     assert await desk.letters() == []
+
+
+@pytest.mark.parametrize("words", [
+    "Please send the police reports and the payroll records for 2020.",
+    "The police reports for 2020, and also the salary of each officer.",
+    "Send the police reports, and use of force reports, for 14 Kestrel Lane in 2020.",
+    "I want the police reports for 2020. I also want the invoices for the new cars.",
+])
+async def test_mark_03_a_record_family_that_is_not_on_the_list_counts(desk, words):
+    """The reader knows more records by family than by kind. Both stop the letter."""
+    request_id = await desk.request(words)
+    await desk.list_of(POLICE)
+    assert (await desk.marks(request_id, "not_kept"))[0].reason.startswith("Only part")
+    await desk.decide(request_id, "not_kept")
+    view = await desk.view(request_id)
+    assert view["kinds"][1]["why_not"] == answers.ONLY_PART
+    assert await desk.press(view, 422, kind="not_kept") == answers.ONLY_PART
+    # The own words of a clerk go the old way, so the closing needs a package.
+    await desk.act(request_id, "draft-records-response",
+                   {"responseDraft": "We do not keep them.", "citation": "Town list"})
+    await desk.act(request_id, "approve-records-response")
+    await desk.make_file(request_id, "response")
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"].startswith("Build the release package")
+
+
+async def test_the_same_record_named_twice_is_not_another_record(desk):
+    request_id = await desk.request(
+        "Please send the police reports for 2020. I need the police reports for my insurer.")
+    await desk.list_of(POLICE)
+    assert (await desk.view(request_id))["kind"] == "not_kept"
+
+
+@pytest.mark.parametrize("decision", ["confirm", "dismiss"])
+async def test_a_file_that_nobody_read_stops_the_not_kept_letter(desk, decision):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    pile_id = await desk.pile(request_id)
+    await desk.call("PUT", f"/piles/{pile_id}/answer", json={
+        "kind": "not_kept", "body": "No {records}.", "version": 0, "pile_version": 3})
+    before = await desk.view(request_id)
+    await desk.unread_file(request_id)
+    view = await desk.view(request_id)
+    assert view["kinds"][1] == {"kind": "not_kept", "can_use": False,
+                                "why_not": answers.UNREAD_FILE}
+    assert view["kind"] == "acknowledgement" and answers.UNREAD_FILE in view["why"]
+    assert await desk.press(before, 422) == answers.UNREAD_FILE
+    member, = (await desk.call("GET", f"/piles/{pile_id}/answers"))["members"]
+    assert (member["state"], member["why"]) == ("needs_look", answers.UNREAD_FILE)
+    await desk.decide(request_id, "needs_reading", decision)
+    assert (await desk.view(request_id))["kind"] == "not_kept"
+    assert (await desk.call("GET", f"/piles/{pile_id}/answers"))["counts"]["to_approve"] == 1
+    await desk.press(await desk.view(request_id))
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+async def test_a_file_that_nobody_read_stops_the_true_close(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    await desk.press(await desk.view(request_id))
+    await desk.make_file(request_id, "response")
+    await desk.unread_file(request_id)
+    assert (await desk.view(request_id))["next_step"] == "package"
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"].startswith("Build the release package")
+    await desk.decide(request_id, "needs_reading")
+    await desk.act(request_id, "fulfill-records-request")
+
+
+@pytest.mark.parametrize("row", [{"date_guessed": True}, {"received_at": None}])
+async def test_a_guessed_date_is_never_a_fact_in_a_letter(desk, row):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    pile_id = await desk.pile(request_id)
+    before = await desk.view(request_id)
+    await desk.imported(request_id, **row)
+    view = await desk.view(request_id)
+    assert (view["kind"], view["text"], view["why"]) == (None, "", answers.RECEIVED_GUESSED)
+    assert [kind["why_not"] for kind in view["kinds"]] == [
+        answers.NO_DOCUMENT, answers.RECEIVED_GUESSED, answers.NOT_VAGUE,
+        answers.RECEIVED_GUESSED]
+    assert await desk.press(before, 422) == answers.RECEIVED_GUESSED
+    # The list of members says why this one waits, with and without a wording for the pile.
+    path = f"/piles/{pile_id}"
+    member, = (await desk.call("GET", f"{path}/answers"))["members"]
+    assert (member["state"], member["why"]) == ("needs_look", answers.RECEIVED_GUESSED)
+    wording = {"kind": "not_kept", "pile_version": 3}
+    await desk.call("PUT", f"{path}/answer", json={
+        **wording, "body": "No {records}. We answer by {due}.", "version": 0})
+    member, = (await desk.call("GET", f"{path}/answers"))["members"]
+    assert (member["state"], member["why"]) == ("needs_look", answers.DUE_GUESSED)
+    assert (await desk.view(request_id, pile_id=pile_id))["why"] == answers.DUE_GUESSED
+    # A person sets the due date. That does not check the received date.
+    await desk.call("POST", f"/requests/{request_id}/due-date", json={
+        "due_on": "2027-09-01", "version": (await stored(request_id)).version})
+    assert (await desk.view(request_id))["why"] == answers.RECEIVED_GUESSED
+    due = await desk.view(request_id, pile_id=pile_id)
+    assert due["text"] == "No police reports. We answer by September 1, 2027."
+    assert (await desk.call("GET", f"{path}/answers"))["counts"]["to_approve"] == 1
+    await desk.press(due, pile_id=pile_id)
+
+
+async def test_a_sure_date_of_an_import_goes_into_the_letter(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    await desk.imported(request_id)
+    assert "received August 2, 2027" in (await desk.view(request_id))["text"]
 
 
 async def test_a_dismissed_mark_for_one_of_two_records_stops_the_letter(desk):
@@ -1046,6 +1220,72 @@ async def test_mark_16_a_later_copy_stops_the_closing(desk):
     assert await desk.finish(request_id) == ["export", "package", "fulfil", "close"]
 
 
+async def test_mark_16_a_replaced_copy_needs_a_new_export_and_package(desk):
+    """The same file name and the same letter, but another file."""
+    request_id = await desk.request(PLAIN)
+    attachment = await desk.attach(request_id, copy=False)
+    await desk.attach_copy(request_id, attachment, file_name="plan.txt")
+    await desk.decision(request_id)
+    first = await desk.press(await desk.view(request_id))
+    for kind in ("response", "release-package"):
+        await desk.make_file(request_id, kind)
+    open_plan = await prepare(desk.api, desk.proof, request_id, "release-package")
+    await desk.attach_copy(request_id, attachment, file_name="plan.txt")
+    again = await desk.press(await desk.view(request_id))
+    assert again["text"] == first["text"] and again["copies"] != first["copies"]
+    assert again["approved_response_sha256"] == first["approved_response_sha256"]
+    # A package that was prepared with the withdrawn copy cannot be finished any more.
+    refused = await complete(desk.api, desk.proof, request_id, open_plan,
+                             write_test_export(desk.app, open_plan), 400)
+    assert refused["detail"] == (
+        "The copies changed after this file was prepared. Prepare it again.")
+    for step, kind, start in (("export", "response", "Export the current approved"),
+                              ("package", "release-package", "Build the release package")):
+        assert (await desk.view(request_id))["next_step"] == step
+        refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+        assert refused["detail"].startswith(start)
+        await desk.act(request_id, "close-records-request", expected=400)
+        await desk.make_file(request_id, kind)
+    assert await desk.finish(request_id) == ["fulfil", "close"]
+
+
+async def test_mark_16_a_new_document_without_a_copy_stops_the_closing(desk):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.decision(request_id)
+    await desk.press(await desk.view(request_id))
+    for kind in ("response", "release-package"):
+        await desk.make_file(request_id, kind)
+    attachment = await desk.attach(request_id, "Second plan", copy=False)
+    view = await desk.view(request_id)
+    assert (view["next_step"], view["kind"]) == ("approve", None)
+    assert answers.COPIES_MISSING in view["why"]
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == artifacts.COPIES_CHANGED
+    await desk.attach_copy(request_id, attachment)
+    await desk.press(await desk.view(request_id))
+    assert await desk.finish(request_id) == ["export", "package", "fulfil", "close"]
+
+
+async def test_old_exports_and_packages_work_without_an_answer_row(desk):
+    """Rows from before this change have no hash of the copies."""
+    request_id = await desk.request(PLAIN)
+    attachment = await desk.attach(request_id)
+    await desk.decision(request_id)
+    await desk.act(request_id, "draft-records-response",
+                   {"responseDraft": "My own words", "citation": "FILE-1"})
+    await desk.act(request_id, "approve-records-response")
+    for kind in ("response", "release-package"):
+        await desk.make_file(request_id, kind)
+    async with session_factory() as session:
+        await session.execute(text("UPDATE request_artifacts SET copies_sha256 = NULL"))
+        await session.commit()
+    # Without a letter of this screen the old rule stays, also for a later copy.
+    await desk.attach_copy(request_id, attachment)
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    await desk.act(request_id, "fulfill-records-request")
+
+
 async def test_mark_16_an_edited_letter_stays_and_warns_when_copies_change(desk):
     request_id = await desk.request(PLAIN)
     attachment = await desk.attach(request_id)
@@ -1083,6 +1323,10 @@ async def test_mark_20_a_confirmed_mark_after_a_change_of_the_list(desk):
     assert view["kind"] == "not_kept"
     assert "The town does not keep police files.\n\nThe state police keeps them." in view["text"]
     assert "sheriff" not in view["text"]
+    # The reason has the words that the person confirmed, not the new name.
+    assert view["why"].startswith(
+        "Synthetic Records Officer confirmed: The town does not keep police reports. "
+        "The county sheriff keeps them.")
     assert view["why"].endswith(
         "Your list of records you do not keep changed after this mark was made. "
         "Check the record and the keeper.")
@@ -1241,7 +1485,8 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
     assert done.returncode == 0, done.stderr
     engine = sa.create_engine(_ephemeral_db_sync_url(name), poolclass=sa.pool.NullPool)
     user, req, pile = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
-    ids = {"user": user, "req": req, "pile": pile}
+    artifact = uuid.uuid4()
+    ids = {"user": user, "req": req, "pile": pile, "artifact": artifact}
     tables = {"request_answer_texts", "request_pile_answers", "request_letters"}
 
     def rows():
@@ -1266,6 +1511,10 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
              " VALUES (gen_random_uuid(), :pile, 'same_request', :req, '', 'confirmed')"),
             ("INSERT INTO request_marks (id, request_id, kind, reason, state) VALUES"
              " (gen_random_uuid(), :req, 'not_kept', 'Old mark', 'confirmed')"),
+            ("INSERT INTO request_artifacts (id, request_id, kind, content, sha256,"
+             " response_sha256, actor_id, document_count, release_artifact_count,"
+             " search_session_count, release_count, redacted_count, exempt_count) VALUES"
+             " (:artifact, :req, 'response', 'x', 'x', 'x', :user, 0, 0, 0, 0, 0, 0)"),
         ):
             connection.execute(sa.text(statement), {
                 key: value for key, value in ids.items() if f":{key}" in statement})
@@ -1276,6 +1525,9 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
         done = _alembic(fresh_db, *command)
         assert done.returncode == 0, done.stderr
         assert rows() == old
+        with engine.connect() as connection:
+            assert connection.execute(sa.text("SELECT id FROM request_artifacts")).all() == [
+                (artifact,)]
         assert new_tables() == (set() if command[0] == "downgrade" else tables)
     # Saved answers are never dropped. Each table alone stops the downgrade.
     for table, insert in (
@@ -1295,4 +1547,10 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
         assert new_tables() == tables
         with engine.begin() as connection:
             connection.execute(sa.text(f"DELETE FROM {table}"))
+    # A text that went back to the built-in one is no saved answer.
+    with engine.begin() as connection:
+        connection.execute(sa.text(
+            "INSERT INTO request_answer_texts (kind, body, version) VALUES ('copies', NULL, 2)"))
+    done = _alembic(fresh_db, "downgrade", "033_request_pile_ai")
+    assert done.returncode == 0, done.stderr
     engine.dispose()
