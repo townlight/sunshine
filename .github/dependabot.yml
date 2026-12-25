@@ -17,6 +17,11 @@ updates:
   schedule:
     interval: weekly
   open-pull-requests-limit: 5
+  ignore:
+    # openapi-typescript 7 accepts only typescript 5.
+    - dependency-name: "typescript"
+      update-types:
+        - "version-update:semver-major"
   groups:
     # Partner packages must move together.
     react:
