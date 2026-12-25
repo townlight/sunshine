@@ -24,7 +24,7 @@
 - **Document search and retrieval:** Assists staff in locating responsive documents across municipal repositories by comparing the words and the meaning of a search with indexed records. If staff ask for it, it also writes a short summary of the results.
 - **Reading scanned documents:** Uses a local AI model to turn scanned pages and images into text that can be searched.
 - **Exemption identification:** Flags text that may be subject to an exemption (e.g., personally identifiable information, attorney-client privilege, law enforcement sensitive data). Pattern rules do this. Staff can also ask for an extra pass by the local AI model.
-- **Response drafting:** Generates a draft response letter from the request and the list of attached documents. In the Windows app, the draft also uses the search notes, sources and exemption decisions that staff recorded. Staff review and edit every draft before release.
+- **Response drafting:** Generates a draft response letter from the request and the list of attached documents. In the Windows app, the draft also uses the requester's name, the deadline, the fee estimate, the messages about the request, and the notes, sources and exemption decisions that staff recorded. Staff review and edit every draft before release.
 - **Repeat requests (only if the request pile is installed and an administrator turned on its local AI):** Suggests which requests ask for the same records. Staff confirm or dismiss each suggestion.
 
 Townlight Records also estimates fees. This is simple arithmetic on the quantities, prices or amounts that staff enter. It does not use AI.
