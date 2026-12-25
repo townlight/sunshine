@@ -1432,6 +1432,7 @@ async def test_two_no_for_the_same_file_can_be_taken_back(office):
     assert (said["audience"], said["can_offer"], said["waiting"]) == (
         "anyone", True, reuse.SAID_NO)
     assert (await office.before(new))["items"] == []
+    assert (await fetch(office, said["copy_id"])).status_code == 404
     assert (await office.say(two, checked=True))["waiting"] == ""
     assert (await office.copies(one))[0]["waiting"] == ""
     assert len((await office.before(new))["items"]) == 2
