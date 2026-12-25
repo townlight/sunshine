@@ -72,6 +72,32 @@ class MailboxIn(_Strict):
     password: str | None = None
 
 
+_SHA256 = r"^[0-9a-f]{64}$"
+
+
+class AnswerTextIn(_Strict):
+    # Required: a call that forgets the text must not bring back the built-in one.
+    body: str | None
+    version: int = Field(ge=0)
+
+
+class PileAnswerIn(_Strict):
+    kind: Literal["copies", "not_kept", "question"]
+    body: str
+    version: int = Field(ge=0)
+    pile_version: int
+
+
+class AnswerIn(_Strict):
+    """What one person saw and pressed, for the one request in the path."""
+
+    kind: Literal["copies", "not_kept", "question", "acknowledgement"]
+    text: str
+    pile_id: uuid.UUID | None = None
+    expected_response_sha256: str = Field(pattern=_SHA256)
+    basis_sha256: str = Field(pattern=_SHA256)
+
+
 def parse_hhmm(text: str) -> time:
     parts = text.strip().split(":")
     if len(parts) != 2 or not all(part.isdigit() for part in parts):
