@@ -20,6 +20,8 @@ class RequestArtifact(Base):
     response_sha256: Mapped[str] = mapped_column(Text)
     # The release copies of that moment. Empty for a row from before migration 034.
     copies_sha256: Mapped[str | None] = mapped_column(String(64))
+    # The words of the request that the file holds. Empty for a row from before migration 034.
+    words_sha256: Mapped[str | None] = mapped_column(String(64))
     export_path: Mapped[str | None] = mapped_column(Text, unique=True)
     actor_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     document_count: Mapped[int] = mapped_column(Integer)

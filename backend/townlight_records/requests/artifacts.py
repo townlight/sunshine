@@ -5,7 +5,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.desktop_bridge.schemas import ArtifactPlan
@@ -117,10 +117,13 @@ async def finished_artifacts(session, req):
 
     With a letter from the request pile they must fit the release copies too, or a package with a
     withdrawn copy would count. A request without such a letter follows the old rule.
+    A file holds the words of the request, so for every request it must fit the words of today.
     """
     statement = select(RequestArtifact).where(
         RequestArtifact.request_id == req.id, RequestArtifact.completed_at.is_not(None),
         RequestArtifact.response_sha256 == req.approved_response_sha256,
+        or_(RequestArtifact.words_sha256.is_(None),
+            RequestArtifact.words_sha256 == words_hash(req)),
     )
     if await has_response_letter(session, req.id):
         statement = statement.where(RequestArtifact.copies_sha256 == copies_hash(
@@ -138,10 +141,14 @@ async def has_unread_file(session, request_id):
         RequestMark.state != "dismissed").limit(1)) is not None
 
 
+def words_hash(req):
+    return text_hash(req.description or "")
+
+
 def letter_reworded(req, letter):
     """The words of the request are not those that the person read for this letter any more."""
     return (letter is not None and letter.request_sha256 is not None
-            and letter.request_sha256 != text_hash(req.description or ""))
+            and letter.request_sha256 != words_hash(req))
 
 
 async def message_after(session, req, letter):
@@ -248,6 +255,7 @@ async def prepare_artifact(session, req, actor, kind, *, demo_fixture=None):
     artifact = RequestArtifact(id=uuid.uuid4(), request_id=req.id, kind=kind, content=content,
                                sha256=text_hash(content), response_sha256=text_hash(req.response_draft or ""),
                                copies_sha256=copies_hash(await document_copies(session, req.id)),
+                               words_sha256=words_hash(req),
                                actor_id=actor.user.id, **counts)
     session.add(artifact)
     await session.flush()
@@ -293,6 +301,9 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
     if (artifact.copies_sha256 is not None and await has_response_letter(session, req.id)
             and artifact.copies_sha256 != copies_hash(await document_copies(session, req.id))):
         raise ValueError("The copies changed after this file was prepared. Prepare it again.")
+    if artifact.words_sha256 not in (None, words_hash(req)):
+        raise ValueError(
+            "The words of the request changed after this file was prepared. Prepare it again.")
     artifact.export_path = path
     artifact.completed_at = datetime.now(UTC)
     response = artifact.kind == "response"

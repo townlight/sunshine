@@ -89,6 +89,8 @@ def upgrade() -> None:
 
     # Which release copies an export or a package was made with. Old rows stay empty.
     op.add_column("request_artifacts", sa.Column("copies_sha256", sa.String(64), nullable=True))
+    # The words of the request that the file holds. Old rows stay empty and count as before.
+    op.add_column("request_artifacts", sa.Column("words_sha256", sa.String(64), nullable=True))
     # Who checked the received date, and when. The import row keeps the value of the import.
     op.add_column("records_requests", sa.Column(
         "received_checked_at", sa.DateTime(timezone=True), nullable=True))
@@ -105,6 +107,7 @@ def downgrade() -> None:
         raise RuntimeError("Saved answers exist; preserve them and repair forward.")
     op.drop_column("records_requests", "received_checked_by")
     op.drop_column("records_requests", "received_checked_at")
+    op.drop_column("request_artifacts", "words_sha256")
     op.drop_column("request_artifacts", "copies_sha256")
     op.drop_table("request_letters")
     op.drop_table("request_pile_answers")

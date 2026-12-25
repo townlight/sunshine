@@ -237,6 +237,9 @@ The checks for closing are the same as before, with two changes in `requests/art
   person must read the request and approve the letter again. A new message from the requester stops
   nothing, because Townlight cannot tell a "thank you" from a new wish. The screen then says: read
   it before you close the request. A document that staff add still needs a package.
+- **An export and a package must hold the words of today.** Both files contain the words of the
+  request. If the words change later, old files do not count, for every kind of letter and also for
+  a response that was not written here. Files from before migration 034 count as before.
 - **The copies must be the approved ones.** If a copy or a document was added or changed after a
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old
