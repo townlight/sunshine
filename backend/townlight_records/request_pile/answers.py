@@ -104,6 +104,7 @@ NO_REQUEST = "This request was not found."
 NO_PILE = "This pile was not found."
 ANSWER_CHANGED = "Someone else changed the answer of this request. Reload and read it again."
 FACTS_CHANGED = artifacts.FACTS_CHANGED
+REQUEST_CHANGED = "The words of the request changed. Reload the request and read it again."
 TEXT_CHANGED = "Someone else changed this text. Reload and try again."
 PILE_CHANGED = "This pile was changed by someone else. Reload and try again."
 DONE = REQUEST_DONE
@@ -793,6 +794,8 @@ async def save_answer(
         req = await _load(session, request_id, lock=True)
         if _is_done(req):
             raise ConflictError(DONE)
+        if artifacts.words_hash(req) != data.words_sha256:
+            raise ConflictError(REQUEST_CHANGED)
         if artifacts.text_hash(req.response_draft or "") != data.expected_response_sha256:
             raise ConflictError(ANSWER_CHANGED)
         wording = await _pile_answer(session, data.pile_id, req.id)

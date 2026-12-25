@@ -222,7 +222,11 @@ press also confirms the mark. `question` becomes a request for more information,
 Each save adds one row to `request_letters`: the kind, the person, the time and hashes. It holds
 no letter text. The audit log gets no letter text and no contact data from this step.
 
-The save is refused with 409 when the draft, a fact, a copy or a standard text changed after the
+The approval names the words of the request that were on the screen (`words_sha256`, from the request
+details). If the words are others now, the save is refused with 409 and the person must read the
+request again. This counts for every kind.
+
+The save is also refused with 409 when the draft, a fact, a copy or a standard text changed after the
 person opened the letter. Letters are saved with LF line ends, so the approved text is the text that
 the clerk copies. The order of locks is: pile, request, marks, audit. A save waits at most
 10 seconds for each lock, because an import can hold the pile lock for a long time.

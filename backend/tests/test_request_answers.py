@@ -102,6 +102,9 @@ class Desk:
         return await self.call("GET", f"/requests/{request_id}/answer", expected, params=params)
 
     async def press(self, view, expected=200, **changes):
+        # The hash that came with the words on the screen. The words of now, if a test says nothing.
+        if "words_sha256" not in changes:
+            changes["words_sha256"] = artifacts.words_hash(await stored(view["request_id"]))
         return await self.call("POST", f"/requests/{view['request_id']}/answer", expected, json={
             "kind": view["kind"], "text": view["text"], "pile_id": None,
             "expected_response_sha256": view["saved_response_sha256"],
@@ -572,6 +575,41 @@ async def test_new_words_after_the_approval_stop_the_close_without_a_package(des
     await desk.press(await desk.view(request_id))
     # The old export holds the old words, so it does not count.
     assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+@pytest.mark.parametrize("kind", ["not_kept", "copies", "question", "acknowledgement"])
+async def test_an_approval_is_for_the_words_that_were_on_the_screen(desk, new_words, kind):
+    start = {"not_kept": ASK, "question": VAGUE}.get(kind, PLAIN)
+    request_id = await desk.request(start)
+    await desk.list_of(POLICE)
+    if kind == "copies":
+        await desk.attach(request_id)
+    await desk.decide(request_id, "too_vague")
+    # The panel shows the old words. Then the words change, and the app reads only the letter again.
+    shown = await desk.call("GET", f"/requests/{request_id}")
+    assert (shown["full_text"], shown["words_sha256"]) == (start, artifacts.text_hash(start))
+    await new_words(request_id, start + " Thank you.")
+    view = await desk.view(request_id, kind=kind)
+    before = await everything()
+    assert await desk.press(view, 409, words_sha256=shown["words_sha256"]) == (
+        "The words of the request changed. Reload the request and read it again.")
+    assert await everything() == before and await desk.letters() == []
+    # After the request is read again, the approval counts.
+    shown = await desk.call("GET", f"/requests/{request_id}")
+    assert shown["full_text"].endswith("Thank you.")
+    await desk.press(view, words_sha256=shown["words_sha256"])
+    letter, = await desk.letters(request_id)
+    assert letter.kind == kind
+    assert letter.request_sha256 == (shown["words_sha256"] if kind == "not_kept" else None)
+
+
+async def test_an_approval_must_name_the_words(desk):
+    request_id = await desk.request()
+    await desk.list_of(POLICE)
+    body = _body(await desk.view(request_id)).model_dump(mode="json")
+    del body["words_sha256"]
+    await desk.call("POST", f"/requests/{request_id}/answer", 422, json=body)
+    assert await desk.letters() == []
 
 
 async def test_new_words_need_new_files_for_a_letter_with_copies(desk, new_words):
@@ -1399,7 +1437,8 @@ async def _waiting(kind):
 def _body(view, **changes):
     return AnswerIn(kind=view["kind"], text=view["text"], asks_nothing_else=view["kind"] == "not_kept",
                     expected_response_sha256=view["saved_response_sha256"],
-                    basis_sha256=view["basis_sha256"], **changes)
+                    basis_sha256=view["basis_sha256"],
+                    words_sha256=artifacts.text_hash(ASK), **changes)
 
 
 async def test_mark_10_two_approvals_from_the_same_start(desk):

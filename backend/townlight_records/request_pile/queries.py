@@ -583,6 +583,9 @@ def request_texts(requests: list[RecordsRequest], ctx: PileContext) -> list[Requ
 
 
 async def request_detail(session: AsyncSession, request_id) -> dict:
+    # Here, because that module reads this one.
+    from townlight_records.requests.artifacts import words_hash
+
     request = await session.get(RecordsRequest, request_id)
     if request is None:
         raise LookupError("This request was not found.")
@@ -616,6 +619,8 @@ async def request_detail(session: AsyncSession, request_id) -> dict:
         has_original = False
     return {
         **item, "full_text": request.description or "",
+        # An approval sends this back, so it counts only for the words that the person saw.
+        "words_sha256": words_hash(request),
         "skipped_days": skipped_days,
         "due_explanation": request.deadline_basis or (
             ctx.problem or (

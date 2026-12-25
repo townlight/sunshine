@@ -102,6 +102,8 @@ class AnswerIn(_Strict):
     pile_id: uuid.UUID | None = None
     expected_response_sha256: str = Field(pattern=_SHA256)
     basis_sha256: str = Field(pattern=_SHA256)
+    # The hash that came with the words of the request on the screen, from the details.
+    words_sha256: str = Field(pattern=_SHA256)
     # Only for not_kept: "I read the whole request. It asks for nothing else."
     asks_nothing_else: StrictBool = False
 

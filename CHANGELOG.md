@@ -64,6 +64,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Refuse to mark a request as answered when its documents or release copies changed after the letter with the list of copies was approved. After the new approval it needs a new export and a new package.
 - Before the letter "we do not keep this" is approved, a person must say that the request asks for nothing else. Townlight shows words of the request that may ask for more, such as "photos". They are a warning and stop nothing. The mark no longer says "Only part of this request is not kept".
 - Say what is still missing before a request can close, such as a release decision or a redacted copy. The clerk sees it before the approval, not only after it.
+- Refuse an approval when the words of the request changed after the clerk opened it. The clerk must reload the request and read it again.
 - Never put a guessed received date into a letter. A clerk can confirm or correct the received date of an open request. The due date is counted again only if Townlight counted it and no person set or checked it. A corrected date needs a new approval of a letter that uses it.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
