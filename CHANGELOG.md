@@ -7,6 +7,13 @@
 ### Changed
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
+### Security
+- The walk-up screen in the Windows app (**Resident/Public**, **Public Records Requests**) got the requester's name and the words of every fulfilled request. Anyone at that computer could read them before typing anything. The server now sends no request to that screen until the visitor gives a request number and the contact that was given with it. Then it sends only that one request.
+- A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
+
+### Fixed
+- A requester who gives the right number and contact can still read their own messages with the records office after the request is fulfilled. Before, the messages disappeared at that point.
+
 ## [1.8.3] - 2026-12-20
 
 - Pins Townlight Core 1.3.0.dev4 (adds `sharepoint` and `m365_mail` source types, core#121; collation-independent repeat catalog import, core#122). Part of Townlight for Windows 1.13.0.1.
