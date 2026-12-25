@@ -12,6 +12,8 @@
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
 
 ### Fixed
+- A release package was built, and a request could close, although the file of a release copy was missing or changed. Townlight now checks the file and asks the clerk to attach the copy again.
+- The notice "response ready" for the requester and the answer for the walk-up screen held the place of a file on the city's computer. Now they do not. Staff still see it in the timeline. Notices saved before keep their text.
 - A requester who gives the right number and contact can still read their own messages with the records office after the request is fulfilled. Before, the messages disappeared at that point.
 
 ## [1.8.3] - 2026-12-20
@@ -61,6 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Close a request for records the town does not keep without a release package. This works only after a person approved that letter, and only when the request has no document, release copy, exemption decision or flag, or file that nobody read.
 - Refuse to mark a request as answered when its documents or release copies changed after the letter with the list of copies was approved. After the new approval it needs a new export and a new package.
 - Before the letter "we do not keep this" is approved, a person must say that the request asks for nothing else. Townlight shows words of the request that may ask for more, such as "photos". They are a warning and stop nothing. The mark no longer says "Only part of this request is not kept".
+- Say what is still missing before a request can close, such as a release decision or a redacted copy. The clerk sees it before the approval, not only after it.
 - Never put a guessed received date into a letter. A clerk can confirm or correct the received date of an open request. The due date is counted again only if Townlight counted it and no person set or checked it. A corrected date needs a new approval of a letter that uses it.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.

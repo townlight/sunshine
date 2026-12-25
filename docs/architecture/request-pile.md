@@ -197,6 +197,8 @@ The first kind that fits is offered. The clerk can choose another kind that fits
 - A guessed received date never goes into a letter. A text that uses `{received}` cannot be used for
   such a request until a person confirms or corrects the date (`POST /requests/{id}/received-date`).
   A text that uses `{due}` can also be used after a person set the due date.
+- An acknowledgement never promises a due date that has passed. The line with `{due}` is left out then,
+  and the screen says why.
 - The words of a request never go into a letter. They never choose a field or give an order.
 - A draft that a person or the local AI wrote stays on the screen. Only an approval replaces it.
 
@@ -208,7 +210,8 @@ change each one. The fields are `{name}`, `{number}`, `{received}`, `{due}`, `{r
 blank line, so put `{keepers}` on its own line. A letter never has two blank lines in a row. A value is filled in once and never read again for fields.
 
 A confirmed pile with the relation "same request" can have its own wording. Each member still
-gets its own name, number and dates, and its own approval.
+gets its own name, number and dates, and its own approval. This wording can be of kind `copies`,
+`not_kept` or `question`. An acknowledgement answers nothing, so a pile cannot have one.
 
 ### What an approval saves
 
@@ -220,12 +223,17 @@ Each save adds one row to `request_letters`: the kind, the person, the time and 
 no letter text. The audit log gets no letter text and no contact data from this step.
 
 The save is refused with 409 when the draft, a fact, a copy or a standard text changed after the
-person opened the letter. The order of locks is: pile, request, marks, audit. A save waits at most
+person opened the letter. Letters are saved with LF line ends, so the approved text is the text that
+the clerk copies. The order of locks is: pile, request, marks, audit. A save waits at most
 10 seconds for each lock, because an import can hold the pile lock for a long time.
 
 ### Closing
 
-The checks for closing are the same as before, with two changes in `requests/artifacts.py`:
+The screen says what is missing before the approval. `before_close` in the answer lists each thing that a
+person must still do before the request can close. It uses the same function as the release package
+(`package_problems`), so both always agree. It does not stop the approval.
+
+The checks for closing are the same as before, with these changes in `requests/artifacts.py`:
 
 - **"We do not keep this" needs no release package**, because there is nothing to pack. This
   counts only when the newest saved letter is `not_kept`, a person said with that approval that the
@@ -240,6 +248,8 @@ The checks for closing are the same as before, with two changes in `requests/art
 - **An export and a package must hold the words of today.** Both files contain the words of the
   request. If the words change later, old files do not count, for every kind of letter and also for
   a response that was not written here. Files from before migration 034 count as before.
+- **The file of each latest release copy must be there and unchanged.** The release package checks the
+  size and the hash. If a file is gone or changed, a person must attach the release copy again.
 - **The copies must be the approved ones.** If a copy or a document was added or changed after a
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old
