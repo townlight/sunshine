@@ -24,6 +24,7 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
     RequestPileSettings,
 )
+from townlight_records.models.user import User
 from townlight_records.request_pile.deadlines import (
     DeadlineRule,
     DueDate,
@@ -221,8 +222,11 @@ def _search_condition(search: str | None):
 
 def _needs_look_condition(row):
     return or_(
-        row.date_guessed.is_(True),
-        and_(row.id.is_not(None), row.received_at.is_(None)),
+        and_(
+            RecordsRequest.received_checked_at.is_(None),
+            or_(row.date_guessed.is_(True),
+                and_(row.id.is_not(None), row.received_at.is_(None))),
+        ),
         _mark_exists("needs_reading"),
         func.trim(func.coalesce(RecordsRequest.requester_name, "")) == "",
         RecordsRequest.requester_name == "Name not given",
@@ -261,7 +265,8 @@ def _due_on(request: RecordsRequest, ctx: PileContext) -> date | None:
     return due_day(request.statutory_deadline, ctx.timezone)
 
 
-def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soon_until):
+def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soon_until,
+                checked_by: str):
     due_on = _due_on(request, ctx)
     status = request.status.value if hasattr(request.status, "value") else str(request.status)
     if status in ("closed", "fulfilled"):
@@ -274,8 +279,9 @@ def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soo
         due_state = "soon"
     else:
         due_state = "later"
-    received_guessed = bool(row_info[0]) if row_info else False
-    received_unreadable = bool(row_info) and row_info[1] is None
+    checked = request.received_checked_at is not None
+    received_guessed = bool(row_info[0]) and not checked if row_info else False
+    received_unreadable = bool(row_info) and row_info[1] is None and not checked
     return {
         "id": str(request.id),
         "tracking_number": request.public_tracking_number or "",
@@ -284,6 +290,9 @@ def _build_item(request: RecordsRequest, row_info, piles, marks, ctx, today, soo
         "received_at": town_iso(request.date_received, ctx.timezone),
         "received_guessed": received_guessed,
         "received_unreadable": received_unreadable,
+        "received_checked": checked,
+        "received_checked_by": checked_by,
+        "received_checked_at": town_iso(request.received_checked_at, ctx.timezone),
         "due_on": due_on.isoformat() if due_on else None,
         "days_left": (due_on - today).days if due_on else None,
         "due_state": due_state,
@@ -356,9 +365,13 @@ async def items_for_requests(
     soon_until = _soon_until(ctx, today)
     ids = [req.id for req in requests]
     row_info, piles, marks = await _parts_for(session, ids)
+    checkers = {req.received_checked_by for req in requests} - {None}
+    names = dict((await session.execute(
+        select(User.id, func.coalesce(func.nullif(User.full_name, ""), User.email))
+        .where(User.id.in_(checkers)))).tuples().all()) if checkers else {}
     return [
         _build_item(req, row_info.get(req.id), piles[req.id], marks[req.id],
-                    ctx, today, soon_until)
+                    ctx, today, soon_until, names.get(req.received_checked_by, ""))
         for req in requests
     ]
 

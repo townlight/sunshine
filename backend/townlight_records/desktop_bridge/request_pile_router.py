@@ -25,6 +25,7 @@ from townlight_records.request_pile.schemas import (
     MarkDecideIn,
     PileAnswerIn,
     PileDecideIn,
+    ReceivedDateIn,
     SettingsIn,
 )
 
@@ -289,6 +290,23 @@ async def post_due_date(
         session,
         service.set_due_date(
             session, request_id, data.due_on, data.version, actor=actor,
+            native_role=request.state.native_role,
+        ),
+    )
+
+
+@router.post("/requests/{request_id}/received-date")
+async def post_received_date(
+    request: Request,
+    request_id: uuid.UUID,
+    data: ReceivedDateIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session,
+        service.set_received_date(
+            session, request_id, data.received_on, data.version, actor=actor,
             native_role=request.state.native_role,
         ),
     )

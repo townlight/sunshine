@@ -42,7 +42,7 @@ from townlight_records.request_pile.queries import (
     request_texts,
 )
 from townlight_records.request_pile.reading import NotKept, RequestText
-from townlight_records.request_pile.service import ConflictError, NotFoundError
+from townlight_records.request_pile.service import REQUEST_DONE, ConflictError, NotFoundError
 from townlight_records.request_pile.town_time import due_day, town_zone
 from townlight_records.requests import artifacts, workflow
 from townlight_records.requests.planning_sources import validate_request
@@ -96,7 +96,7 @@ ANSWER_CHANGED = "Someone else changed the answer of this request. Reload and re
 FACTS_CHANGED = "The facts behind this letter changed. Reload and read the letter again."
 TEXT_CHANGED = "Someone else changed this text. Reload and try again."
 PILE_CHANGED = "This pile was changed by someone else. Reload and try again."
-DONE = "This request is already answered or closed."
+DONE = REQUEST_DONE
 BUSY = "Townlight is adding requests at this moment. Try again in a minute."
 ONLY_PART = (
     "Only part of this request is about records you do not keep. Answer the other part too."
@@ -128,11 +128,12 @@ UNREAD_FILE = (
     "Then decide the mark: A person must read this."
 )
 RECEIVED_GUESSED = (
-    "The received date is a guess, and nobody has checked it. A letter with this date cannot be "
-    "approved. Write your own answer, or use a text without the received date."
+    "The received date is a guess, and nobody has checked it. "
+    "Confirm or correct the received date first."
 )
 DUE_GUESSED = (
-    "The due date was counted from a guessed received date. Set the due date yourself first."
+    "The due date was counted from a guessed received date. "
+    "Check the received date, or set the due date yourself."
 )
 QUESTION_SAVED = "A question was saved before."
 NOT_IN_PILE = "Not confirmed in this pile."
@@ -409,7 +410,8 @@ async def _facts(
     source = (await session.execute(select(
         RequestImportRow.date_guessed, RequestImportRow.received_at
     ).where(RequestImportRow.request_id == req.id).limit(1))).first()
-    guessed = source is not None and (source.date_guessed or source.received_at is None)
+    guessed = (req.received_checked_at is None and source is not None
+               and (source.date_guessed or source.received_at is None))
     facts.texts = await _texts(session, wording)
 
     facts.documents = await artifacts.document_copies(session, req.id)
@@ -501,7 +503,8 @@ async def _next_step(session, req) -> str:
         return "close"
     if req.status == RequestStatus.FULFILLED:
         return "done"
-    if not _is_approved(req) or await artifacts.copies_changed(session, req):
+    if (not _is_approved(req) or await artifacts.copies_changed(session, req)
+            or await artifacts.received_changed(session, req)):
         return "approve"
     finished = {row.kind for row in await artifacts.finished_artifacts(session, req)}
     if "response" not in finished:
@@ -597,6 +600,8 @@ async def read_answer(
         current = None
     moved = (current is not None and current.kind == "copies"
              and current.copies_sha256 != artifacts.copies_hash(facts.documents))
+    redated = (current is not None and current.received_at is not None
+               and current.received_at != req.date_received)
 
     reason = ""
     if done:
@@ -627,13 +632,16 @@ async def read_answer(
         offer = _offer(kind, facts)
         reason = facts.why[kind]
     # Words that a person wrote stay on the screen. An unchanged letter of this screen gives way
-    # when it lists old copies or is of another kind.
+    # when it lists old copies, shows an old received date or is of another kind.
     show_saved = has_draft and (offer is None or (
         not standard and kind in RESPONSE_KINDS
-        and not (current is not None and not current.edited and (moved or current.kind != kind))
+        and not (current is not None and not current.edited
+                 and (moved or redated or current.kind != kind))
     ))
     if moved and not done:
         reason = f"{reason} {artifacts.COPIES_CHANGED}"
+    if redated and not done:
+        reason = f"{reason} {artifacts.RECEIVED_CHANGED}"
     return {
         "request_id": str(req.id),
         "number": req.public_tracking_number or "",
@@ -727,6 +735,8 @@ async def save_answer(
             basis_sha256=offer.basis_sha256,
             copies_sha256=(artifacts.copies_hash(facts.documents)
                            if data.kind == "copies" else None),
+            received_at=(req.date_received
+                         if facts.common["received"] in letter else None),
             pile_id=data.pile_id, edited=edited, actor_id=actor.id,
             # Not the database default: that is the start of the transaction, before the locks.
             created_at=datetime.now(UTC),
@@ -854,6 +864,7 @@ async def pile_answers(
             RecordsRequest.deadline_reviewed_at.is_not(None).label("due_checked"),
             select(RequestImportRow.id).where(
                 RequestImportRow.request_id == RecordsRequest.id,
+                RecordsRequest.received_checked_at.is_(None),
                 or_(RequestImportRow.date_guessed, RequestImportRow.received_at.is_(None)),
             ).exists().label("guessed"),
         ).join(RequestPileMember, RequestPileMember.request_id == RecordsRequest.id)

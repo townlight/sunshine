@@ -82,6 +82,11 @@ class RecordsRequest(Base):
     deadline_label: Mapped[str] = mapped_column(Text, server_default="")
     deadline_basis: Mapped[str] = mapped_column(Text, server_default="")
     deadline_reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # A person confirmed or corrected date_received. The import row keeps the imported value.
+    received_checked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    received_checked_by: Mapped[uuid.UUID | None] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
     display_status: Mapped[str | None] = mapped_column(Text)
     assigned_label: Mapped[str] = mapped_column(Text, server_default="")
     fee_estimate_text: Mapped[str] = mapped_column(Text, server_default="")

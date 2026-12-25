@@ -22,6 +22,9 @@ from townlight_records.requests.files import managed_records_root
 COPIES_CHANGED = (
     "The copies changed after the letter was approved. Read and approve the letter again."
 )
+RECEIVED_CHANGED = (
+    "The received date changed after the letter was approved. Read and approve the letter again."
+)
 
 
 def text_hash(value: str) -> str:
@@ -74,6 +77,13 @@ async def copies_changed(session, req):
     return (letter is not None and letter.kind == "copies"
             and letter.text_sha256 == req.approved_response_sha256
             and letter.copies_sha256 != copies_hash(await document_copies(session, req.id)))
+
+
+async def received_changed(session, req):
+    """The approved letter shows a received date that a person corrected later."""
+    letter = await newest_letter(session, req.id, ("copies", "not_kept"))
+    return (letter is not None and letter.text_sha256 == req.approved_response_sha256
+            and letter.received_at is not None and letter.received_at != req.date_received)
 
 
 async def has_response_letter(session, request_id):
@@ -252,6 +262,8 @@ async def fulfill(session, req, actor):
     require_current_approval(req)
     if await copies_changed(session, req):
         raise ValueError(COPIES_CHANGED)
+    if await received_changed(session, req):
+        raise ValueError(RECEIVED_CHANGED)
     # Retain historical exports, but only the current approved response's
     # completed artifacts can satisfy fulfillment or appear in its receipt.
     completed = await finished_artifacts(session, req)
