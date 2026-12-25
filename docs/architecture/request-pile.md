@@ -19,6 +19,8 @@ early which requests cannot be answered as written.
    does not keep.
 5. Offers a letter for one request, from a standard text and saved facts. See
    [Draft answers](#draft-answers).
+6. Offers a copy that was released before, when a person said that anyone may have it. See
+   [Released copies again](#released-copies-again).
 
 ## What it never does
 
@@ -31,8 +33,7 @@ early which requests cannot be answered as written.
 - It treats request text as untrusted data, never as an instruction.
 - It never moves, marks, answers or deletes mail.
 
-Approval of many requests at once, reuse of released records and a public website
-are not part of this piece.
+Approval of many requests at once and a public website are not part of this piece.
 
 ## Due dates
 
@@ -262,6 +263,73 @@ The checks for closing are the same as before, with these changes in `requests/a
   a person corrected that date later, a person must approve the letter again. This also counts for
   an edited letter. Only the day in town time counts, so the same day again needs no new approval.
   An edited letter that still has the old date, and not the new one, is refused.
+
+- **A copy that is reused must still be offered to anyone.** See the next section.
+
+## Released copies again
+
+A second person often asks for the same records. A clerk can then attach the released copy of the
+earlier answer with one press. The danger is a copy that was released to one person about that same
+person. The program cannot know this. So a person decides, and the default is no.
+
+### Who may have a copy
+
+After a request is answered, a person can say for each released copy: `anyone`, `requester_only` or
+`withdrawn` (with a reason). The answer, the person, the time and a version are in
+`release_copy_reuse`. No row means that nobody said it, and then the copy is never offered. Old copies
+get no row from the migration. Closing a request never asks for this answer.
+
+A request with words such as "my" or "about me", or with the name of the requester in the request, the
+title or the file name, gives a warning. Then `anyone` needs one more tick. **The warning is only a
+hint.** When there is no warning, that proves nothing, and no text of the program may say so.
+
+An answer changes nothing in the request, and each change is in the audit log. A `withdrawn` copy can be
+offered again only with the tick.
+
+### Which copies are offered
+
+`verified_release` in `requests/reuse.py` is the only place that decides. The search, the attaching, the
+file route and the closing all use it. All of this must be true:
+
+- a person said `anyone` for this copy, and nobody said no for another copy with the same bytes;
+- the request was answered, with a valid approval and a publication;
+- a finished release package holds the hash of this copy, and it is the newest copy of its document;
+- the document belongs to no department, and the two requests do not belong to different departments;
+- the source of the document (Planning, Permitting, Inspections) is still public and unchanged;
+- the file is not a note in place of a file, and a "redacted" copy is not the same file as the original.
+
+If one is missing, the copy leaves no trace: no title, name, number, hash, count or reason. An attach
+gets the same sentence for every such copy and for a number that does not exist.
+
+### How an earlier answer is found
+
+- **By words.** The new request is compared with the newest 1,000 answered requests that have a copy for
+  anyone. The rules are those of a same-request pile. The same subject is never enough. The answer says
+  when there were more than 1,000.
+- **By a pile.** A person confirmed that this request and an answered request ask for the same.
+
+There is no search when the new request has words such as "my", is marked too vague, has a file that nobody
+read, or has no text. This part uses no AI.
+
+The earlier decisions are shown only when every document of that earlier request may be offered, because a
+decision has no link to a document and could be about another one.
+
+### What attaching does
+
+It makes a new document from the **released** file, a copy row with `reused_from_id`, and a new decision in
+the name of the person who pressed. A redacted copy needs the person's own reason. Nothing of the original
+is copied: no path, no hash, no source data. The file is not stored twice. The bytes are checked first, and
+the rules are checked again under the locks (pile, request, answer of the copy, audit).
+
+`reused_from_id` always names the first copy, so one withdrawal stops every reuse. Attaching approves,
+releases and closes nothing.
+
+### When a copy is withdrawn later
+
+- A request that holds the copy and is still open cannot be approved with a `copies` letter, and it cannot be
+  marked as answered. The clerk attaches a newer copy to that document. A document cannot be taken out of a
+  request here, so without a newer copy the clerk needs a new request.
+- Requests that were already answered stay as they are. The list of copies says how many got it.
 
 ## Where it lives
 
