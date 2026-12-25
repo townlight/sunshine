@@ -95,7 +95,7 @@ def test_not_kept_whole_request():
     assert mark.reason == (
         "The town does not keep School records. The regional school district keeps them."
     )
-    assert "Only part" not in mark.reason
+    assert mark.more_words == ()
 
 
 def test_not_kept_partial_request():
@@ -107,8 +107,25 @@ def test_not_kept_partial_request():
     mark = school[0]
     assert mark.kind == "not_kept"
     assert mark.words == "school records"
-    assert mark.reason.startswith("Only part of this request is not kept:")
-    assert "The regional school district keeps them." in mark.reason
+    # A warning, not a fact: the words come from the request.
+    assert mark.reason == (
+        "The town does not keep School records. The regional school district keeps them. "
+        "The request may ask for more: police incident reports.")
+    assert mark.more_words == ("police incident reports",)
+
+
+def test_other_words_are_found_once_and_at_most_five():
+    item = _r("many", "Send the school records, the building permits, the photos, more Photos, "
+                      "the invoices, the survey, the deed, the budget and the emails for 2020.")
+    mark, = [mark for mark in suggest_marks(item, LINES) if mark.kind == "not_kept"]
+    assert mark.more_words == ("building permits", "photos", "invoices", "survey", "deed")
+
+
+def test_other_words_never_join_over_the_record_of_the_list():
+    line = NotKept("Zeta files", ("zeta files",), "")
+    item = _r("gap", "Send the building zeta files permits for 2020.")
+    mark, = [mark for mark in suggest_marks(item, [line]) if mark.kind == "not_kept"]
+    assert mark.more_words == ("permits",)
 
 
 def test_not_kept_multiple_lines_cover_whole_request():
@@ -119,7 +136,7 @@ def test_not_kept_multiple_lines_cover_whole_request():
     marks = suggest_marks(item, LINES)
     assert len(marks) == 2
     assert all(mark.kind == "not_kept" for mark in marks)
-    assert all("Only part" not in mark.reason for mark in marks)
+    assert all(mark.more_words == () for mark in marks)
     reasons = sorted(mark.reason for mark in marks)
     assert reasons == [
         "The town does not keep Court records. The county court keeps them.",

@@ -68,7 +68,9 @@ def upgrade() -> None:
         sa.Column("text_sha256", sa.String(64), nullable=False),
         sa.Column("basis_sha256", sa.String(64), nullable=False),
         sa.Column("copies_sha256", sa.String(64), nullable=True),
-        # The received date that the letter shows. Empty when it shows none.
+        # The person said: the request asks for nothing else. Only for "we do not keep this".
+        sa.Column("asks_nothing_else", sa.Boolean(), nullable=False, server_default="false"),
+        # The received date behind the letter. Empty when its text does not use it.
         sa.Column("received_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "pile_id", UUID(as_uuid=True),
@@ -82,7 +84,6 @@ def upgrade() -> None:
     op.create_index(
         "ix_request_letters_request_created", "request_letters", ["request_id", "created_at"]
     )
-
 
     # Which release copies an export or a package was made with. Old rows stay empty.
     op.add_column("request_artifacts", sa.Column("copies_sha256", sa.String(64), nullable=True))

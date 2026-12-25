@@ -63,7 +63,8 @@ A counted date is stored in `statutory_deadline`, with the words of the count in
 
 A person can confirm or correct the received date of an open request. Townlight keeps who did it
 and when. The import row keeps the value of the import. The due date is counted again only if
-no person set or checked it. The next refresh of piles and marks uses the new date.
+Townlight counted it (an imported request) and no person set or checked it. Any other due date stays,
+and the answer says so. The next refresh of piles and marks uses the new date.
 
 ## Piles
 
@@ -175,14 +176,18 @@ The first kind that fits is offered. The clerk can choose another kind that fits
 | Kind | When |
 |---|---|
 | `copies` | there is a document, and every document has a release copy |
-| `not_kept` | the request has a mark "we do not keep this", for the whole request |
+| `not_kept` | the request has a mark "we do not keep this", and Townlight found no words that may ask for more |
 | `question` | a person confirmed the mark "too vague" |
 | `acknowledgement` | the status is still "received" and no acknowledgement was saved before |
 
-- If a part of the request is about other records, there is no `not_kept` letter. The words that the
-  town's list finds are taken out, and the rest is read again for record kinds and record families.
-  A person who dismissed the mark for one of two records also stops the letter. **Limit:** a record
-  that the word lists do not know is not noticed. So the person must read the request.
+- **A person says that the `not_kept` letter covers the whole request.** The word lists cannot decide
+  this: "email me the police reports" asks for no emails, and they do not know "drone logs". So
+  the approval needs `asks_nothing_else: true`. Townlight saves who said it and when.
+- The words that the town's list finds are taken out, and the rest is read again for record kinds,
+  record families and papers. What is found is a warning (`more_words`, at most five). It stops
+  nothing, but then Townlight does not pick `not_kept` by itself. The clerk can choose it.
+- Two things still stop the `not_kept` letter: a person dismissed the mark for another record of the
+  request, or the list of today finds a record that no mark names.
 - A mark "a person must read this" stops the `not_kept` letter until a person dismisses it ("I read
   the file"). A confirmed mark still stops it: the file must still be read. So this kind can be
   dismissed after it was confirmed. The other marks stay as they were decided.
@@ -223,15 +228,18 @@ person opened the letter. The order of locks is: pile, request, marks, audit. A 
 The checks for closing are the same as before, with two changes in `requests/artifacts.py`:
 
 - **"We do not keep this" needs no release package**, because there is nothing to pack. This
-  counts only when the newest saved letter is `not_kept`, its text is the approved response, and
+  counts only when the newest saved letter is `not_kept`, a person said with that approval that the
+  request asks for nothing else, its text is the approved response, and
   the request has no document, no release copy, no exemption decision or flag, and no mark
   "a person must read this" that nobody dismissed. An approval, an exported response and a named person are still needed.
 - **The copies must be the approved ones.** If a copy or a document was added or changed after a
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old
   copies. For a request that has no letter from this part, the old checks stay as they were.
-- **The received date must be the approved one.** If the letter shows the received date and a person
-  corrected that date later, a person must approve the letter again.
+- **The received date must be the approved one.** If the text of the letter uses the received date and
+  a person corrected that date later, a person must approve the letter again. This also counts for
+  an edited letter. Only the day in town time counts, so the same day again needs no new approval.
+  An edited letter that still has the old date, and not the new one, is refused.
 
 ## Where it lives
 

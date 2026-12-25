@@ -20,6 +20,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
+from townlight_records.models.audit import AuditLog
 from townlight_records.models.records_files import RequestReleaseCopy
 from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_answers import (
@@ -34,7 +35,14 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
 )
 from townlight_records.models.user import User
-from townlight_records.request_pile.marks import Mark, join_words, line_finds, suggest_marks
+from townlight_records.request_pile.marks import (
+    Mark,
+    join_words,
+    kept_claim,
+    line_finds,
+    suggest_marks,
+    warns_of_more,
+)
 from townlight_records.request_pile.queries import (
     build_context,
     pile_lock,
@@ -101,6 +109,11 @@ BUSY = "Townlight is adding requests at this moment. Try again in a minute."
 ONLY_PART = (
     "Only part of this request is about records you do not keep. Answer the other part too."
 )
+MAY_ASK_MORE = (
+    "The request may ask for more than the records on your list. "
+    "Read the whole request, then choose the letter."
+)
+NEEDS_TICK = "Read the whole request. Then tick: It asks for nothing else."
 COPIES_MISSING = (
     "Not every document has a release copy yet. Attach the missing copies first."
 )
@@ -141,7 +154,6 @@ NOT_IN_PILE = "Not confirmed in this pile."
 _FIELD = re.compile(r"\{(" + "|".join(FIELDS) + r")\}")
 # Control characters, line breaks and marks that turn the reading direction.
 _BREAKS = re.compile(r"[\s\x00-\x1f\x7f-\x9f\u200b\u200e\u200f\u2028-\u202e\u2060-\u2069\ufeff]+")
-_PARTIAL_START = "Only part of this request is not kept"
 _NO_NAME = "Name not given"
 
 
@@ -257,6 +269,7 @@ class NotKeptFacts:
     records: tuple[Mark, ...] = ()
     problem: str = ""
     list_changed: bool = False
+    more_words: tuple[str, ...] = ()
 
 
 def _mark_words(mark) -> str:
@@ -270,9 +283,9 @@ def _overlap(one: str, other: str) -> bool:
 
 
 def _part_only(saved: list) -> bool:
-    """A mark says "only part", or a person said that the town does keep one of the records."""
+    """A person said that the town does keep one of the records."""
     live = [mark for mark in saved if mark.state != "dismissed"]
-    return any(mark.reason.startswith(_PARTIAL_START) for mark in live) or any(
+    return any(
         not any(_overlap(_mark_words(mark), _mark_words(other)) for other in live)
         for mark in saved if mark.state == "dismissed"
     )
@@ -281,8 +294,8 @@ def _part_only(saved: list) -> bool:
 def read_not_kept(item: RequestText, saved: list, lines: tuple[NotKept, ...]) -> NotKeptFacts:
     """Match the saved "we do not keep this" marks with the list of today.
 
-    The record and the keeper come from the list. The saved sentence is used only to stop: it
-    can say that a part of the request still needs an answer.
+    The record and the keeper come from the list. The guess that the request asks for more is
+    passed on as words. It stops nothing: a person decides.
     """
     live = [mark for mark in saved if mark.state != "dismissed"]
     if not live:
@@ -290,27 +303,27 @@ def read_not_kept(item: RequestText, saved: list, lines: tuple[NotKept, ...]) ->
     if _part_only(saved):
         return NotKeptFacts(problem=ONLY_PART)
     today = [mark for mark in suggest_marks(item, lines) if mark.kind == "not_kept"]
-    refused = {mark.reason for mark in saved if mark.state == "dismissed"}
+    refused = {kept_claim(mark.reason) for mark in saved if mark.state == "dismissed"}
     found: list[Mark] = []
     changed = False
     for mark in live:
         same = [hit for hit in today
-                if hit.words == _mark_words(mark) and hit.reason not in refused]
+                if hit.words == _mark_words(mark) and kept_claim(hit.reason) not in refused]
         if not same:
             return NotKeptFacts(problem=LIST_GONE)
-        hit = next((hit for hit in same if hit.reason == mark.reason), None)
+        hit = next((hit for hit in same 
+                    if kept_claim(hit.reason) == kept_claim(mark.reason)), None)
         if hit is None:
             changed = True
             hit = next((hit for hit in same if hit not in found), same[0])
         if hit not in found:
             found.append(hit)
-    # A record on the list that no mark names, or a record that is not on the list.
-    if any(hit.partial for hit in today) or any(
-            not any(_overlap(hit.words, _mark_words(mark)) for mark in saved) for hit in today):
+    # A record on the list that no mark names.
+    if any(not any(_overlap(hit.words, _mark_words(mark)) for mark in saved) for hit in today):
         return NotKeptFacts(problem=ONLY_PART)
     # In the order of the list. The marks have no order of their own.
     records = tuple(dict.fromkeys(hit for hit in today if hit in found))
-    return NotKeptFacts(records=records, list_changed=changed)
+    return NotKeptFacts(records=records, list_changed=changed, more_words=today[0].more_words)
 
 
 def _keeper_lines(records: tuple[Mark, ...]) -> str:
@@ -350,6 +363,8 @@ class Facts:
     texts: dict[str, tuple[str, str]] = field(default_factory=dict)
     to_confirm: list = field(default_factory=list)
     documents: list = field(default_factory=list)
+    more_words: tuple[str, ...] = ()
+    request_sha256: str = ""
     has_record_mark: bool = False
     has_vague_mark: bool = False
     newest: RequestLetter | None = None
@@ -428,6 +443,7 @@ async def _facts(
         select(RequestMark).where(RequestMark.request_id == req.id)
         .order_by(RequestMark.id).execution_options(populate_existing=True)))
     item = request_texts([req], ctx)[0]
+    facts.request_sha256 = artifacts.text_hash(item.text)
     saved = [mark for mark in marks if mark.kind == "not_kept"]
     live = [mark for mark in saved if mark.state != "dismissed"]
     facts.has_record_mark = bool(live)
@@ -438,6 +454,7 @@ async def _facts(
     if problem:
         facts.why_not["not_kept"] = problem
     else:
+        facts.more_words = read.more_words
         facts.to_confirm = [mark for mark in live if mark.state == "suggested"]
         records = _record_names(read.records)
         facts.own["not_kept"] = {"records": records, "keepers": _keeper_lines(read.records)}
@@ -474,6 +491,8 @@ async def _facts(
     if live and problem:
         # The person must see why there is no "we do not keep this" letter.
         facts.why["acknowledgement"] += f" {problem}"
+    elif facts.more_words:
+        facts.why["acknowledgement"] += f" {MAY_ASK_MORE}"
     for kind in KINDS:
         date_problem = _date_problem(
             facts.texts[kind][0], guessed, req.deadline_reviewed_at is not None)
@@ -555,6 +574,8 @@ def _offer(kind: str, facts: Facts) -> Offer:
         "kind": kind, "text": body, "values": values,
         "copies": artifacts.copies_hash(facts.documents),
         "newest_letter": str(facts.newest.id) if facts.newest is not None else None,
+        # "It asks for nothing else" is about these words of the request.
+        "request": facts.request_sha256 if kind == "not_kept" else None,
     }, sort_keys=True))
     return Offer(fill(body, values), source, basis)
 
@@ -572,6 +593,8 @@ async def _load(session, request_id: uuid.UUID, *, lock: bool = False) -> Record
 def _no_kind_reason(facts: Facts) -> str:
     if facts.has_record_mark and "not_kept" in facts.why_not:
         return facts.why_not["not_kept"]
+    if facts.more_words:
+        return MAY_ASK_MORE
     if facts.documents and "copies" in facts.why_not:
         return facts.why_not["copies"]
     if facts.has_vague_mark and "question" in facts.why_not:
@@ -599,8 +622,11 @@ async def read_answer(
         current = None
     moved = (current is not None and current.kind == "copies"
              and current.copies_sha256 != artifacts.copies_hash(facts.documents))
-    redated = (current is not None and current.received_at is not None
-               and current.received_at != req.date_received)
+    redated = await artifacts.letter_redated(session, req, current)
+
+    def may_pick(name: str) -> bool:
+        # With other words in the request, a person must choose "we do not keep this".
+        return name not in facts.why_not and not (name == "not_kept" and facts.more_words)
 
     reason = ""
     if done:
@@ -617,13 +643,13 @@ async def read_answer(
         # A draft that a person or the local AI wrote is a response, never a question.
         choices = RESPONSE_KINDS if wording is None else (wording.kind,)
         kind = next((name for name in choices
-                     if name in RESPONSE_KINDS and name not in facts.why_not), None)
+                     if name in RESPONSE_KINDS and may_pick(name)), None)
         reason = HAS_DRAFT
     elif wording is not None:
-        kind = wording.kind if wording.kind not in facts.why_not else None
-        reason = facts.why_not.get(wording.kind, "")
+        kind = wording.kind if may_pick(wording.kind) else None
+        reason = facts.why_not.get(wording.kind, MAY_ASK_MORE)
     else:
-        kind = next((name for name in KINDS if name not in facts.why_not), None)
+        kind = next((name for name in KINDS if may_pick(name)), None)
         reason = _no_kind_reason(facts)
 
     offer = None
@@ -659,6 +685,7 @@ async def read_answer(
         "basis_sha256": offer.basis_sha256 if offer is not None else None,
         "confirms_mark": kind == "not_kept" and not done and bool(facts.to_confirm),
         "next_step": await _next_step(session, req),
+        "more_words": list(facts.more_words) if kind == "not_kept" and not done else [],
     }
 
 
@@ -672,6 +699,20 @@ async def _ten_second_locks(session: AsyncSession):
         if getattr(error.orig, "sqlstate", None) in ("55P03", "40P01"):
             raise ConflictError(BUSY) from None
         raise
+
+
+async def _check_old_received_date(session, req, letter: str, today: str, zone) -> None:
+    """Refuse a letter that still says a day which a person corrected."""
+    if today in letter:
+        return
+    for details in await session.scalars(select(AuditLog.details).where(
+            AuditLog.action == "request-pile-set-received-date",
+            AuditLog.resource_type == "request", AuditLog.resource_id == str(req.id))):
+        old = _day(datetime.fromisoformat(details["old"]["date_received"]).astimezone(zone).date())
+        if old != today and re.search(rf"{re.escape(old)}(?!\d)", letter):
+            raise ValueError(
+                f"The letter still has the old received date, {old}. "
+                f"The received date is now {today}. Correct the letter.")
 
 
 async def _confirm_marks(session, marks, *, actor, native_role) -> None:
@@ -714,6 +755,14 @@ async def save_answer(
             raise ConflictError(FACTS_CHANGED)
         person = workflow.RecordsActor(actor, native_role)
         edited = letter != offer.letter
+        if data.kind == "not_kept" and not data.asks_nothing_else:
+            raise ValueError(NEEDS_TICK)
+        received = facts.common["received"]
+        uses_received = "received" in _FIELD.findall(facts.texts[data.kind][0])
+        if edited and (uses_received or await artifacts.letter_redated(
+                session, req, await artifacts.newest_letter(session, req.id, RESPONSE_KINDS))):
+            zone = town_zone(build_context(await read_settings_row(session)).timezone)
+            await _check_old_received_date(session, req, letter, received, zone)
         if data.kind == "not_kept":
             await _confirm_marks(session, facts.to_confirm, actor=actor, native_role=native_role)
             citation = ("Town list of records we do not keep: "
@@ -734,8 +783,8 @@ async def save_answer(
             basis_sha256=offer.basis_sha256,
             copies_sha256=(artifacts.copies_hash(facts.documents)
                            if data.kind == "copies" else None),
-            received_at=(req.date_received
-                         if facts.common["received"] in letter else None),
+            asks_nothing_else=data.kind == "not_kept",
+            received_at=req.date_received if uses_received or received in letter else None,
             pile_id=data.pile_id, edited=edited, actor_id=actor.id,
             # Not the database default: that is the start of the transaction, before the locks.
             created_at=datetime.now(UTC),
@@ -745,7 +794,10 @@ async def save_answer(
                 session, "request-answer-approve", "request", req.id, actor, native_role,
                 {"kind": data.kind, "pile_id": str(data.pile_id) if data.pile_id else None,
                  "basis_sha256": offer.basis_sha256, "edited": edited,
-                 "note": "Approved one letter for this request."},
+                 "note": "Approved one letter for this request."
+                 + (" The person said: the request asks for nothing else."
+                    if data.kind == "not_kept" else ""),
+                 **({"asks_nothing_else": True} if data.kind == "not_kept" else {})},
             )
         await session.flush()
         return await read_answer(session, req.id, pile_id=data.pile_id)
@@ -799,7 +851,7 @@ def _list_reason(saved: list, lines: tuple[NotKept, ...]) -> str:
         return ONLY_PART
     if any(not any(line_finds(line, _mark_words(mark)) for line in lines) for mark in live):
         return LIST_GONE
-    return ""
+    return MAY_ASK_MORE if any(warns_of_more(mark.reason) for mark in live) else ""
 
 
 def _unread_reason(marks: list) -> str:
@@ -820,10 +872,10 @@ def _member_state(row, letter_kind, marks, documents, wording, lines, texts) -> 
     if row.has_draft:
         return "needs_look", HAS_DRAFT
     total, with_copy = documents
+    warned = _list_reason([mark for mark in marks if mark.kind == "not_kept"], lines)
     reasons = {
         "copies": NO_DOCUMENT if not total else COPIES_MISSING if with_copy < total else "",
-        "not_kept": (_list_reason([mark for mark in marks if mark.kind == "not_kept"], lines)
-                     or _unread_reason(marks)),
+        "not_kept": (_unread_reason(marks) if warned in ("", MAY_ASK_MORE) else "") or warned,
         "question": "" if any(mark.kind == "too_vague" and mark.state == "confirmed"
                               for mark in marks) else NOT_VAGUE,
     }

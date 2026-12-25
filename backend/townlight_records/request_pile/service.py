@@ -754,8 +754,8 @@ async def set_received_date(
 ) -> dict:
     """A person confirms (None) or corrects the received date of one open request.
 
-    The import row keeps the value of the import. The due date is counted again only when no
-    person set or checked it.
+    The import row keeps the value of the import. The due date is counted again only when
+    Townlight counted it (an imported request) and no person set or checked it.
     """
     await pile_lock(session)
     request = await session.scalar(
@@ -799,8 +799,14 @@ async def set_received_date(
     request.received_checked_at = datetime.now(UTC)
     request.received_checked_by = _actor_id(actor)
     notice = ""
-    if request.deadline_reviewed_at is not None:
+    # Townlight counts only for imported requests. Another due date was typed by a person, also
+    # when the web app saved it at intake without "reviewed".
+    counted = row is not None and row.state == "added"
+    if request.deadline_reviewed_at is not None or (
+            not counted and request.statutory_deadline is not None):
         notice = DUE_KEPT if changed else ""
+    elif not counted:
+        pass
     elif ctx.rule is not None and not ctx.problem:
         (request.statutory_deadline, request.deadline_label,
          request.deadline_basis) = _due_fields(request, ctx)

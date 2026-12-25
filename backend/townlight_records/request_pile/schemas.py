@@ -6,7 +6,7 @@ import uuid
 from datetime import time
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StrictBool
 
 
 class _Strict(BaseModel):
@@ -102,6 +102,8 @@ class AnswerIn(_Strict):
     pile_id: uuid.UUID | None = None
     expected_response_sha256: str = Field(pattern=_SHA256)
     basis_sha256: str = Field(pattern=_SHA256)
+    # Only for not_kept: "I read the whole request. It asks for nothing else."
+    asks_nothing_else: StrictBool = False
 
 
 def parse_hhmm(text: str) -> time:

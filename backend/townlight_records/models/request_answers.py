@@ -85,7 +85,11 @@ class RequestLetter(Base):
     text_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     basis_sha256: Mapped[str] = mapped_column(String(64), nullable=False)
     copies_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    # The received date that the letter shows. Empty when it shows none.
+    # The person (actor_id) said at created_at: the request asks for nothing else.
+    asks_nothing_else: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    # The received date behind the letter. Empty when its text does not use it.
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pile_id: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("request_piles.id", ondelete="SET NULL"), nullable=True
