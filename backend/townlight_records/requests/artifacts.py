@@ -9,10 +9,18 @@ from sqlalchemy import select
 
 from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.desktop_bridge.schemas import ArtifactPlan
+from townlight_records.models.exemption import ExemptionFlag
 from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
-from townlight_records.models.request import RequestStatus
+from townlight_records.models.records_evidence import RequestExemptionDecision
+from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
+from townlight_records.models.request import RequestDocument, RequestStatus
+from townlight_records.models.request_answers import RequestLetter
 from townlight_records.requests import workflow
 from townlight_records.requests.files import managed_records_root
+
+COPIES_CHANGED = (
+    "The copies changed after the letter was approved. Read and approve the letter again."
+)
 
 
 def text_hash(value: str) -> str:
@@ -24,6 +32,59 @@ def require_current_approval(req):
         raise ValueError("Draft a records response before exporting.")
     if req.approved_at is None or req.approved_response_sha256 != text_hash(req.response_draft):
         raise ValueError("Approve the current records response before export or fulfillment.")
+
+
+async def newest_letter(session, request_id, kinds=None):
+    """The last letter a person approved or saved for this request."""
+    statement = select(RequestLetter).where(RequestLetter.request_id == request_id)
+    if kinds is not None:
+        statement = statement.where(RequestLetter.kind.in_(kinds))
+    return await session.scalar(statement.order_by(
+        RequestLetter.created_at.desc(), RequestLetter.id.desc()).limit(1))
+
+
+async def document_copies(session, request_id):
+    """Every document of the request as (title, latest release copy or None)."""
+    documents = (await session.execute(
+        select(RequestDocument.id, RequestFileEvidence.title)
+        .outerjoin(RequestFileEvidence, RequestFileEvidence.id == RequestDocument.id)
+        .where(RequestDocument.request_id == request_id)
+        .order_by(RequestFileEvidence.position.asc().nulls_last(), RequestDocument.id)
+    )).all()
+    latest = {copy.attachment_id: copy for copy in await session.scalars(
+        select(RequestReleaseCopy).where(RequestReleaseCopy.request_id == request_id)
+        .order_by(RequestReleaseCopy.position, RequestReleaseCopy.id))}
+    return [(title or "", latest.get(document_id)) for document_id, title in documents]
+
+
+def copies_hash(documents):
+    """Only which latest copies there are. A new wording or due date never changes it."""
+    return text_hash(json.dumps(sorted(
+        [str(copy.id), copy.sha256] for _title, copy in documents if copy is not None)))
+
+
+async def copies_changed(session, req):
+    """The approved letter lists copies, and the latest copies are not those any more."""
+    letter = await newest_letter(session, req.id, ("copies", "not_kept"))
+    return (letter is not None and letter.kind == "copies"
+            and letter.text_sha256 == req.approved_response_sha256
+            and letter.copies_sha256 != copies_hash(await document_copies(session, req.id)))
+
+
+async def closes_without_package(session, req):
+    """Only for "the town does not keep these records", with nothing found or decided.
+
+    A web document has no file evidence and a web review leaves a flag, so both count too.
+    """
+    letter = await newest_letter(session, req.id)
+    if (letter is None or letter.kind != "not_kept" or req.approved_response_sha256 is None
+            or letter.text_sha256 != req.approved_response_sha256):
+        return False
+    for model in (RequestDocument, RequestFileEvidence, RequestReleaseCopy,
+                  RequestExemptionDecision, ExemptionFlag):
+        if await session.scalar(select(model.id).where(model.request_id == req.id).limit(1)):
+            return False
+    return True
 
 
 def rows_text(rows):
@@ -150,6 +211,8 @@ async def fulfill(session, req, actor):
     await validate_request(session, req.id)
     workflow.ensure_active(req)
     require_current_approval(req)
+    if await copies_changed(session, req):
+        raise ValueError(COPIES_CHANGED)
     # Retain historical exports, but only the current approved response's
     # completed artifacts can satisfy fulfillment or appear in its receipt.
     completed = (await session.execute(select(RequestArtifact).where(
@@ -158,7 +221,8 @@ async def fulfill(session, req, actor):
     ))).scalars().all()
     if not any(row.kind == "response" for row in completed):
         raise ValueError("Export the current approved records response package before fulfillment.")
-    if not any(row.kind == "release-package" for row in completed):
+    not_kept = await closes_without_package(session, req)
+    if not not_kept and not any(row.kind == "release-package" for row in completed):
         raise ValueError("Build the release package for the current approved response before fulfillment.")
     exports = "; ".join(row.export_path for row in completed if row.kind == "response")
     tracking = req.public_tracking_number or "without tracking number"
@@ -167,7 +231,10 @@ async def fulfill(session, req, actor):
     session.add(RequestPublication(request_id=req.id, payload=payload, payload_hash=text_hash(payload), actor_id=actor.user.id))
     await workflow.record_progress(
         session, req, actor, action="fulfill-records-request", status="fulfilled", canonical_status=RequestStatus.FULFILLED,
-        timeline_action="fulfilled", timeline_note="Approved response package marked fulfilled.", public_label="Response ready",
+        timeline_action="fulfilled",
+        timeline_note=("Answered: the town does not keep these records. No records were released or denied."
+                       if not_kept else "Approved response package marked fulfilled."),
+        public_label="Response ready",
         public_summary="The approved records response has been marked fulfilled.",
         audit_note="Marked records request fulfilled after human approval and export.",
         notification=("requester", f"Records request {tracking} response ready",
