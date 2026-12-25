@@ -507,7 +507,7 @@ async def test_the_not_kept_letter_needs_the_word_of_a_person(desk):
     assert await desk.press(view, 422, asks_nothing_else=False) == tick
     body = {"kind": "not_kept", "text": view["text"], "pile_id": None,
             "expected_response_sha256": view["saved_response_sha256"],
-            "basis_sha256": view["basis_sha256"]}
+            "basis_sha256": view["basis_sha256"], "words_sha256": artifacts.text_hash(ASK)}
     path = f"/requests/{request_id}/answer"
     assert await desk.call("POST", path, 422, json=body) == tick
     assert await desk.letters() == [] and (await stored(request_id)).approved_at is None
