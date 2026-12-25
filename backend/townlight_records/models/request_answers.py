@@ -89,6 +89,8 @@ class RequestLetter(Base):
     asks_nothing_else: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    # The words of the request that the person read for it. Only for not_kept.
+    request_sha256: Mapped[str | None] = mapped_column(String(64), nullable=True)
     # The received date behind the letter. Empty when its text does not use it.
     received_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     pile_id: Mapped[uuid.UUID | None] = mapped_column(

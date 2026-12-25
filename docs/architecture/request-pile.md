@@ -232,6 +232,11 @@ The checks for closing are the same as before, with two changes in `requests/art
   request asks for nothing else, its text is the approved response, and
   the request has no document, no release copy, no exemption decision or flag, and no mark
   "a person must read this" that nobody dismissed. An approval, an exported response and a named person are still needed.
+- **The approval must be for the words of the request as they are now.** Townlight keeps a hash of
+  the words with a `not_kept` letter. If someone changes the words later (only the web app can), a
+  person must read the request and approve the letter again. A new message from the requester stops
+  nothing, because Townlight cannot tell a "thank you" from a new wish. The screen then says: read
+  it before you close the request. A document that staff add still needs a package.
 - **The copies must be the approved ones.** If a copy or a document was added or changed after a
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old

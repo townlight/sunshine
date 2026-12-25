@@ -101,7 +101,7 @@ _NEEDS_FIELD = {
 NO_REQUEST = "This request was not found."
 NO_PILE = "This pile was not found."
 ANSWER_CHANGED = "Someone else changed the answer of this request. Reload and read it again."
-FACTS_CHANGED = "The facts behind this letter changed. Reload and read the letter again."
+FACTS_CHANGED = artifacts.FACTS_CHANGED
 TEXT_CHANGED = "Someone else changed this text. Reload and try again."
 PILE_CHANGED = "This pile was changed by someone else. Reload and try again."
 DONE = REQUEST_DONE
@@ -522,7 +522,8 @@ async def _next_step(session, req) -> str:
     if req.status == RequestStatus.FULFILLED:
         return "done"
     if (not _is_approved(req) or await artifacts.copies_changed(session, req)
-            or await artifacts.received_changed(session, req)):
+            or await artifacts.received_changed(session, req)
+            or await artifacts.words_changed(session, req)):
         return "approve"
     finished = {row.kind for row in await artifacts.finished_artifacts(session, req)}
     if "response" not in finished:
@@ -623,6 +624,7 @@ async def read_answer(
     moved = (current is not None and current.kind == "copies"
              and current.copies_sha256 != artifacts.copies_hash(facts.documents))
     redated = await artifacts.letter_redated(session, req, current)
+    reworded = artifacts.letter_reworded(req, current)
 
     def may_pick(name: str) -> bool:
         # With other words in the request, a person must choose "we do not keep this".
@@ -661,12 +663,17 @@ async def read_answer(
     show_saved = has_draft and (offer is None or (
         not standard and kind in RESPONSE_KINDS
         and not (current is not None and not current.edited
-                 and (moved or redated or current.kind != kind))
+                 and (moved or redated or reworded or current.kind != kind))
     ))
     if moved and not done:
         reason = f"{reason} {artifacts.COPIES_CHANGED}"
     if redated and not done:
         reason = f"{reason} {artifacts.RECEIVED_CHANGED}"
+    if reworded and not done:
+        reason = f"{reason} {artifacts.WORDS_CHANGED}"
+    if (current is not None and current.kind == "not_kept" and not done
+            and await artifacts.message_after(session, req, current)):
+        reason = f"{reason} {artifacts.NEW_MESSAGE}"
     return {
         "request_id": str(req.id),
         "number": req.public_tracking_number or "",
@@ -784,6 +791,7 @@ async def save_answer(
             copies_sha256=(artifacts.copies_hash(facts.documents)
                            if data.kind == "copies" else None),
             asks_nothing_else=data.kind == "not_kept",
+            request_sha256=facts.request_sha256 if data.kind == "not_kept" else None,
             received_at=req.date_received if uses_received or received in letter else None,
             pile_id=data.pile_id, edited=edited, actor_id=actor.id,
             # Not the database default: that is the start of the transaction, before the locks.

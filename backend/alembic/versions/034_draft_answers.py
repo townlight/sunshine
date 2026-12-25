@@ -70,6 +70,8 @@ def upgrade() -> None:
         sa.Column("copies_sha256", sa.String(64), nullable=True),
         # The person said: the request asks for nothing else. Only for "we do not keep this".
         sa.Column("asks_nothing_else", sa.Boolean(), nullable=False, server_default="false"),
+        # The words of the request that the person read for it.
+        sa.Column("request_sha256", sa.String(64), nullable=True),
         # The received date behind the letter. Empty when its text does not use it.
         sa.Column("received_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
