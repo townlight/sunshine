@@ -3,28 +3,34 @@
 from __future__ import annotations
 
 import uuid
+from typing import Literal
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.database import get_async_session
 from townlight_records.models.user import User
-from townlight_records.request_pile import service
+from townlight_records.request_pile import answers, service
 from townlight_records.request_pile.importing import TooLargeError, get_import
 from townlight_records.request_pile.mailbox import MailboxError
 from townlight_records.request_pile.queries import request_detail, request_original
 from townlight_records.request_pile.schemas import (
     AddIn,
+    AnswerIn,
+    AnswerTextIn,
     DueDateIn,
     ImportIn,
     LocalAIIn,
     MailboxIn,
     MarkDecideIn,
+    PileAnswerIn,
     PileDecideIn,
     SettingsIn,
 )
 
 router = APIRouter(prefix="/request-pile", tags=["request-pile"])
+
+AnswerKind = Literal["copies", "not_kept", "question", "acknowledgement"]
 
 
 async def pile_user(
@@ -332,4 +338,83 @@ async def post_mark_decide(
         service.decide_mark(
             session, mark_id, data.decision, actor=actor, native_role=request.state.native_role
         ),
+    )
+
+
+@router.get("/answer-texts")
+async def get_answer_texts(
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(session, answers.answer_texts(session))
+
+
+@router.put("/answer-texts/{kind}")
+async def put_answer_text(
+    request: Request,
+    kind: AnswerKind,
+    data: AnswerTextIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, answers.save_answer_text(session, kind, data, actor=actor,
+                                          native_role=request.state.native_role)
+    )
+
+
+@router.get("/requests/{request_id}/answer")
+async def get_answer(
+    request_id: uuid.UUID,
+    kind: AnswerKind | None = Query(None),
+    pile_id: uuid.UUID | None = Query(None),
+    standard: bool = Query(False),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, answers.read_answer(session, request_id, kind=kind, pile_id=pile_id,
+                                     standard=standard)
+    )
+
+
+@router.post("/requests/{request_id}/answer")
+async def post_answer(
+    request: Request,
+    request_id: uuid.UUID,
+    data: AnswerIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    """One person, one press, one request. There is no route for more than one."""
+    return await _commit_call(
+        session, answers.save_answer(session, request_id, data, actor=actor,
+                                     native_role=request.state.native_role)
+    )
+
+
+@router.put("/piles/{pile_id}/answer")
+async def put_pile_answer(
+    request: Request,
+    pile_id: uuid.UUID,
+    data: PileAnswerIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, answers.save_pile_answer(session, pile_id, data, actor=actor,
+                                          native_role=request.state.native_role)
+    )
+
+
+@router.get("/piles/{pile_id}/answers")
+async def get_pile_answers(
+    pile_id: uuid.UUID,
+    offset: int = Query(0, ge=0),
+    limit: int = Query(answers.MAX_MEMBERS, ge=1, le=answers.MAX_MEMBERS),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, answers.pile_answers(session, pile_id, offset=offset, limit=limit)
     )
