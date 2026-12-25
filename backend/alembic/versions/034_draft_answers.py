@@ -68,6 +68,8 @@ def upgrade() -> None:
         sa.Column("text_sha256", sa.String(64), nullable=False),
         sa.Column("basis_sha256", sa.String(64), nullable=False),
         sa.Column("copies_sha256", sa.String(64), nullable=True),
+        # The received date that the letter shows. Empty when it shows none.
+        sa.Column("received_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column(
             "pile_id", UUID(as_uuid=True),
             sa.ForeignKey("request_piles.id", ondelete="SET NULL"), nullable=True,
@@ -84,15 +86,22 @@ def upgrade() -> None:
 
     # Which release copies an export or a package was made with. Old rows stay empty.
     op.add_column("request_artifacts", sa.Column("copies_sha256", sa.String(64), nullable=True))
+    # Who checked the received date, and when. The import row keeps the value of the import.
+    op.add_column("records_requests", sa.Column(
+        "received_checked_at", sa.DateTime(timezone=True), nullable=True))
+    op.add_column("records_requests", _user("received_checked_by"))
 
 
 def downgrade() -> None:
     if op.get_bind().scalar(sa.text(
         "SELECT EXISTS(SELECT 1 FROM request_letters) "
         "OR EXISTS(SELECT 1 FROM request_pile_answers) "
-        "OR EXISTS(SELECT 1 FROM request_answer_texts WHERE body IS NOT NULL)"
+        "OR EXISTS(SELECT 1 FROM request_answer_texts WHERE body IS NOT NULL) "
+        "OR EXISTS(SELECT 1 FROM records_requests WHERE received_checked_at IS NOT NULL)"
     )):
         raise RuntimeError("Saved answers exist; preserve them and repair forward.")
+    op.drop_column("records_requests", "received_checked_by")
+    op.drop_column("records_requests", "received_checked_at")
     op.drop_column("request_artifacts", "copies_sha256")
     op.drop_table("request_letters")
     op.drop_table("request_pile_answers")

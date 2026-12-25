@@ -54,7 +54,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Close a request for records the town does not keep without a release package. This works only after a person approved that letter, and only when the request has no document, release copy, exemption decision or flag, or file that nobody read.
 - Refuse to mark a request as answered when its documents or release copies changed after the letter with the list of copies was approved. After the new approval it needs a new export and a new package.
 - Say "only part of this request is not kept" also when the rest names a record family, such as payroll. Before, only single record kinds counted.
-- Never put a guessed received date into a letter.
+- Never put a guessed received date into a letter. A clerk can confirm or correct the received date of an open request. The due date is counted again only if no person set or checked it.
 - Imports send nothing, drop nothing and never change a request status by themselves.
 - Duplicate imports are detected across the whole import, and an old mailbox preview never moves the read mark of another folder or server.
 

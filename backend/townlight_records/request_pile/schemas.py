@@ -37,6 +37,12 @@ class DueDateIn(_Strict):
     version: int
 
 
+class ReceivedDateIn(_Strict):
+    # Required: null means that the date on the screen is right.
+    received_on: str | None
+    version: int
+
+
 class PileDecideIn(_Strict):
     decision: Literal["confirm", "dismiss"]
     remove: list[uuid.UUID] = Field(default_factory=list)

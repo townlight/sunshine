@@ -10,9 +10,10 @@ import os
 import subprocess
 import sys
 import uuid
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -558,6 +559,201 @@ async def test_a_guessed_date_is_never_a_fact_in_a_letter(desk, row):
     assert due["text"] == "No police reports. We answer by September 1, 2027."
     assert (await desk.call("GET", f"{path}/answers"))["counts"]["to_approve"] == 1
     await desk.press(due, pile_id=pile_id)
+
+
+# --- the check of the received date -----------------------------------------------------------
+
+OLD_DAY = datetime(2026, 11, 3, 20, 30, tzinfo=UTC)  # November 3, 13:30 in Denver
+
+
+async def _received(desk, request_id, received_on, expected=200, version=None):
+    if version is None:
+        version = (await stored(request_id)).version
+    return await desk.call("POST", f"/requests/{request_id}/received-date", expected,
+                           json={"received_on": received_on, "version": version})
+
+
+async def _guessed_request(desk, words=ASK, **changes):
+    request_id = await desk.request(words, **{
+        "date_received": OLD_DAY, "statutory_deadline": None, **changes})
+    await desk.imported(request_id, received_at=OLD_DAY, date_guessed=True)
+    return request_id
+
+
+async def _with_law(desk):
+    saved = await desk.call("PUT", "/settings", json={
+        "version": desk.version, "timezone": "America/Denver", "rule_id": "co_cora",
+        "not_kept": [POLICE]})
+    desk.version = saved["version"]
+
+
+async def test_a_clerk_confirms_the_received_date(desk):
+    request_id = await _guessed_request(desk)
+    await desk.list_of(POLICE)
+    before = await desk.call("GET", f"/requests/{request_id}")
+    assert (before["received_guessed"], before["received_checked"],
+            before["received_checked_by"], before["received_checked_at"]) == (True, False, "", None)
+    listed = await desk.call("GET", "/requests", params={"view": "needs_look"})
+    assert [item["id"] for item in listed["items"]] == [request_id]
+    assert (await desk.view(request_id))["kind"] is None
+    item = await _received(desk, request_id, None)
+    assert (item["received_guessed"], item["received_unreadable"], item["received_checked"],
+            item["received_checked_by"], item["notice"]) == (
+        False, False, True, "Synthetic Records Officer", "")
+    assert item["received_checked_at"] and item["received_at"] == before["received_at"]
+    assert item["version"] == before["version"] + 1
+    listed = await desk.call("GET", "/requests", params={"view": "needs_look"})
+    assert listed["items"] == []
+    # The letter is possible now, in the panel and in the list of the pile.
+    view = await desk.view(request_id)
+    assert view["kind"] == "not_kept" and "received November 3, 2026" in view["text"]
+    pile_id = await desk.pile(request_id)
+    assert (await desk.call("GET", f"/piles/{pile_id}/answers"))["counts"]["to_approve"] == 1
+    await desk.press(view)
+
+
+async def test_a_clerk_corrects_the_received_date_and_the_import_value_stays(desk):
+    request_id = await _guessed_request(desk)
+    await desk.list_of(POLICE)
+    item = await _received(desk, request_id, "2026-03-11")
+    # Noon in town time, as for a list without a time.
+    assert item["received_at"] == "2026-03-11T12:00:00-06:00"
+    assert item["received_guessed"] is False and item["notice"] == ""
+    assert "received March 11, 2026" in (await desk.view(request_id))["text"]
+    # The same day again keeps the time.
+    again = await _received(desk, request_id, "2026-03-11")
+    assert again["received_at"] == item["received_at"]
+    async with session_factory() as session:
+        row = await session.scalar(select(RequestImportRow))
+        assert (row.received_at, row.date_guessed) == (OLD_DAY, True)
+        entries = list(await session.scalars(select(AuditLog).where(
+            AuditLog.action == "request-pile-set-received-date").order_by(AuditLog.id)))
+        assert len(entries) == 2 and entries[0].user_id == desk.actor_id
+        details = entries[0].details
+        assert (details["old"]["date_received"], details["old"]["guessed"]) == (
+            OLD_DAY.isoformat(), True)
+        assert details["new"]["date_received"].startswith("2026-03-11T18:00:00")
+        assert details["new"]["guessed"] is False and details["new"]["received_checked_at"]
+        assert details["old"]["statutory_deadline"] is None
+        assert "Eve" not in json.dumps(details)
+        assert (await verify_chain(session))[0]
+
+
+async def test_an_unreadable_date_is_checked_too(desk):
+    request_id = await desk.request(date_received=OLD_DAY)
+    await desk.list_of(POLICE)
+    await desk.imported(request_id, received_at=None)
+    item = await _received(desk, request_id, "2026-11-03")
+    assert (item["received_unreadable"], item["received_checked"]) == (False, True)
+    assert item["received_at"] == "2026-11-03T13:30:00-07:00"
+
+
+async def test_the_check_of_the_received_date_is_refused(desk):
+    request_id = await _guessed_request(desk)
+    before = await everything()
+    version = (await stored(request_id)).version
+    assert await _received(desk, request_id, None, 409, version + 1) == (
+        "The request was changed by someone else. Reload and try again.")
+    wrong = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
+    for bad in ("", "3.11.2026", "2026-02-30", "20261103", "0001-01-01"):
+        assert await _received(desk, request_id, bad, 422) == wrong
+    future = (datetime.now(ZoneInfo("America/Denver")) + timedelta(days=1)).date().isoformat()
+    assert await _received(desk, request_id, future, 422) == (
+        "The received date cannot be in the future.")
+    late = await desk.request(date_received=datetime.now(UTC) + timedelta(days=3))
+    assert await _received(desk, late, None, 422) == "The received date cannot be in the future."
+    done = await desk.request(date_received=OLD_DAY, status=RequestStatus.CLOSED,
+                              closed_at=datetime.now(UTC))
+    assert await _received(desk, done, None, 409) == answers.DONE
+    assert await _received(desk, uuid.uuid4(), None, 404, 1) == "This request was not found."
+    for body in ({"version": 1}, {"received_on": None}, {"received_on": None, "version": 1, "x": 1}):
+        await desk.call("POST", f"/requests/{request_id}/received-date", 422, json=body)
+    after = await everything()
+    assert before["records_requests"][0] in after["records_requests"]
+    async with session_factory() as session:
+        assert await session.scalar(select(func.count()).select_from(AuditLog).where(
+            AuditLog.action == "request-pile-set-received-date")) == 0
+    # Today is not the future.
+    today = datetime.now(ZoneInfo("America/Denver")).date().isoformat()
+    assert (await _received(desk, request_id, today))["received_at"].startswith(today)
+
+
+async def test_two_people_check_the_received_date(desk):
+    request_id = await _guessed_request(desk)
+    version = (await stored(request_id)).version
+    results = await asyncio.gather(*(desk.api.post(
+        f"{PREFIX}/requests/{request_id}/received-date", headers=desk.headers,
+        json={"received_on": day, "version": version}) for day in ("2026-11-02", "2026-11-04")))
+    assert sorted(result.status_code for result in results) == [200, 409]
+
+
+async def test_the_due_date_is_counted_again_only_when_nobody_checked_it(desk):
+    request_id = await _guessed_request(desk)
+    await _with_law(desk)
+    before = await desk.call("GET", f"/requests/{request_id}")
+    assert before["due_on"] == "2026-11-06"
+    # Friday, September 18: three working days later is Wednesday, September 23.
+    item = await _received(desk, request_id, "2026-09-18")
+    assert (item["due_on"], item["due_reviewed"], item["notice"]) == ("2026-09-23", False, "")
+    # Now a person sets it. A later correction leaves it and says so.
+    await desk.call("POST", f"/requests/{request_id}/due-date",
+                    json={"due_on": "2026-10-20", "version": item["version"]})
+    kept = await _received(desk, request_id, "2026-10-05")
+    assert (kept["due_on"], kept["due_reviewed"], kept["notice"]) == (
+        "2026-10-20", True, ("A person set or checked the due date, so it did not change. "
+                             "Check that it still fits the received date."))
+    # A confirmation changes no day, so there is nothing to say.
+    assert (await _received(desk, request_id, None))["notice"] == ""
+
+
+async def test_a_due_date_stays_when_no_law_rule_can_count_it(desk):
+    due = datetime(2026, 11, 20, 6, 59, 59, tzinfo=UTC)
+    request_id = await _guessed_request(desk, statutory_deadline=due, deadline_basis="Old basis")
+    item = await _received(desk, request_id, "2026-11-01")
+    assert item["notice"] == "Townlight could not count the due date again. Check it yourself."
+    req = await stored(request_id)
+    assert (req.statutory_deadline, req.deadline_basis) == (due, "Old basis")
+
+
+async def test_a_changed_received_date_makes_an_open_letter_old(desk):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    view = await desk.view(request_id)
+    await _received(desk, request_id, "2026-11-02")
+    assert await desk.press(view, 409) == answers.FACTS_CHANGED
+    # A confirmation without a change does not disturb a person who reads the letter.
+    view = await desk.view(request_id)
+    await _received(desk, request_id, None)
+    await desk.press(view)
+
+
+async def test_an_approved_letter_with_an_old_received_date_cannot_close(desk):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    await desk.press(await desk.view(request_id))
+    await desk.make_file(request_id, "response")
+    await _received(desk, request_id, None)
+    assert (await desk.view(request_id))["next_step"] == "fulfil"
+    await _received(desk, request_id, "2026-11-02")
+    view = await desk.view(request_id)
+    assert view["next_step"] == "approve" and "received November 2, 2026" in view["text"]
+    changed = ("The received date changed after the letter was approved. "
+               "Read and approve the letter again.")
+    assert view["why"].endswith(changed)
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"] == changed
+    assert (await stored(request_id)).fulfilled_at is None
+    await desk.press(view)
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+
+
+async def test_an_approved_letter_without_the_received_date_is_not_disturbed(desk):
+    request_id = await desk.request(date_received=OLD_DAY, statutory_deadline=None)
+    await desk.list_of(POLICE)
+    await desk.call("PUT", "/answer-texts/not_kept", json={"body": "No {records}.", "version": 0})
+    await desk.press(await desk.view(request_id))
+    await _received(desk, request_id, "2026-11-02")
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
 
 
 async def test_a_sure_date_of_an_import_goes_into_the_letter(desk):
@@ -1497,7 +1693,9 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
 
     def rows():
         with engine.connect() as connection:
-            return [connection.execute(sa.text(f"SELECT * FROM {table}")).all() for table in (
+            return [connection.execute(sa.text(
+                f"SELECT to_jsonb(t) - 'received_checked_at' - 'received_checked_by' FROM {table} t"
+            )).all() for table in (
                 "records_requests", "request_piles", "request_pile_members", "request_marks")]
 
     def new_tables():
@@ -1553,6 +1751,12 @@ def test_migration_034_up_down_and_up_again_with_old_rows(fresh_db):
         assert new_tables() == tables
         with engine.begin() as connection:
             connection.execute(sa.text(f"DELETE FROM {table}"))
+    with engine.begin() as connection:
+        connection.execute(sa.text("UPDATE records_requests SET received_checked_at = now()"))
+    done = _alembic(fresh_db, "downgrade", "033_request_pile_ai")
+    assert done.returncode != 0 and "preserve them and repair forward" in done.stderr
+    with engine.begin() as connection:
+        connection.execute(sa.text("UPDATE records_requests SET received_checked_at = NULL"))
     # A text that went back to the built-in one is no saved answer.
     with engine.begin() as connection:
         connection.execute(sa.text(

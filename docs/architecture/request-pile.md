@@ -61,6 +61,10 @@ Sunday moves to Monday; neither text moves a Saturday holiday.
 A counted date is stored in `statutory_deadline`, with the words of the count in
 `deadline_basis`. `deadline_reviewed_at` stays empty until a person checks it.
 
+A person can confirm or correct the received date of an open request. Townlight keeps who did it
+and when. The import row keeps the value of the import. The due date is counted again only if
+no person set or checked it. The next refresh of piles and marks uses the new date.
+
 ## Piles
 
 Two different things, never mixed on the screen:
@@ -184,7 +188,8 @@ The first kind that fits is offered. The clerk can choose another kind that fits
   list changed, the screen shows the words that the person confirmed and says that the list
   changed. If the record is no longer on the list, there is no letter.
 - A guessed received date never goes into a letter. A text that uses `{received}` cannot be used for
-  such a request. A text that uses `{due}` can be used after a person set the due date.
+  such a request until a person confirms or corrects the date (`POST /requests/{id}/received-date`).
+  A text that uses `{due}` can also be used after a person set the due date.
 - The words of a request never go into a letter. They never choose a field or give an order.
 - A draft that a person or the local AI wrote stays on the screen. Only an approval replaces it.
 
@@ -223,6 +228,8 @@ The checks for closing are the same as before, with two changes in `requests/art
   `copies` letter was approved, the request cannot be marked as answered until a person approves the
   letter again. Then it needs a new export and a new package, because the old ones hold the old
   copies. For a request that has no letter from this part, the old checks stay as they were.
+- **The received date must be the approved one.** If the letter shows the received date and a person
+  corrected that date later, a person must approve the letter again.
 
 ## Where it lives
 

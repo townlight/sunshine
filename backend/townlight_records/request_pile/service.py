@@ -11,7 +11,7 @@ from sqlalchemy import and_, delete, func, or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
-from townlight_records.models.request import RecordsRequest
+from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.request_pile import (
     RequestImport,
     RequestImportRow,
@@ -56,9 +56,19 @@ from townlight_records.request_pile.queries import (
     request_texts,
     settings_read,
     settings_snapshot,
+    today_in,
 )
 from townlight_records.request_pile.record_links import record_links
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
+
+REQUEST_DONE = "This request is already answered or closed."
+RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
+RECEIVED_FUTURE = "The received date cannot be in the future."
+DUE_KEPT = (
+    "A person set or checked the due date, so it did not change. "
+    "Check that it still fits the received date."
+)
+DUE_NOT_COUNTED = "Townlight could not count the due date again. Check it yourself."
 
 
 class NotFoundError(LookupError):
@@ -722,6 +732,87 @@ async def set_due_date(
         resource_id=request.id, actor=actor, native_role=native_role, old=old, new=new,
     )
     return await item_for_request(session, request, ctx)
+
+
+def _received_day(received_on: str | None, today: date) -> date | None:
+    if received_on is None:
+        return None
+    try:
+        day = date.fromisoformat(received_on)
+    except ValueError:
+        day = None
+    if day is None or day.isoformat() != received_on or day.year < 1900:
+        raise ValueError(RECEIVED_FORMAT)
+    if day > today:
+        raise ValueError(RECEIVED_FUTURE)
+    return day
+
+
+async def set_received_date(
+    session: AsyncSession, request_id: uuid.UUID, received_on: str | None, version: int, *,
+    actor, native_role: str,
+) -> dict:
+    """A person confirms (None) or corrects the received date of one open request.
+
+    The import row keeps the value of the import. The due date is counted again only when no
+    person set or checked it.
+    """
+    await pile_lock(session)
+    request = await session.scalar(
+        select(RecordsRequest).where(RecordsRequest.id == request_id).with_for_update()
+        .execution_options(populate_existing=True)
+    )
+    if request is None:
+        raise NotFoundError("This request was not found.")
+    if int(version) != request.version:
+        raise ConflictError("The request was changed by someone else. Reload and try again.")
+    if (request.closed_at is not None or request.fulfilled_at is not None
+            or request.status in (RequestStatus.CLOSED, RequestStatus.FULFILLED)):
+        raise ConflictError(REQUEST_DONE)
+    ctx = build_context(await get_settings_row(session))
+    zone = ZoneInfo(ctx.timezone)
+    row = await session.scalar(
+        select(RequestImportRow).where(RequestImportRow.request_id == request.id).limit(1))
+
+    def snapshot() -> dict:
+        return {
+            "date_received": request.date_received.isoformat(),
+            "guessed": request.received_checked_at is None and row is not None
+            and (row.date_guessed or row.received_at is None),
+            "received_checked_at": request.received_checked_at.isoformat()
+            if request.received_checked_at else None,
+            "statutory_deadline": request.statutory_deadline.isoformat()
+            if request.statutory_deadline else None,
+            "version": request.version,
+        }
+
+    old = snapshot()
+    today = today_in(ctx)
+    old_day = request.date_received.astimezone(zone).date()
+    day = _received_day(received_on, today) or old_day
+    if day > today:
+        raise ValueError(RECEIVED_FUTURE)
+    changed = day != old_day
+    if changed:
+        # Noon, as an import does for a date without a time.
+        request.date_received = datetime.combine(day, time(12), tzinfo=zone).astimezone(UTC)
+    request.received_checked_at = datetime.now(UTC)
+    request.received_checked_by = _actor_id(actor)
+    notice = ""
+    if request.deadline_reviewed_at is not None:
+        notice = DUE_KEPT if changed else ""
+    elif ctx.rule is not None and not ctx.problem:
+        (request.statutory_deadline, request.deadline_label,
+         request.deadline_basis) = _due_fields(request, ctx)
+    elif changed and request.statutory_deadline is not None:
+        notice = DUE_NOT_COUNTED
+    request.version = request.version + 1
+    await session.flush()
+    await _audit(
+        session, "request-pile-set-received-date", resource_type="request",
+        resource_id=request.id, actor=actor, native_role=native_role, old=old, new=snapshot(),
+    )
+    return {**await item_for_request(session, request, ctx), "notice": notice}
 
 
 async def get_pile(session: AsyncSession, pile_id: uuid.UUID) -> dict:
