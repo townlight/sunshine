@@ -55,32 +55,33 @@ FIELDS = ("name", "number", "received", "due", "records", "keepers", "missing", 
 MAX_TEXT = 20_000
 MAX_MEMBERS = 50
 
+# One blank line between the paragraphs, as in a letter.
 BUILT_IN_TEXTS = {
     "copies": (
-        "Dear {name},\n"
-        "This is the answer to your records request {number}, received {received}.\n"
-        "We release these copies:\n"
-        "{copies}\n"
+        "Dear {name},\n\n"
+        "This is the answer to your records request {number}, received {received}.\n\n"
+        "We release these copies:\n\n"
+        "{copies}\n\n"
         "Records office"
     ),
     "not_kept": (
-        "Dear {name},\n"
-        "This is about your records request {number}, received {received}.\n"
-        "The town does not keep {records}.\n"
-        "{keepers}\n"
-        "If you think this is wrong, or you want other records, please answer this letter.\n"
+        "Dear {name},\n\n"
+        "This is about your records request {number}, received {received}.\n\n"
+        "The town does not keep {records}.\n\n"
+        "{keepers}\n\n"
+        "If you think this is wrong, or you want other records, please answer this letter.\n\n"
         "Records office"
     ),
     "question": (
-        "Dear {name},\n"
-        "This is about your records request {number}, received {received}.\n"
-        "We need to know more before we can search. Please tell us {missing}.\n"
+        "Dear {name},\n\n"
+        "This is about your records request {number}, received {received}.\n\n"
+        "We need to know more before we can search. Please tell us {missing}.\n\n"
         "Records office"
     ),
     "acknowledgement": (
-        "Dear {name},\n"
-        "We received your records request on {received}. Its number is {number}.\n"
-        "We plan to answer by {due}.\n"
+        "Dear {name},\n\n"
+        "We received your records request on {received}. Its number is {number}.\n\n"
+        "We plan to answer by {due}.\n\n"
         "Records office"
     ),
 }
@@ -145,11 +146,15 @@ def clean(value) -> str:
 def fill(body: str, values: dict[str, str]) -> str:
     """Fill a standard text once. A line with an empty field is left out.
 
-    A value is never read again, so a name such as {due} stays plain text.
+    Its blank line goes too: a letter never has two blank lines in a row, and none at the start
+    or the end. A value is never read again, so a name such as {due} stays plain text.
     """
-    lines = []
+    lines: list[str] = []
     for line in body.split("\n"):
-        if all(values.get(name) for name in _FIELD.findall(line)):
+        if not line.strip():
+            if lines and lines[-1]:
+                lines.append("")
+        elif all(values.get(name) for name in _FIELD.findall(line)):
             lines.append(_FIELD.sub(lambda match: values[match.group(1)], line))
     return "\n".join(lines).strip()
 
