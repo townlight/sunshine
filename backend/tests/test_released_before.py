@@ -19,6 +19,8 @@ from sqlalchemy import func, select
 
 from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
+from tests.test_desktop_records_artifacts import prepare, write_test_export
+from tests.test_desktop_records_files import staged_file
 from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
 from tests.test_request_answers import Desk, _alembic, _waiting, everything, stored
 from tests.test_townlight_core_migration_gates import _ephemeral_db_sync_url
@@ -362,9 +364,9 @@ async def test_one_no_counts_for_the_same_file_in_another_answer(office):
     await office.say(two, "requester_only")
     assert await verified(item["copy_id"]) is None
     now, = await office.copies(one)
-    assert now["why_not"] == reuse.SAID_NO
+    assert now["waiting"] == reuse.SAID_NO
     # The reason gives nothing of the other answer away.
-    assert (await stored(two)).public_tracking_number not in now["why_not"]
+    assert (await stored(two)).public_tracking_number not in now["waiting"]
 
 
 async def test_two_departments_do_not_share_a_copy(office):
@@ -407,7 +409,8 @@ async def test_a_copy_that_anyone_may_have_is_offered_with_its_facts(office):
         "why": offer["why"], "version": 1, "attached": False, "decisions_note": "",
         "decisions": [{"decision": "release", "basis": "Open record", "person": "records staff",
                        "on": today}],
-        "new_basis": "Same copy as released before"}
+        "new_basis": "Same copy as released before", "needs_title": False, "title_note": "",
+        "new_file_name": item["file_name"]}
     assert "Same period: calendar year 2020." in offer["why"] or "2020" in offer["why"]
     assert "Quill" not in json.dumps(body) and "stored_path" not in offer
     assert await everything() == before
@@ -1233,6 +1236,281 @@ async def test_mark_06_a_damaged_or_outside_file_is_not_given(office, tmp_path):
     await change(COPY.format("stored_path = :p"), c=uuid.UUID(item["copy_id"]), p=str(outside))
     await damaged()
     assert await audit_entries("release-copy-saved") == []
+
+
+# --- found by the second review -----------------------------------------------------------------
+
+
+async def attachment_of(request_id):
+    async with session_factory() as session:
+        return await session.scalar(select(RequestDocument.id).where(
+            RequestDocument.request_id == uuid.UUID(request_id)))
+
+
+@pytest.mark.parametrize(("title", "file_name", "secrets"), [
+    ("Road plan for REQ-0001", "REQ-0001 answer.pdf", ["REQ-0001"]),
+    ("Road plan, asked by Eve Marsh", "marsh_plan.pdf", ["Marsh", "marsh"]),
+])
+async def test_the_first_title_and_file_name_do_not_reach_the_next_requester(
+        office, title, file_name, secrets):
+    first = await office.request(name="Eve Marsh")
+    attachment = await office.attach(first, title, copy=False)
+    await office.attach_copy(first, attachment, file_name=file_name)
+    await office.decided(first)
+    await office.press(await office.view(first))
+    await office.finish(first)
+    await office.say(first, checked=True)
+    new = await office.request(name="Cy Quill")
+    offer, = (await office.before(new))["items"]
+    assert (offer["needs_title"], offer["title_note"]) == (True, released_before.TITLE_NOTE)
+    before = await rows_of_the_town()
+    assert await office.take(new, offer, 422) == released_before.TITLE_NOTE
+    assert await office.take(new, offer, 422, title="  ") == released_before.TITLE_NOTE
+    for wrong in (title, f"Plan ({secrets[0].lower()})"):
+        assert await office.take(new, offer, 422, title=wrong) == released_before.OTHER_TITLE
+    assert await rows_of_the_town() == before
+
+    everything_before = await every_row()
+    await office.take(new, offer, title="  Alder Street\n plan ")
+    copy, = await office.copies(new)
+    assert (copy["title"], copy["file_name"]) == ("Alder Street plan", "released-copy.pdf")
+    assert offer["new_file_name"] == copy["file_name"]
+    await office.press(await office.view(new))
+    await office.finish(new)
+    for table, rows in (await every_row()).items():
+        for row in rows - everything_before[table]:
+            assert table == "audit_log" or not any(word in row for word in secrets), (table, row)
+    async with session_factory() as session:
+        seen, = await public_state(session, await session.get(RecordsRequest, uuid.UUID(new)))
+        assert not any(word in seen.model_dump_json() for word in secrets)
+
+
+async def test_only_the_file_name_names_the_first_request(office):
+    first = await office.request(name="Eve Marsh")
+    attachment = await office.attach(first, "Road plan", copy=False)
+    await office.attach_copy(first, attachment, file_name="answer REQ 0001.PDF")
+    await office.decided(first)
+    await office.press(await office.view(first))
+    await office.finish(first)
+    await office.say(first)
+    new = await office.request(name="Cy Quill")
+    offer, = (await office.before(new))["items"]
+    assert (offer["needs_title"], offer["title_note"]) == (False, "")
+    await office.take(new, offer)
+    copy, = await office.copies(new)
+    assert (copy["title"], copy["file_name"]) == ("Road plan", "released-copy.pdf")
+    assert offer["new_file_name"] == copy["file_name"]
+
+
+async def test_a_clerk_can_always_give_a_new_title(office):
+    first, item = await office.shared()
+    new = await office.request(name="Cy Quill")
+    offer, = (await office.before(new))["items"]
+    assert await office.take(new, offer, 422, title="x" * 301) == released_before.TITLE_LONG
+    assert await office.take(new, offer, 422, title="a\x00b") == released_before.TITLE_SIGNS
+    await office.take(new, offer, title="Plan of the works")
+    copy, = await office.copies(new)
+    assert (copy["title"], copy["file_name"]) == ("Plan of the works", item["file_name"])
+    assert offer["new_file_name"] == copy["file_name"]
+    assert (await office.copies(first))[0]["title"] == "Road plan"
+
+
+@pytest.mark.parametrize(("contact", "text", "hit"), [
+    ("eve.marsh@example.org", "copy for eve.marsh@example.org", True),
+    ("e.bright77@example.org", "plan ebright77", True),
+    ("info@example.org", "Info about the plan", False),
+    ("Call (303) 555-0142", "sent to 303.555.0142", True),
+    ("Call (303) 555-0142", "555 0142", True),
+    ("Call (303) 555-0142", "Plan 2020, sheet 0142", False),
+    ("14 Kestrel Lane", "Plan of 14 Kestrel Ln", True),
+    ("14 Kestrel Lane", "Plan of Kestrel Lane", False),
+    ("", "REQ-0007 plan", True),
+    ("", "req_0412.pdf", True),
+    ("", "Answer 0412", True),
+    ("", "Budget 2020", False),
+    ("", "Plan for Bo Li", True),
+    ("", "BoLi.pdf", True),
+    ("", "Lighting board plan", False),
+])
+def test_what_names_the_first_request_or_its_person(contact, text, hit):
+    req = RecordsRequest(requester_name="Bo Li", requester_contact=contact,
+                         public_tracking_number="REQ-0412")
+    assert reuse.names_first_request(req, text) is hit
+
+
+@pytest.mark.parametrize("step", ["approve", "web", "patch", "export", "package", "complete"])
+async def test_no_older_way_approves_or_exports_a_withdrawn_copy(
+        office, client, admin_token, step):
+    first, _item, new = await office.reused()
+    await office.press(await office.view(new))
+    plan = await prepare(office.api, office.proof, new, "release-package")
+    if step in ("web", "patch"):
+        await change("UPDATE records_requests SET status = 'drafted' WHERE id = :r",
+                     r=uuid.UUID(new))
+    await office.say(first, "withdrawn", reason="Wrong")
+    before = await rows_of_the_town()
+    headers = {"Authorization": f"Bearer {admin_token}"}
+    if step == "approve":
+        said = json.dumps(await office.act(new, "approve-records-response", expected=400))
+    elif step in ("web", "patch"):
+        answer = (await client.post(f"/requests/{new}/approve", headers=headers) if step == "web"
+                  else await client.patch(f"/requests/{new}", json={"status": "approved"},
+                                          headers=headers))
+        assert answer.status_code == 400, answer.text
+        said = answer.text
+    else:
+        url, body = f"/desktop/v1/requests/{new}/artifacts", {
+            "kind": "response" if step == "export" else "release-package"}
+        if step == "complete":
+            url, body = f"{url}/{plan['artifact_id']}/complete", {
+                "export_path": str(write_test_export(office.app, plan))}
+        answer = await office.api.post(url, headers=office.headers, json=body)
+        assert answer.status_code == 400, answer.text
+        said = answer.text
+    assert reuse.STOPPED in said
+    now = await rows_of_the_town()
+    if step in ("web", "patch"):  # the fixture of the web app may add its own user
+        now, before = ({k: v for k, v in rows.items() if k != "users"} for rows in (now, before))
+    assert now == before
+
+
+async def test_attaching_takes_back_an_approval_from_outside_the_pile(office):
+    await office.shared()
+    new = await office.request(name="Cy Quill")
+    await office.attach(new, "Second plan")
+    await office.decided(new)
+    await office.act(new, "draft-records-response",
+                     {"responseDraft": "One plan is here.", "citation": "FILE-1"})
+    await office.act(new, "approve-records-response")
+    for kind in ("response", "release-package"):
+        await office.make_file(new, kind)
+    offer, = (await office.before(new))["items"]
+    await office.take(new, offer)
+    row = await stored(new)
+    assert (row.approved_at, row.approved_response_sha256) == (None, None)
+    await office.act(new, "fulfill-records-request", expected=400)
+
+
+async def test_the_count_of_answers_that_got_the_copy(office, client, admin_token):
+    first, _item, web = await office.reused()
+    replaced = await office.request(name="Di Quill")
+    offer, = (await office.before(replaced))["items"]
+    await office.take(replaced, offer)
+    await office.attach_copy(replaced, await attachment_of(replaced))
+    await office.press(await office.view(replaced))
+    await office.finish(replaced)
+    assert (await office.copies(first))[0]["given_to_answers"] == 0
+    await office.press(await office.view(web))
+    for status in ("fulfilled", "closed"):
+        done = await client.patch(f"/requests/{web}", json={"status": status},
+                                  headers={"Authorization": f"Bearer {admin_token}"})
+        assert done.status_code == 200, done.text
+        assert (await office.copies(first))[0]["given_to_answers"] == 1
+
+
+async def same_file(office):
+    """Two answers that released the same bytes."""
+    one, two = await office.answered(), await office.answered()
+    item, other = (await office.copies(one))[0], (await office.copies(two))[0]
+    path = await released_file(other["copy_id"])
+    path.write_bytes((await released_file(item["copy_id"])).read_bytes())
+    await change("UPDATE request_release_copies SET sha256 = :sha WHERE id = :c",
+                 sha=item["sha256"], c=uuid.UUID(other["copy_id"]))
+    await change("UPDATE request_artifacts SET copies_sha256 = NULL, content = replace(content,"
+                 " :old, :new) WHERE request_id = :r",
+                 old=other["sha256"], new=item["sha256"], r=uuid.UUID(two))
+    await change("DELETE FROM request_letters WHERE request_id = :r", r=uuid.UUID(two))
+    return one, two
+
+
+async def test_two_no_for_the_same_file_can_be_taken_back(office):
+    one, two = await same_file(office)
+    for request_id in (one, two):
+        await office.say(request_id, "withdrawn", reason="Wrong")
+    new = await office.request()
+    said = await office.say(one, checked=True)
+    assert (said["audience"], said["can_offer"], said["waiting"]) == (
+        "anyone", True, reuse.SAID_NO)
+    assert (await office.before(new))["items"] == []
+    assert (await office.say(two, checked=True))["waiting"] == ""
+    assert (await office.copies(one))[0]["waiting"] == ""
+    assert len((await office.before(new))["items"]) == 2
+
+
+async def test_the_same_bytes_attached_by_hand_do_not_pass_the_closing(office):
+    first, item = await office.shared()
+    contents = (await released_file(item["copy_id"])).read_bytes()
+    new = await office.request(name="Cy Quill")
+    attachment = await office.attach(new, "Plan", copy=False)
+    made = await office.api.post(
+        f"/desktop/v1/requests/{new}/documents/{attachment}/release-copy", headers=office.headers,
+        json={"status": "release-ready copy", "note": "",
+              "file": staged_file(office.app, "by-hand.txt", contents)})
+    assert made.status_code == 200, made.text
+    await office.decided(new)
+    await ready(office, new)
+    await office.say(first, "withdrawn", reason="Wrong")
+    view = await office.view(new)
+    assert (view["next_step"], view["before_close"]) == ("approve", [reuse.WITHDRAWN_FILE])
+    assert (await office.copies(new))[0]["stopped"] is True
+    refused = await office.act(new, "fulfill-records-request", expected=400)
+    assert reuse.WITHDRAWN_FILE in json.dumps(refused)
+    # "Only this requester" is about the other person. It stops no copy that a clerk attached.
+    await office.say(first, "requester_only")
+    await office.act(new, "fulfill-records-request")
+
+
+async def test_a_withdrawal_does_not_wait_for_the_reading_of_a_file(office, monkeypatch):
+    first, item = await office.shared()
+    loop, read = asyncio.get_running_loop(), released_before._open_released_file
+
+    async def withdraw():
+        async with session_factory() as session:
+            await session.execute(sa.text("SET LOCAL lock_timeout = '1s'"))
+            answer = await session.scalar(select(ReleaseCopyReuse).with_for_update())
+            answer.audience, answer.reason = "withdrawn", "Wrong"
+            await session.commit()
+
+    def slow(*args):
+        stream = read(*args)
+        asyncio.run_coroutine_threadsafe(withdraw(), loop).result(20)
+        return stream
+
+    monkeypatch.setattr(released_before, "_open_released_file", slow)
+    answer = await fetch(office, item["copy_id"])
+    assert (answer.status_code, answer.json()["detail"]) == (404, released_before.NO_COPY)
+    assert (await office.copies(first))[0]["audience"] == "withdrawn"
+    assert await audit_entries("release-copy-saved") == []
+
+
+async def test_an_earlier_answer_with_many_copies_is_checked_once(office, monkeypatch):
+    first = await office.request()
+    for index in range(4):
+        await office.attach(first, f"Plan {index}")
+    await office.decided(first)
+    await office.press(await office.view(first))
+    await office.finish(first)
+    for copy in await office.copies(first):
+        await office.say(first, copy=copy)
+    calls, check = [], reuse.verified_release
+
+    async def counted(*args, **options):
+        calls.append(args[1])
+        return await check(*args, **options)
+
+    monkeypatch.setattr(reuse, "verified_release", counted)
+    offers = (await office.before(await office.request()))["items"]
+    assert [len(offer["decisions"]) for offer in offers] == [1] * 4
+    assert len(calls) <= 8
+
+
+@pytest.mark.parametrize(("words", "title", "warned"), [
+    ("The report on Bo Li.", "File 7", True), (PLAN, "bo_li file", True),
+    ("The board and the lights.", "File 7", False), ("A Li-ion battery plan.", "File 7", False),
+])
+async def test_a_short_name_gives_the_warning_too(office, words, title, warned):
+    item, = await office.copies(await office.answered(words, title, name="Bo Li"))
+    assert bool(item["warning"]) is warned
 
 
 # --- the list of answered requests --------------------------------------------------------------

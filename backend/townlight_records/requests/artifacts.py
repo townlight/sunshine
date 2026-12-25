@@ -255,7 +255,8 @@ async def package_problems(session, req, view, profile_root):
     package and for the screen that says it in advance."""
     from townlight_records.requests import reuse
     counts = _counts(view)
-    problems = [reuse.STOPPED] if await reuse.has_stopped_copy(session, req) else []
+    stopped = await reuse.stopped_copy(session, req)
+    problems = [stopped] if stopped else []
     if not view.documents and not view.search_sessions:
         problems.append("Attach request documents or save a structured search session before building a release package.")
     if not view.exemption_decisions:
@@ -272,7 +273,9 @@ async def package_problems(session, req, view, profile_root):
 
 
 async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixture=None):
+    from townlight_records.requests import reuse
     workflow.ensure_active(req)
+    await reuse.refuse_stopped_copy(session, req)
     view = await request_view(session, req)
     counts = _counts(view)
     if kind == "response":
@@ -321,6 +324,7 @@ def verify_export(profile_root, artifact, path_text):
 
 
 async def complete_artifact(session, req, actor, artifact_id, path_text, profile_root):
+    from townlight_records.requests import reuse
     from townlight_records.requests.planning_sources import validate_request
     await validate_request(session, req.id)
     artifact = await session.get(RequestArtifact, artifact_id, with_for_update=True)
@@ -332,6 +336,7 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
             raise ValueError("This artifact was already completed at another path.")
         return "Records artifact already verified; no duplicate completion was recorded."
     workflow.ensure_active(req)
+    await reuse.refuse_stopped_copy(session, req)
     if artifact.kind == "response":
         require_current_approval(req)
         if text_hash(req.response_draft) != artifact.response_sha256:
@@ -363,8 +368,7 @@ async def fulfill(session, req, actor):
     await validate_request(session, req.id)
     workflow.ensure_active(req)
     require_current_approval(req)
-    if await reuse.has_stopped_copy(session, req, lock=True):
-        raise ValueError(reuse.STOPPED)
+    await reuse.refuse_stopped_copy(session, req)
     if await copies_changed(session, req):
         raise ValueError(COPIES_CHANGED)
     if await received_changed(session, req):

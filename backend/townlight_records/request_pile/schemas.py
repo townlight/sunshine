@@ -125,6 +125,8 @@ class AttachReleasedIn(_Strict):
     version: int = Field(ge=1)
     # Only for a copy with blacked-out parts: the own reason of the person who attaches it.
     reason: str = ""
+    # A new title for this request. Empty means: the title of the earlier answer.
+    title: str = ""
 
 
 def parse_hhmm(text: str) -> time:

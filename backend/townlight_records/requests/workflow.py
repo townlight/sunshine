@@ -335,6 +335,8 @@ async def approve_response(session, req, actor, *, note):
         RequestEvidenceNote.request_id == req.id, RequestEvidenceNote.kind == "citation"
     ).limit(1)):
         raise ValueError("Add at least one citation or source note before approval.")
+    from townlight_records.requests import reuse
+    await reuse.refuse_stopped_copy(session, req)
     if note:
         await add_note(session, req, actor, "approval", note)
     stamp_response_approval(req, datetime.now(UTC))

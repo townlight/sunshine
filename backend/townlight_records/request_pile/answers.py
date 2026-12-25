@@ -439,8 +439,8 @@ async def _facts(
         facts.why_not["copies"] = NO_DOCUMENT
     elif len(copies) < len(facts.documents):
         facts.why_not["copies"] = COPIES_MISSING
-    elif await reuse.has_stopped_copy(session, req):
-        facts.why_not["copies"] = reuse.STOPPED
+    elif stopped := await reuse.stopped_copy(session, req):
+        facts.why_not["copies"] = stopped
     facts.own["copies"] = {"copies": "\n".join(_copy_line(*pair) for pair in copies)}
     facts.why["copies"] = ("1 released copy is attached." if len(copies) == 1
                            else f"{len(copies)} released copies are attached.")
@@ -533,7 +533,7 @@ async def _next_step(session, req) -> str:
         return "close"
     if req.status == RequestStatus.FULFILLED:
         return "done"
-    if (not _is_approved(req) or await reuse.has_stopped_copy(session, req)
+    if (not _is_approved(req) or await reuse.stopped_copy(session, req)
             or await artifacts.copies_changed(session, req)
             or await artifacts.received_changed(session, req)
             or await artifacts.words_changed(session, req)):
@@ -631,7 +631,8 @@ async def _before_close(session, req, kind, current, step: str, profile_root) ->
     if step in ("done", "close") or kind in ("question", "acknowledgement"):
         return []
     if kind is None and not (req.response_draft or "").strip():
-        return [reuse.STOPPED] if await reuse.has_stopped_copy(session, req) else []
+        stopped = await reuse.stopped_copy(session, req)
+        return [stopped] if stopped else []
     nothing_found = await artifacts.nothing_found(session, req)
     if step != "approve" and (current is None or kind in (None, current.kind)):
         # The approval of today counts, with the files that it already has.

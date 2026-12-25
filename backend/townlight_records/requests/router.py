@@ -84,6 +84,13 @@ VALID_TRANSITIONS = {
 }
 
 
+async def _refuse_stopped_copy(session: AsyncSession, req: RecordsRequest) -> None:
+    try:
+        await reuse.refuse_stopped_copy(session, req)
+    except ValueError as error:
+        raise HTTPException(status_code=400, detail=str(error)) from None
+
+
 async def log_timeline(
     session: AsyncSession,
     request_id: uuid.UUID,
@@ -311,9 +318,8 @@ async def update_request(
                 detail=f"Cannot transition from {req.status.value} to {data.status.value}",
             )
         # The web app closes a request without the checks of the desktop. This one counts here too.
-        if (data.status == RequestStatus.FULFILLED
-                and await reuse.has_stopped_copy(session, req, lock=True)):
-            raise HTTPException(status_code=400, detail=reuse.STOPPED)
+        if data.status in (RequestStatus.APPROVED, RequestStatus.FULFILLED):
+            await _refuse_stopped_copy(session, req)
         req.status = data.status
         if data.status in (RequestStatus.FULFILLED, RequestStatus.CLOSED):
             req.closed_at = datetime.now(UTC)
@@ -585,6 +591,7 @@ async def approve_request(
     if req.status not in (RequestStatus.DRAFTED, RequestStatus.READY_FOR_RELEASE):
         raise HTTPException(status_code=400, detail=f"Can only approve from 'drafted' or 'ready_for_release' status, current: {req.status.value}")
 
+    await _refuse_stopped_copy(session, req)
     stamp_response_approval(req, datetime.now(UTC))
     await log_timeline(session, request_id, "response_approved",
                       "Request approved", user.id, user.role)

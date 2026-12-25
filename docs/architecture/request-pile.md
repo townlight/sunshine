@@ -280,7 +280,7 @@ After a request is answered, a person can say for each released copy: `anyone`, 
 get no row from the migration. Closing a request never asks for this answer.
 
 A request with words such as "my" or "about me", or with the name of the requester in the request, the
-title or the file name, gives a warning. Then `anyone` needs one more tick. **The warning is only a
+title or the file name, gives a warning. Then `anyone` needs one more tick. A requester with only short names, such as "Bo Li", is found by the full name. **The warning is only a
 hint.** When there is no warning, that proves nothing, and no text of the program may say so.
 
 An answer changes nothing in the request, and each change is in the audit log. A `withdrawn` copy can be
@@ -291,14 +291,17 @@ offered again only with the tick.
 `verified_release` in `requests/reuse.py` is the only place that decides. The search, the attaching, the
 file route and the closing all use it. All of this must be true:
 
-- a person said `anyone` for this copy, and nobody said no for another copy with the same bytes;
+- a person said `anyone` for this copy, and nobody said no for another copy with the same bytes. The
+  "yes" can be saved before the other "no" is changed, but the offer waits for it;
 - the request was answered, with a valid approval and a publication;
 - a finished release package holds the hash of this copy, and it is the newest copy of its document;
 - the document belongs to no department, and the two requests do not belong to different departments;
 - the source of the document (Planning, Permitting, Inspections) is still public and unchanged;
 - the file is not a note in place of a file, and a "redacted" copy is not the same file as the original.
 
-If one is missing, the copy leaves no trace: no title, name, number, hash, count or reason. An attach
+If one is missing, the copy is not in the offers: no title, name, number, hash or reason. Only the count
+`looked_at` can include its request, because the search counts each request that has the answer `anyone`
+for a copy, before the full check. An attach
 gets the same sentence for every such copy and for a number that does not exist.
 
 ### How an earlier answer is found
@@ -321,6 +324,16 @@ the name of the person who pressed. A redacted copy needs the person's own reaso
 is copied: no path, no hash, no source data. The file is not stored twice. The bytes are checked first, and
 the rules are checked again under the locks (pile, request, answer of the copy, audit).
 
+The requester can read the title and the file name of the new document. So both are checked against the
+number of the first request, the name of its requester and parts of the contact
+(`names_first_request`). If the title may name one of them, the clerk must write a new title. If the file
+name may do so, the new row gets the name `released-copy` with the ending of the file. This is a check of
+words. It does not find a nickname, a spelling mistake or a hint, so the clerk must read the title. The
+content of the file is not checked.
+
+Attaching takes back an approval that was given without this copy. The older way to add a document on
+"Work on one request" does not do this.
+
 The new decision says "Same copy as released before". The requester can read it on the public status view
 and in the files of the answer, so it does not name the earlier request. That number is in the audit entry
 and in the answers for staff only.
@@ -330,11 +343,15 @@ releases and closes nothing.
 
 ### When a copy is withdrawn later
 
-- A request that holds the copy and is still open cannot be approved with a `copies` letter, no release package
-  can be built, and it cannot be marked as answered. `before_close` says why. The clerk attaches a newer copy to that document. A document cannot be taken out of a
-  request here, so without a newer copy the clerk needs a new request. The web app cannot set such a
-  request to "fulfilled" either.
-- Requests that were already answered stay as they are. The list of copies says how many got it.
+- A request that holds the copy and is still open cannot be approved, exported, packaged or marked as
+  answered, on each screen and in the web app. A file that was prepared before cannot be completed.
+  `before_close` says why. The clerk attaches a newer copy to that document. A document cannot be taken out
+  of a request on the native screen, so without a newer copy the clerk needs a new request.
+- The same is true when a clerk attached the same file by hand, but only for `withdrawn`. An answer
+  `requester_only` for another request does not stop a file that a clerk attached.
+- Requests that were already answered stay as they are. The list of copies says how many hold this copy as
+  the newest one, also those that were closed in the web app.
+- A recording or file that is already on the city website stays there. This answer does not take it off.
 
 ## Where it lives
 

@@ -53,10 +53,17 @@ SOURCE_CLOSED = (
     "The source of this document changed or is not public any more. "
     "Townlight does not offer it to others."
 )
-SAID_NO = "For another answer with the same file, a person said that it must not be offered."
+SAID_NO = (
+    "For another answer with the same file, a person said no. "
+    "This copy is offered only after that choice is changed to anyone too."
+)
 STOPPED = (
     "A copy in this answer is no longer offered to others. "
     "Attach another copy or start a new request."
+)
+WITHDRAWN_FILE = (
+    "A copy in this answer is the same file as a copy that was withdrawn in another answer. "
+    "Attach another copy, or change that choice first."
 )
 WARNING = "This request may be about the person who asked."
 
@@ -66,6 +73,11 @@ _ABOUT = {"about", "regarding", "concerning", "involving", "against"}
 _NO_NAME = "Name not given"
 # The app adds these words to the name when it saved a note, because it could not read the file.
 _MARKER = "typed reference marker"
+_MAIL = re.compile(r"([^\s@<>,;:]+)@([^\s@<>,;:]+)")
+_PHONE = re.compile(r"\d[\d\s().+/-]{5,}\d")
+# Names of a mailbox that say nothing about a person.
+_SHARED_BOXES = {"info", "office", "mail", "email", "contact", "record", "records", "admin", "city",
+                 "town", "clerk", "request", "requests", "news", "legal", "hello", "team"}
 
 
 def _words(value) -> list[str]:
@@ -88,10 +100,67 @@ def may_be_about_requester(req, title, file_name) -> bool:
         return True
     if req.requester_name == _NO_NAME:
         return False
-    name = {word for word in _words(req.requester_name) if len(word) >= 3}
-    # "The Friends of Alder" is not about each "the". But "Will May" keeps both words.
-    name = name - set(load_json("common_words.json")["stop_words"]) or name
-    return any(name & set(_words(value)) for value in (req.description, title, file_name))
+    long = _long_names(req.requester_name)
+    for value in (req.description, title, file_name):
+        words = _words(value)
+        # "Bo Li" has only short parts. Alone they are in many words, so both must stand together.
+        if long & set(words) or (not long and _phrase(_words(req.requester_name), words)):
+            return True
+    return False
+
+
+def _long_names(name) -> set[str]:
+    """The parts of a name that count alone. "The Friends of Alder" is not about each "the"."""
+    parts = {word for word in _words(name) if len(word) >= 3}
+    return parts - set(load_json("common_words.json")["stop_words"]) or parts
+
+
+def _phrase(part: list[str], words: list[str]) -> bool:
+    return bool(part) and any(words[at:at + len(part)] == part for at in range(len(words)))
+
+
+def _letters_and_digits(value) -> list[str]:
+    """Like `_words`, but "marsh2020" is two words."""
+    return [run for word in _words(value) for run in re.findall(r"\d+|\D+", word)]
+
+
+def names_first_request(req, text) -> bool:
+    """The text may name the earlier request, or the person who made it. Only a check of words.
+
+    It finds the number, the name, and parts of the contact. It does not find a nickname, a
+    spelling mistake or a hint, so a person still reads the title.
+    """
+    words, squashed = _letters_and_digits(text), "".join(_words(text))
+    digits = re.sub(r"\D", "", str(text or ""))
+    number = "".join(_words(req.public_tracking_number))
+    count = (re.findall(r"\d+", number) or [""])[-1]
+    if (len(number) >= 4 and number in squashed
+            or (count.startswith("0") or len(count) >= 5) and count in words
+            or re.search(r"req[\W_]*\d{3}", str(text or "").casefold())):
+        return True
+    if req.requester_name != _NO_NAME:
+        full = "".join(_words(req.requester_name))
+        if (_phrase(_letters_and_digits(req.requester_name), words)
+                or len(full) >= 4 and full in words
+                or any(name == word or len(name) >= 5 and name in word
+                       for name in _long_names(req.requester_name) for word in words)):
+            return True
+    for contact in (req.requester_contact, req.requester_email, req.requester_phone):
+        for box, domain in _MAIL.findall(contact or ""):
+            box, domain = "".join(_words(box)), "".join(_words(domain))
+            if (len(domain) >= 6 and domain in squashed
+                    or len(box) >= 4 and box not in _SHARED_BOXES
+                    and (box in _words(text) or len(box) >= 6 and box in squashed)):
+                return True
+        rest = _MAIL.sub(" ", contact or "")
+        if any(phone[-7:] in digits for phone in (
+                re.sub(r"\D", "", found) for found in _PHONE.findall(rest)) if len(phone) >= 7):
+            return True
+        # "14 Kestrel" of an address. The street alone says little.
+        if any(one.isdigit() and not two.isdigit() and len(two) >= 3 and _phrase([one, two], words)
+               for one, two in itertools.pairwise(_letters_and_digits(rest))):
+            return True
+    return False
 
 
 @dataclass(frozen=True)
@@ -194,12 +263,38 @@ async def verified_release(session, copy_id, *, for_request=None, lock=False) ->
     return Release(copy, req, evidence.title, answer)
 
 
-async def has_stopped_copy(session, req, *, lock=False) -> bool:
-    """A copy that this request reuses may not be offered any more. Checked again at the closing."""
-    reused = {copy.reused_from_id for _id, _title, copy in
-              await artifacts.document_copies(session, req.id)
-              if copy is not None and copy.reused_from_id is not None}
-    for copy_id in sorted(reused):
+async def stopped_copy(session, req, *, lock=False) -> str:
+    """Why a copy in this open request may not be given out any more, or "".
+
+    A copy that this request reuses is checked with every rule again. A copy that a person attached
+    by hand stops only when the same file was withdrawn for another answer.
+    """
+    latest = [copy for _id, _title, copy in await artifacts.document_copies(session, req.id)
+              if copy is not None]
+    for copy_id in sorted({copy.reused_from_id for copy in latest if copy.reused_from_id}):
         if await verified_release(session, copy_id, for_request=req, lock=lock) is None:
-            return True
-    return False
+            return STOPPED
+    return WITHDRAWN_FILE if await withdrawn_files(session, req, latest, lock=lock) else ""
+
+
+async def withdrawn_files(session, req, copies, *, lock=False) -> set[str]:
+    """The hashes of these copies that were withdrawn for another request."""
+    hashes = {copy.sha256 for copy in copies if copy.reused_from_id is None}
+    if not hashes:
+        return set()
+    statement = (
+        select(ReleaseCopyReuse, RequestReleaseCopy.sha256)
+        .join(RequestReleaseCopy, RequestReleaseCopy.id == ReleaseCopyReuse.copy_id)
+        .where(RequestReleaseCopy.sha256.in_(hashes), RequestReleaseCopy.request_id != req.id)
+        .order_by(ReleaseCopyReuse.copy_id).execution_options(populate_existing=True))
+    if lock:
+        statement = statement.with_for_update(read=True, of=ReleaseCopyReuse)
+    return {sha256 for answer, sha256 in await session.execute(statement)
+            if answer.audience == "withdrawn"}
+
+
+async def refuse_stopped_copy(session, req) -> None:
+    """For every step that approves, exports or closes. The answers stay as they are until its end."""
+    reason = await stopped_copy(session, req, lock=True)
+    if reason:
+        raise ValueError(reason)
