@@ -108,6 +108,16 @@ class AnswerIn(_Strict):
     asks_nothing_else: StrictBool = False
 
 
+class CopyReuseIn(_Strict):
+    """Who may have one released copy. One person says it for the one copy in the path."""
+
+    audience: Literal["anyone", "requester_only", "withdrawn"]
+    reason: str = ""
+    # "I checked: this copy is not about the requester or another private person."
+    checked: StrictBool = False
+    version: int = Field(ge=0)
+
+
 def parse_hhmm(text: str) -> time:
     parts = text.strip().split(":")
     if len(parts) != 2 or not all(part.isdigit() for part in parts):

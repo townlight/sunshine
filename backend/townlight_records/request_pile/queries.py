@@ -40,7 +40,8 @@ from townlight_records.request_pile.town_time import due_day, town_iso
 _CLOSED_STATUSES = (RequestStatus.CLOSED, RequestStatus.FULFILLED)
 _RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
 _DEFAULT_OPEN_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
-_VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats")
+_VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats",
+          "answered")
 _PILE_LOCK_KEY = 1346985029
 RULES_PROBLEM = (
     "The law rules could not be read. Due dates are not counted. "
@@ -391,7 +392,7 @@ async def list_requests(
     if view not in _VIEWS:
         raise ValueError(
             "Unknown view. Use due, due_this_week, overdue, needs_look, too_vague, "
-            "not_kept or repeats."
+            "not_kept, repeats or answered."
         )
     today = today_in(ctx)
     week_end = today + timedelta(days=(6 - today.weekday()))
@@ -431,7 +432,9 @@ async def list_requests(
         "repeats": int(counts_row.repeats or 0),
     }
 
-    conditions = [open_cond]
+    # Every view shows open requests, only this one shows answered ones, the newest first.
+    answered = view == "answered"
+    conditions = [RecordsRequest.fulfilled_at.is_not(None) if answered else open_cond]
     if view_cond is not None:
         conditions.append(view_cond)
     if search_cond is not None:
@@ -444,6 +447,7 @@ async def list_requests(
         select(RecordsRequest).select_from(RecordsRequest)
         .outerjoin(row, row_join).where(*conditions)
         .order_by(
+            *([RecordsRequest.fulfilled_at.desc()] if answered else []),
             case((RecordsRequest.statutory_deadline.is_(None), 1), else_=0),
             due_sql.asc(),
             RecordsRequest.date_received.asc(),

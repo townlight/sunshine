@@ -10,7 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.database import get_async_session
 from townlight_records.models.user import User
-from townlight_records.request_pile import answers, service
+from townlight_records.request_pile import answers, released_before, service
 from townlight_records.request_pile.importing import TooLargeError, get_import
 from townlight_records.request_pile.mailbox import MailboxError
 from townlight_records.request_pile.queries import request_detail, request_original
@@ -18,6 +18,7 @@ from townlight_records.request_pile.schemas import (
     AddIn,
     AnswerIn,
     AnswerTextIn,
+    CopyReuseIn,
     DueDateIn,
     ImportIn,
     LocalAIIn,
@@ -438,4 +439,29 @@ async def get_pile_answers(
 ):
     return await _commit_call(
         session, answers.pile_answers(session, pile_id, offset=offset, limit=limit)
+    )
+
+
+@router.get("/requests/{request_id}/copies")
+async def get_released_copies(
+    request_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(session, released_before.own_copies(session, request_id))
+
+
+@router.put("/requests/{request_id}/copies/{copy_id}/reuse")
+async def put_copy_reuse(
+    request: Request,
+    request_id: uuid.UUID,
+    copy_id: uuid.UUID,
+    data: CopyReuseIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    """One person says who may have one copy. There is no route for more than one."""
+    return await _commit_call(
+        session, released_before.set_reuse(session, request_id, copy_id, data, actor=actor,
+                                           native_role=request.state.native_role)
     )

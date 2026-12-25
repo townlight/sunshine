@@ -32,7 +32,11 @@ from townlight_records.models.fees import FeeLineItem, FeeSchedule, FeeWaiver
 from townlight_records.models.notifications import NotificationLog, NotificationTemplate
 from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
 from townlight_records.models.records_evidence import RequestEvidenceNote, RequestExemptionDecision
-from townlight_records.models.records_files import RequestFileEvidence, RequestReleaseCopy
+from townlight_records.models.records_files import (
+    ReleaseCopyReuse,
+    RequestFileEvidence,
+    RequestReleaseCopy,
+)
 from townlight_records.models.request import (
     DocumentCache,
     InclusionStatus,
@@ -93,6 +97,7 @@ __all__ = [
     "NotificationTemplate",
     "PromptTemplate",
     "RecordsRequest",
+    "ReleaseCopyReuse",
     "RequestAnswerText",
     "RequestArtifact",
     "RequestDocument",

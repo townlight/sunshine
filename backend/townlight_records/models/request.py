@@ -43,6 +43,7 @@ class RecordsRequest(Base):
     __tablename__ = "records_requests"
     __table_args__ = (
         Index("ix_records_requests_deadline_status", "statutory_deadline", "status"),
+        Index("ix_records_requests_fulfilled_at", "fulfilled_at"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
