@@ -186,8 +186,8 @@ The first kind that fits is offered. The clerk can choose another kind that fits
 
 Four texts ship with the product (`BUILT_IN_TEXTS` in `request_pile/answers.py`). The town can
 change each one. The fields are `{name}`, `{number}`, `{received}`, `{due}`, `{records}`,
-`{keepers}`, `{missing}` and `{copies}`. A line with an empty field is left out, so put
-`{keepers}` on its own line. A value is filled in once and never read again for fields.
+`{keepers}`, `{missing}` and `{copies}`. A line with an empty field is left out with its
+blank line, so put `{keepers}` on its own line. A letter never has two blank lines in a row. A value is filled in once and never read again for fields.
 
 A confirmed pile with the relation "same request" can have its own wording. Each member still
 gets its own name, number and dates, and its own approval.

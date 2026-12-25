@@ -202,29 +202,39 @@ async def everything():
 def test_built_in_texts_are_the_approved_words():
     assert answers.BUILT_IN_TEXTS == {
         "not_kept": (
-            "Dear {name},\nThis is about your records request {number}, received {received}.\n"
-            "The town does not keep {records}.\n{keepers}\n"
-            "If you think this is wrong, or you want other records, please answer this letter.\n"
+            "Dear {name},\n\nThis is about your records request {number}, received {received}.\n\n"
+            "The town does not keep {records}.\n\n{keepers}\n\n"
+            "If you think this is wrong, or you want other records, please answer this letter.\n\n"
             "Records office"),
         "question": (
-            "Dear {name},\nThis is about your records request {number}, received {received}.\n"
-            "We need to know more before we can search. Please tell us {missing}.\n"
+            "Dear {name},\n\nThis is about your records request {number}, received {received}.\n\n"
+            "We need to know more before we can search. Please tell us {missing}.\n\n"
             "Records office"),
         "copies": (
-            "Dear {name},\nThis is the answer to your records request {number}, "
-            "received {received}.\nWe release these copies:\n{copies}\nRecords office"),
+            "Dear {name},\n\nThis is the answer to your records request {number}, "
+            "received {received}.\n\nWe release these copies:\n\n{copies}\n\nRecords office"),
         "acknowledgement": (
-            "Dear {name},\nWe received your records request on {received}. "
-            "Its number is {number}.\nWe plan to answer by {due}.\nRecords office"),
+            "Dear {name},\n\nWe received your records request on {received}. "
+            "Its number is {number}.\n\nWe plan to answer by {due}.\n\nRecords office"),
     }
     for kind, body in answers.BUILT_IN_TEXTS.items():
         assert answers.checked_text(kind, body) == body
+    assert ("If you think this is wrong, or you want other records, please answer this letter."
+            in answers.BUILT_IN_TEXTS["not_kept"])
 
 
 def test_mark_07_fill_reads_the_text_once_and_drops_a_line_with_an_empty_field():
     values = {**dict.fromkeys(answers.FIELDS, ""), "name": "{due} {copies}", "due": "SECRET"}
     assert answers.fill("Dear {name},\nBy {due}: {name}\n{keepers}\nTo {records} by {due}\nEnd",
                         values) == "Dear {due} {copies},\nBy SECRET: {due} {copies}\nEnd"
+    # The blank line of a dropped line goes too: never two in a row, none at the start or end.
+    for body, letter in (("A\n\n{keepers}\n\nB", "A\n\nB"), ("A\n{keepers}\n\nB", "A\n\nB"),
+                         ("A\n\n{keepers}\nB", "A\n\nB"), ("{keepers}\n\nB", "B"),
+                         ("A\n\n{keepers}", "A"), ("A\n\n{keepers}\n\n{records}\n\nB", "A\n\nB"),
+                         ("\nA\n\n \n\nB\n\n", "A\n\nB")):
+        assert answers.fill(body, values) == letter
+    # Values with more lines get no blank line between them.
+    assert answers.fill("A\n\n{copies}\n\nB", {"copies": "One\nTwo"}) == "A\n\nOne\nTwo\n\nB"
     assert answers.clean(" Eve\r\n\x07\u2028\u202eMarsh\t") == "Eve Marsh"
 
 
@@ -338,12 +348,12 @@ async def test_mark_01_a_letter_with_the_facts_and_no_ai(desk, monkeypatch):
             {"kind": "acknowledgement", "can_use": True, "why_not": None},
         ],
         "why": "Synthetic Records Officer confirmed that the town does not keep police reports.",
-        "text": ("Dear Eve Marsh,\n"
-                 "This is about your records request REQ-0001, received August 2, 2027.\n"
-                 "The town does not keep police reports.\n"
-                 "The county sheriff keeps them.\n"
+        "text": ("Dear Eve Marsh,\n\n"
+                 "This is about your records request REQ-0001, received August 2, 2027.\n\n"
+                 "The town does not keep police reports.\n\n"
+                 "The county sheriff keeps them.\n\n"
                  "If you think this is wrong, or you want other records, please answer this "
-                 "letter.\nRecords office"),
+                 "letter.\n\nRecords office"),
         "source": "standard", "copies": [], "contact": "eve@example.org",
         "saved_response_sha256": artifacts.text_hash(""), "approved_response_sha256": None,
         "basis_sha256": view["basis_sha256"], "confirms_mark": False, "next_step": "approve",
@@ -357,8 +367,12 @@ async def test_mark_02_a_blank_keeper_gives_no_keeper_line(desk):
     view = await desk.view(request_id)
     assert view["kind"] == "not_kept"
     assert "Another office" not in view["text"] and "keeps" not in view["text"]
-    assert ("The town does not keep police reports.\nIf you think this is wrong"
-            in view["text"])
+    assert view["text"] == (
+        "Dear Eve Marsh,\n\n"
+        "This is about your records request REQ-0001, received August 2, 2027.\n\n"
+        "The town does not keep police reports.\n\n"
+        "If you think this is wrong, or you want other records, please answer this letter.\n\n"
+        "Records office")
 
 
 async def test_mark_03_a_request_that_is_partly_not_kept_gets_no_such_letter(desk):
@@ -397,10 +411,10 @@ async def test_mark_07_names_and_titles_stay_plain_text(desk):
     view = await desk.view(request_id)
     copy = view["copies"][0]
     assert view["text"] == (
-        "Dear {due} {copies},\n"
-        "This is the answer to your records request REQ-0001, received August 2, 2027.\n"
-        "We release these copies:\n"
-        f"{{name}} plan, {copy['file_name']} (parts are blacked out)\nRecords office")
+        "Dear {due} {copies},\n\n"
+        "This is the answer to your records request REQ-0001, received August 2, 2027.\n\n"
+        "We release these copies:\n\n"
+        f"{{name}} plan, {copy['file_name']} (parts are blacked out)\n\nRecords office")
     assert view["kind"] == "copies" and view["why"] == "1 released copy is attached."
     assert copy["sha256"] not in view["text"] and "synthetic-original" not in view["text"]
     saved = await desk.press(view)
@@ -434,13 +448,13 @@ async def test_question_and_acknowledgement_letters(desk):
     view = await desk.view(vague)
     assert view["kind"] == "question"
     assert view["text"] == (
-        "This is about your records request REQ-0001, received August 2, 2027.\n"
+        "This is about your records request REQ-0001, received August 2, 2027.\n\n"
         "We need to know more before we can search. Please tell us which record, which place, "
-        "project, case number or other thing and which dates.\nRecords office")
+        "project, case number or other thing and which dates.\n\nRecords office")
     assert (await desk.view(new))["text"] == (
-        "Dear Eve Marsh,\n"
-        "We received your records request on August 2, 2027. Its number is REQ-0002.\n"
-        "We plan to answer by August 5, 2027.\nRecords office")
+        "Dear Eve Marsh,\n\n"
+        "We received your records request on August 2, 2027. Its number is REQ-0002.\n\n"
+        "We plan to answer by August 5, 2027.\n\nRecords office")
     assert "We plan" not in (await desk.view(no_date))["text"]
 
 
@@ -580,6 +594,34 @@ async def test_mark_06_a_question_or_acknowledgement_is_never_the_response(desk)
                                 "why_not": answers.ACKNOWLEDGED}
     assert view["kind"] is None
     assert (await desk.view(vague))["why"].endswith(answers.QUESTION_SAVED)
+
+
+async def test_an_old_request_with_few_facts_and_nothing_is_sent(desk, monkeypatch):
+    """No number, no contact, no due date and no import row, as in older data."""
+    def no_mail(*args, **kwargs):
+        raise AssertionError("nothing may be sent")
+
+    monkeypatch.setattr("smtplib.SMTP", no_mail)
+    monkeypatch.setattr("smtplib.SMTP_SSL", no_mail)
+    few = {"public_tracking_number": None, "requester_contact": "", "statutory_deadline": None}
+    request_id = await desk.request(**few)
+    with_mail = await desk.request(**few, requester_email="ann@example.org")
+    await desk.list_of(POLICE)
+    assert (await desk.view(with_mail))["contact"] == "ann@example.org"
+    view = await desk.view(request_id)
+    assert (view["number"], view["contact"]) == ("", "")
+    # The line with the empty number is left out.
+    assert view["text"].startswith("Dear Eve Marsh,\n\nThe town does not keep police reports.")
+    await desk.press(view)
+    assert await desk.finish(request_id) == ["export", "fulfil", "close"]
+    pile_id = await desk.pile(request_id, with_mail)
+    assert [row["number"] for row in (
+        await desk.call("GET", f"/piles/{pile_id}/answers"))["members"]] == ["", ""]
+    async with session_factory() as session:
+        # Only notices in the local list, which no program sends.
+        notices = (await session.execute(text(
+            "SELECT status, channel, recipient_email, sent_at FROM notification_log"))).all()
+        assert set(notices) <= {("ready to send", "local notification outbox", "", None)}
 
 
 async def test_mark_09_a_changed_letter_cancels_the_approval(desk):
@@ -1039,7 +1081,7 @@ async def test_mark_20_a_confirmed_mark_after_a_change_of_the_list(desk):
     await desk.list_of({**POLICE, "label": "police files", "kept_by": "The state police"}, SCHOOL)
     view = await desk.view(request_id)
     assert view["kind"] == "not_kept"
-    assert "The town does not keep police files.\nThe state police keeps them." in view["text"]
+    assert "The town does not keep police files.\n\nThe state police keeps them." in view["text"]
     assert "sheriff" not in view["text"]
     assert view["why"].endswith(
         "Your list of records you do not keep changed after this mark was made. "
