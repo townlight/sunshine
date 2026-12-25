@@ -2031,6 +2031,12 @@ async def test_a_release_copy_without_its_file_stops_the_package(desk, damage):
     assert await desk.finish(request_id) == ["package", "fulfil", "close"]
 
 
+def test_the_name_of_a_damaged_copy_is_safe_to_show(tmp_path):
+    copy = SimpleNamespace(file_name="C:\\Town\\<b>roof</b>\n{x}.txt", stored_path=str(tmp_path / "gone"),
+                           sha256="0", size_bytes=1)
+    assert artifacts._damaged_copies(tmp_path, [copy]) == ["C: Town b roof b x .txt"]
+
+
 async def test_only_the_latest_release_copy_must_have_its_file(desk):
     request_id = await desk.request(PLAIN)
     attachment = await desk.attach(request_id)
