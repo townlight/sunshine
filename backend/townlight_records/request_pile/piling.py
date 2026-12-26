@@ -70,15 +70,16 @@ def _without_bad_texts(function, items: list[RequestText]):
     except Stopped:
         raise
     except Exception:
-        good = [item for item in items if _can_be_read(function, item)]
+        good = [item for item in items if _can_be_read(item)]
         if len(good) == len(items):
             raise
         return function(good)
 
 
-def _can_be_read(function, item: RequestText) -> bool:
+def _can_be_read(item: RequestText) -> bool:
     try:
-        function([item])
+        named_things([item])
+        read_requests([item], ())
     except Stopped:
         raise
     except Exception as error:  # noqa: BLE001 - whatever the text did, the others go on

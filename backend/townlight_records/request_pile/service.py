@@ -70,7 +70,7 @@ PILES_WAIT = (
 )
 PILES_WAIT_AI = (
     "The local AI is off. The piles are not finished yet, because requests changed during the work. "
-    "To finish them, add an import, or turn the local AI on and off again."
+    "The next import of requests finishes them."
 )
 REQUEST_DONE = "This request is already answered or closed."
 RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."

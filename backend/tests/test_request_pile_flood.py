@@ -19,7 +19,15 @@ from tests.test_request_pile_safety import _actor, _csv
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_pile import RequestPile, RequestPileMember
-from townlight_records.request_pile import importing, matching, piling, service, steps
+from townlight_records.request_pile import (
+    grouping,
+    importing,
+    links,
+    matching,
+    piling,
+    service,
+    steps,
+)
 from townlight_records.request_pile.grouping import Pile, read_requests, suggest_piles
 from townlight_records.request_pile.queries import get_settings_row
 from townlight_records.request_pile.reading import RequestText, read_ask
@@ -547,17 +555,16 @@ async def test_the_audit_log_is_free_while_the_piles_are_calculated(native_api, 
 
 
 @pytest.mark.parametrize("where", [
-    (piling, "named_things"), (piling, "suggest_piles"), (service, "suggest_marks")])
+    (links, "read_ask"), (grouping, "read_ask_with_names"), (service, "suggest_marks")])
 async def test_one_text_that_nobody_can_read_does_not_stop_the_others(
         native_api, monkeypatch, caplog, where):
     module, name = where
     real = getattr(module, name)
 
-    def fails(items, *args):
-        for item in items if isinstance(items, list) else [items]:
-            if "Zebra" in item.text:
-                raise ValueError(item.text)
-        return real(items, *args)
+    def fails(item, *args):
+        if "Zebra" in item.text:
+            raise ValueError(item.text)
+        return real(item, *args)
 
     await _add(await _preview("Zoe"))
     await _touch("Zoe Quill", "Zebra secret words.")
