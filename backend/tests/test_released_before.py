@@ -1462,6 +1462,116 @@ async def test_the_same_bytes_attached_by_hand_do_not_pass_the_closing(office):
     await office.act(new, "fulfill-records-request")
 
 
+async def file_of_document(attachment):
+    async with session_factory() as session:
+        return Path(await session.scalar(
+            select(Document.source_path)
+            .join(RequestDocument, RequestDocument.document_id == Document.id)
+            .where(RequestDocument.id == uuid.UUID(str(attachment))))).read_bytes()
+
+
+async def attach_original(office, request_id, attachment):
+    """The original itself as the release copy of its document."""
+    made = await office.api.post(
+        f"/desktop/v1/requests/{request_id}/documents/{attachment}/release-copy",
+        headers=office.headers, json={
+            "status": "release-ready copy", "note": "",
+            "file": staged_file(office.app, f"{uuid.uuid4().hex}.txt",
+                                await file_of_document(attachment))})
+    assert made.status_code == 200, made.text
+
+
+async def original_released(office):
+    """An answer that gave out the original of a document. Nobody blacked out anything yet."""
+    first = await office.request()
+    attachment = await office.attach(first, "Plan", copy=False)
+    await attach_original(office, first, attachment)
+    await office.decided(first)
+    await office.press(await office.view(first))
+    await office.finish(first)
+    return first, await file_of_document(attachment)
+
+
+async def black_out(office, contents):
+    """Another request where a person blacks out parts of a document with these bytes."""
+    other = await office.request("Please send the budget of the swimming pool.")
+    made = await office.api.post(
+        f"/desktop/v1/requests/{other}/documents", headers=office.headers, json={
+            "title": "Another name", "citation": "FILE-1",
+            "file": staged_file(office.app, f"{uuid.uuid4().hex}.txt", contents)})
+    assert made.status_code == 200, made.text
+    await office.attach_copy(other, made.json()["request"]["documents"][-1]["attachment_id"],
+                             status="redacted copy")
+
+
+async def test_an_original_that_is_blacked_out_in_another_request_is_not_offered(office):
+    first, contents = await original_released(office)
+    await black_out(office, contents)
+    item, = await office.copies(first)
+    assert (item["can_offer"], item["why_not"]) == (False, reuse.ORIGINAL)
+    assert await office.say(first, expected=422) == reuse.ORIGINAL
+    # A "no" stays possible.
+    await office.say(first, "withdrawn", reason="Not right")
+
+
+async def test_an_original_that_is_blacked_out_later_stops_offer_attach_file_and_closing(office):
+    first, contents = await original_released(office)
+    item = await office.say(first)
+    new, late = await office.request(name="Cy Quill"), await office.request(name="Dee Quill")
+    offer, = (await office.before(new))["items"]
+    await office.take(new, offer)
+    await ready(office, new)
+    assert (await office.view(new))["next_step"] == "fulfil"
+    await black_out(office, contents)
+    assert (await office.before(late))["items"] == []
+    assert await office.take(late, offer, 409) == released_before.NOT_OFFERED
+    assert (await fetch(office, item["copy_id"])).status_code == 404
+    view = await office.view(new)
+    assert (view["next_step"], view["before_close"]) == ("approve", [reuse.STOPPED])
+    assert reuse.STOPPED in json.dumps(
+        await office.act(new, "fulfill-records-request", expected=400))
+    assert (await stored(new)).fulfilled_at is None
+
+
+@pytest.mark.parametrize(("source", "offered"), [
+    ("Plan, page 3", False), ("Page 3", False), ("Map", True)])
+async def test_an_original_with_the_decision_to_black_out_is_not_offered(office, source, offered):
+    first = await office.request()
+    await office.attach(first, "Map", status="redacted copy")
+    await change("UPDATE request_file_evidence SET citation = 'MAP-1' WHERE request_id = :r",
+                 r=uuid.UUID(first))
+    attachment = await office.attach(first, "Plan", copy=False)
+    await attach_original(office, first, attachment)
+    await office.act(first, "add-records-exemption-decision", {
+        "exemptionSource": source, "exemptionKind": "Read by a person",
+        "exemptionFinding": "Read", "exemptionBasis": "Law", "exemptionDecision": "redact"})
+    await office.act(first, "add-records-exemption-decision", {
+        "exemptionSource": "Something else", "exemptionKind": "Read by a person",
+        "exemptionFinding": "Read", "exemptionBasis": "Law", "exemptionDecision": "release"})
+    await office.press(await office.view(first))
+    await office.finish(first)
+    item, = [copy for copy in await office.copies(first) if copy["title"] == "Plan"]
+    assert (item["can_offer"], item["why_not"]) == (
+        (True, None) if offered else (False, reuse.MUST_BE_BLACKED_OUT))
+    if not offered:
+        assert await office.say(first, expected=422, copy=item) == reuse.MUST_BE_BLACKED_OUT
+
+
+async def test_a_decision_to_black_out_after_the_yes_stops_the_offer_and_the_closing(office):
+    first, _contents = await original_released(office)
+    item = await office.say(first)
+    new = await office.request(name="Cy Quill")
+    offer, = (await office.before(new))["items"]
+    await office.take(new, offer)
+    await ready(office, new)
+    await change("INSERT INTO request_exemption_decisions (id, request_id, position, source, kind,"
+                 " finding, decision, basis, reviewer_label) VALUES (gen_random_uuid(), :r, 9,"
+                 " 'Plan', 'x', 'x', 'redact', 'x', 'x')", r=uuid.UUID(first))
+    assert await verified(item["copy_id"]) is None
+    assert reuse.STOPPED in json.dumps(
+        await office.act(new, "fulfill-records-request", expected=400))
+
+
 async def test_a_withdrawal_does_not_wait_for_the_reading_of_a_file(office, monkeypatch):
     first, item = await office.shared()
     loop, read = asyncio.get_running_loop(), released_before._open_released_file

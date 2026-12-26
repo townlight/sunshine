@@ -43,6 +43,14 @@ NOT_BLACKED_OUT = (
     "This copy is saved as blacked out, but it is the same file as the original. "
     "Townlight does not offer it to others."
 )
+ORIGINAL = (
+    "This copy is the same file as an original that has blacked-out parts. "
+    "Townlight does not offer it to others."
+)
+MUST_BE_BLACKED_OUT = (
+    "The decision for this document is to black out parts, and this copy is the same file as the "
+    "original. Townlight does not offer it to others."
+)
 NO_APPROVAL = (
     "Townlight finds no valid approval for this answer. Its copies cannot be offered to others."
 )
@@ -236,6 +244,10 @@ async def release_problem(session, req, copy) -> str:
         return REPLACED
     if copy.status == "redacted copy" and copy.sha256 == document.file_hash:
         return NOT_BLACKED_OUT
+    if await _has_blacked_out_copy(session, copy):
+        return ORIGINAL
+    if await _must_be_blacked_out(session, req, copy):
+        return MUST_BE_BLACKED_OUT
     problem = await package_problem(session, req, copy)
     if problem:
         return problem
@@ -288,12 +300,28 @@ async def same_as_original(session, copy) -> bool:
         .where(RequestDocument.id == copy.attachment_id))
 
 
+async def _has_blacked_out_copy(session, copy) -> bool:
+    """This file is an original with a blacked-out copy, in any request.
+
+    Also when a newer copy took the place of the blacked-out one. The document of a copy that is
+    reused is the released file itself, so it has no original.
+    """
+    return await session.scalar(
+        select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
+        .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
+        .where(RequestReleaseCopy.status == "redacted copy",
+               RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256)
+        .limit(1)) is not None
+
+
 async def _must_be_blacked_out(session, req, copy) -> bool:
-    """A person decided to black out parts of this document.
+    """This copy is the original, and a person decided to black out parts of this document.
 
     A decision names its document in free words. When these words fit no document of the request,
     nobody can tell which one it is, so the decision counts for each of them.
     """
+    if not await same_as_original(session, copy):
+        return False
     sources = list(await session.scalars(
         select(RequestExemptionDecision.source).where(
             RequestExemptionDecision.request_id == req.id,
@@ -330,16 +358,9 @@ async def page_problem(session, req, copy, *, lock=False) -> str:
             return STOPPED
     elif await withdrawn_files(session, req, [copy], lock=lock, own=True):
         return PAGE_WITHDRAWN
-    # In any request, and also when a newer copy took the place of the blacked-out one. The document
-    # of a copy that is reused is the released file itself, so it has no original.
-    if await session.scalar(
-            select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
-            .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
-            .where(RequestReleaseCopy.status == "redacted copy",
-                   RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256)
-            .limit(1)):
+    if await _has_blacked_out_copy(session, copy):
         return PAGE_ORIGINAL
-    if await same_as_original(session, copy) and await _must_be_blacked_out(session, req, copy):
+    if await _must_be_blacked_out(session, req, copy):
         return PAGE_NOT_BLACKED_OUT
     if await package_problem(session, req, copy):
         return PAGE_NOT_IN_PACKAGE
