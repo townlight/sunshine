@@ -77,6 +77,11 @@ async def test_summary_page_matches_full_view_and_pages_newest_first(native_api)
             req = await session.get(RecordsRequest, uuid.UUID(created["id"]))
             req.created_at = base + timedelta(hours=offset)
             req.description = "Trail maintenance records " + "x" * 2000 if offset == 2 else req.description
+            if offset == 0:
+                req.requester_contact = "c" * 3000
+                req.submitted_via = "v" * 3000
+                req.assigned_label = "a" * 3000
+                req.deadline_basis = "b" * 3000
         req_id = uuid.UUID(first["id"])
         session.add(RequestEvidenceNote(id=uuid.uuid4(), request_id=req_id, kind="clarification",
                                         position=0, content="Clarification alpha note",
@@ -138,6 +143,10 @@ async def test_summary_page_matches_full_view_and_pages_newest_first(native_api)
         assert item["public_status_event_count"] == len(view["public_status_events"])
         assert item["clarification_note_count"] == len(view["clarification_notes"])
         assert item["search_note_count"] == len(view["search_notes"])
+    # Every scalar text field of the summary is cut to its bound.
+    oldest = rest["items"][0]
+    for field in ("requester_contact", "submitted_via", "assigned_to", "deadline_basis"):
+        assert len(oldest[field]) == 500, field
     # Server-side search reaches request fields and related rows.
     for term, expected in [("Synthetic Resident", 3), ("Trail maintenance", 3), ("Clarification alpha", 1),
                            ("Search omega", 1), ("Requester message beta", 1), ("Finding gamma", 1),
@@ -149,6 +158,12 @@ async def test_summary_page_matches_full_view_and_pages_newest_first(native_api)
         assert body["total"] == expected, term
         if expected == 1:
             assert [item["request_id"] for item in body["items"]] == [first["id"]], term
+    # LIKE wildcards are matched literally, and blank search text means no filter.
+    for term in ("%", "_", "%Synthetic%"):
+        escaped = await api.get("/desktop/v1/records-requests", params={"q": term}, headers=headers)
+        assert escaped.status_code == 200 and escaped.json()["total"] == 0, term
+    blank = await api.get("/desktop/v1/records-requests", params={"q": "   "}, headers=headers)
+    assert blank.status_code == 200 and blank.json()["total"] == 3
     # Limits, bad cursors and unknown ids are refused.
     for url in ["/desktop/v1/records-requests?limit=101", "/desktop/v1/records-requests?limit=0",
                 "/desktop/v1/records-requests?cursor=not-a-cursor"]:
@@ -171,13 +186,14 @@ async def test_event_pages_notifications_publications_audit(native_api):
         for index, (row, created) in enumerate(zip(notifications, [base, base + timedelta(minutes=1)])):
             row.created_at = created
             row.subject = f"Synthetic notification subject {index}"
-            row.body = f"Synthetic notification body {index}"
+            row.body = f"Synthetic notification body {index}" if index == 0 else "b" * 3000
         session.add(RequestPublication(id=uuid.uuid4(), request_id=uuid.UUID(first["id"]),
                                        legacy_id=None, payload='{"synthetic": "publication one"}',
                                        payload_hash="a" * 64, actor_id=actor_id, created_at=base))
         session.add(RequestPublication(id=uuid.uuid4(), request_id=uuid.UUID(second["id"]),
-                                       legacy_id=None, payload='{"synthetic": "publication two"}',
-                                       payload_hash="b" * 64, actor_id=actor_id, created_at=base + timedelta(minutes=1)))
+                                       legacy_id=None, payload="Synthetic long publication " + "p" * 2500,
+                                       payload_hash="h" * 3000, actor_id=actor_id,
+                                       created_at=base + timedelta(minutes=1)))
         await session.commit()
     # Notifications: newest first, bounded page, search and cursor.
     notes = await api.get("/desktop/v1/records-notifications?limit=1", headers=headers)
@@ -185,7 +201,9 @@ async def test_event_pages_notifications_publications_audit(native_api):
     body = notes.json()
     assert body["total"] == 2 and len(body["items"]) == 1 and body["next_cursor"]
     assert body["items"][0]["subject"] == "Synthetic notification subject 1"
+    assert len(body["items"][0]["body"]) == 1000
     assert body["items"][0]["record_id"] == second["desktop_id"]
+    assert (await api.get("/desktop/v1/records-notifications?cursor=bad", headers=headers)).status_code == 422
     rest = (await api.get(f"/desktop/v1/records-notifications?limit=1&cursor={body['next_cursor']}",
                           headers=headers)).json()
     assert [item["subject"] for item in rest["items"]] == ["Synthetic notification subject 0"]
@@ -197,6 +215,8 @@ async def test_event_pages_notifications_publications_audit(native_api):
     assert pubs.status_code == 200, pubs.text
     pub_body = pubs.json()
     assert pub_body["total"] == 2 and pub_body["items"][0]["source_record_id"] == second["desktop_id"]
+    assert len(pub_body["items"][0]["public_payload"]) == 1000 and len(pub_body["items"][0]["payload_hash"]) == 500
+    assert (await api.get("/desktop/v1/records-publications?cursor=bad", headers=headers)).status_code == 422
     assert pub_body["next_cursor"]
     rest_pub = (await api.get(f"/desktop/v1/records-publications?cursor={pub_body['next_cursor']}",
                               headers=headers)).json()
@@ -208,6 +228,7 @@ async def test_event_pages_notifications_publications_audit(native_api):
     audit_body = audit.json()
     assert audit_body["total"] >= 2 and len(audit_body["items"]) == 1 and audit_body["next_cursor"]
     assert audit_body["items"][0]["id"].startswith("sql-audit-")
+    assert (await api.get("/desktop/v1/records-audit?cursor=bad", headers=headers)).status_code == 422
     page_two = (await api.get(f"/desktop/v1/records-audit?limit=1&cursor={audit_body['next_cursor']}",
                               headers=headers)).json()
     assert page_two["items"][0]["id"] != audit_body["items"][0]["id"]
@@ -217,6 +238,9 @@ async def test_event_pages_notifications_publications_audit(native_api):
     old = (await api.get("/desktop/v1/records-state", headers=headers)).json()
     assert len(old["records_requests"]) == 2 and len(old["notification_events"]) == 2
     assert len(old["publication_events"]) == 2 and len(old["audit_entries"]) == audit_body["total"]
+    # The old route still returns the uncut publication payload and hash.
+    assert len(old["publication_events"][0]["public_payload"]) == len("Synthetic long publication " + "p" * 2500)
+    assert len(old["publication_events"][0]["payload_hash"]) == 3000
 
 
 @pytest.mark.asyncio
@@ -234,6 +258,7 @@ async def test_search_returns_bounded_pages_across_sections(native_api):
                                        actor_id=actor_id))
         await session.commit()
     assert (await api.get("/desktop/v1/records-search", headers=headers)).status_code == 422
+    assert (await api.get("/desktop/v1/records-search", params={"q": "   "}, headers=headers)).status_code == 422
     assert (await api.get("/desktop/v1/records-search?q=quasar&limit=101", headers=headers)).status_code == 422
     full = await api.get("/desktop/v1/records-search?q=quasar&limit=100", headers=headers)
     assert full.status_code == 200, full.text

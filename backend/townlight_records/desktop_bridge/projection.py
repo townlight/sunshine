@@ -33,6 +33,7 @@ PAGE_DEFAULT = 50
 PAGE_MAX = 100
 SUMMARY_CHARS = 1000
 PREVIEW_CHARS = 1000
+FIELD_CHARS = 500
 TITLE_CHARS = 500
 SNIPPET_CHARS = 500
 CITATION_CHARS = 300
@@ -337,17 +338,17 @@ async def _request_counts(session, request_ids):
 
 def _request_summary(req, counts):
     return {
-        "id": req.desktop_id or f"records-{req.id}",
+        "id": _cut(req.desktop_id or f"records-{req.id}", FIELD_CHARS),
         "request_id": str(req.id),
-        "public_tracking_number": req.public_tracking_number or "",
-        "requester": req.requester_name,
-        "requester_contact": req.requester_contact,
-        "submitted_via": req.submitted_via,
+        "public_tracking_number": _cut(req.public_tracking_number or "", FIELD_CHARS),
+        "requester": _cut(req.requester_name, FIELD_CHARS),
+        "requester_contact": _cut(req.requester_contact, FIELD_CHARS),
+        "submitted_via": _cut(req.submitted_via, FIELD_CHARS),
         "summary": _cut(req.description, SUMMARY_CHARS),
-        "status": req.display_status or req.status.value,
-        "assigned_to": req.assigned_label,
-        "deadline": req.deadline_label,
-        "deadline_basis": req.deadline_basis,
+        "status": _cut(req.display_status or req.status.value, FIELD_CHARS),
+        "assigned_to": _cut(req.assigned_label, FIELD_CHARS),
+        "deadline": _cut(req.deadline_label, FIELD_CHARS),
+        "deadline_basis": _cut(req.deadline_basis, FIELD_CHARS),
         "fee_estimate": _cut(req.fee_estimate_text, PREVIEW_CHARS),
         "created_at_unix_seconds": epoch(req.created_at),
         "deadline_reviewed_at_unix_seconds": epoch(req.deadline_reviewed_at),
@@ -429,6 +430,11 @@ async def records_notification_page(session, *, limit: int = PAGE_DEFAULT, curso
     items = []
     for row in rows:
         item = _notification_item(row, ids)
+        item["id"] = _cut(item["id"], FIELD_CHARS)
+        item["record_id"] = _cut(item["record_id"], FIELD_CHARS)
+        item["audience"] = _cut(item["audience"], FIELD_CHARS)
+        item["channel"] = _cut(item["channel"], FIELD_CHARS)
+        item["status"] = _cut(item["status"], FIELD_CHARS)
         item["subject"] = _cut(item["subject"], TITLE_CHARS)
         item["body"] = _cut(item["body"], PREVIEW_CHARS)
         items.append(item)
@@ -465,6 +471,9 @@ async def records_publication_page(session, *, limit: int = PAGE_DEFAULT, cursor
     items = []
     for row in rows:
         item = _publication_item(row, ids)
+        item["id"] = _cut(item["id"], FIELD_CHARS)
+        item["source_record_id"] = _cut(item["source_record_id"], FIELD_CHARS)
+        item["payload_hash"] = _cut(item["payload_hash"], FIELD_CHARS)
         item["public_payload"] = _cut(item["public_payload"], PREVIEW_CHARS)
         items.append(item)
     return {"items": items, "next_cursor": next_cursor, "total": total}
@@ -492,6 +501,7 @@ async def records_audit_page(session, *, limit: int = PAGE_DEFAULT, cursor: str 
     items = []
     for row in rows:
         item = _audit_item(row)
+        item["action"] = _cut(item["action"], FIELD_CHARS)
         item["summary"] = _cut(item["summary"], SNIPPET_CHARS)
         items.append(item)
     return {"items": items, "next_cursor": next_cursor, "total": total}

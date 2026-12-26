@@ -41,10 +41,18 @@ the page.
 
 - A page has at most 100 items. No list route returns full request detail; detail
   is one call to the view route per opened request.
-- `summary` and `fee_estimate` are cut at 1,000 characters. Notification `subject`
-  at 500 and `body` at 1,000. Publication `public_payload` at 1,000. Audit
-  `summary` at 500. Search `id` and `title` at 500, `snippet` at 500, `citation` at
-  300 and `status` at 200.
+- Every text field in a paged item is cut:
+  - Request summary: `summary` and `fee_estimate` at 1,000 characters; `id`,
+    `public_tracking_number`, `requester`, `requester_contact`, `submitted_via`,
+    `status`, `assigned_to`, `deadline` and `deadline_basis` at 500.
+  - Notifications: `subject` at 500 and `body` at 1,000; `id`, `record_id`,
+    `audience`, `channel` and `status` at 500.
+  - Publications: `public_payload` at 1,000; `id`, `source_record_id` and
+    `payload_hash` at 500.
+  - Audit: `summary` and `action` at 500.
+  - Search: `id`, `title` and `snippet` at 500, `citation` at 300 and `status` at
+    200.
+  - `records-state` is not cut; it keeps returning full values.
 - `total` is an exact `COUNT(*)` over the same filter as the page (for search,
   over the union of the four sections). It runs one count query per call and does
   not grow the answer size.
@@ -72,10 +80,11 @@ needed.
 ## Tests
 
 `backend/tests/test_records_paged_state.py` covers session/domain checks, summary
-fields matching the full view and its counts, newest-first cursoring, search
-across related rows and sections, bad limits/cursors, the old routes' shape, and a
-5,000-request busy fixture (with documents, evidence, copies, timelines,
-messages, notes, decisions, fee lines, public status, artifacts, notifications,
-publications and audit entries) that walks every page and checks each item is
-under 4 KiB, each page under 1 MiB, and search over all four sections stays
-bounded.
+fields matching the full view and its counts, scalar truncation, newest-first
+cursoring, search across related rows and sections, literal `%`/`_` matching,
+blank search text, bad limits/cursors on every list route, the old routes' shape
+(including uncut publication values), and a 5,000-request busy fixture (with
+documents, evidence, copies, timelines, messages, notes, decisions, fee lines,
+public status, artifacts, notifications, publications and audit entries) that
+walks every page and checks each item is under 4 KiB, each page under 1 MiB, and
+search over all four sections stays bounded.
