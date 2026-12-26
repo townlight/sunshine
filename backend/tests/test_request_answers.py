@@ -889,6 +889,7 @@ async def test_an_unreadable_date_is_checked_too(desk):
 
 
 async def test_the_check_of_the_received_date_is_refused(desk):
+    await desk.list_of(POLICE)  # This also sets the time zone of the town to Denver.
     request_id = await _guessed_request(desk)
     before = await everything()
     version = (await stored(request_id)).version
