@@ -270,6 +270,7 @@ def slow(monkeypatch):
         return calculate(*args)
 
     monkeypatch.setattr(piling, "_calculate", wait)
+    monkeypatch.setattr(service, "AT_ONCE", 1)  # An import in steps, as with very many requests.
     yield gate
     gate.set()
 

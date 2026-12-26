@@ -360,8 +360,11 @@ A flood of requests must not stop the work. This counts for the website, the mai
 
 - **Due dates and marks are saved first, a few requests at a time.** The piles are a step of their own. The
   settings row counts how often new requests came in (`piles_wanted`) and what the saved piles know
-  (`piles_done`), so a stop at any place loses nothing. An import that stopped in the piles is finished when a
-  person adds the same import again, or by the next import.
+  (`piles_done`), so a stop at any place loses nothing.
+- **An import into a list with at most 200 open requests (and 100,000 letters in them) is still all or
+  nothing**, in one transaction. So is turning off the local AI. With more, the import works in steps: the
+  requests, their due dates and their own marks are saved together, and the rest comes after that. An import
+  that stopped in the piles is finished when a person adds the same import again, or by the next import.
 - **The piles are calculated without a lock**, in a thread of their own. Then Townlight takes the lock, checks
   the requests again and saves. A request that was answered or changed in the meantime is left out. Older piles
   never take the place of newer ones.

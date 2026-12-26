@@ -33,7 +33,7 @@ from townlight_records.request_pile.importing import (
     save_preview,
 )
 from townlight_records.request_pile.marks import suggest_marks
-from townlight_records.request_pile.piling import piles_are_wanted, rebuild_piles
+from townlight_records.request_pile.piling import PileJob, piles_are_wanted, rebuild_piles
 from townlight_records.request_pile.queries import (
     RULES_PROBLEM,
     PileContext,
@@ -55,6 +55,9 @@ from townlight_records.request_pile.queries import (
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
 
 MARKS_AT_ONCE = 100
+# With at most so many open requests and letters in them, an import is one transaction.
+AT_ONCE = 200
+AT_ONCE_LETTERS = 100_000
 REQUEST_DONE = "This request is already answered or closed."
 RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
 RECEIVED_FUTURE = "The received date cannot be in the future."
@@ -317,6 +320,24 @@ async def _refresh_other_marks(session: AsyncSession, done: set[uuid.UUID]) -> N
         await session.commit()
 
 
+async def _few_open(session: AsyncSession) -> bool:
+    """So few open requests that all the work fits into one short transaction."""
+    count, letters = (await session.execute(
+        select(func.count(), func.coalesce(func.sum(func.length(RecordsRequest.description)), 0))
+        .where(open_condition()))).one()
+    return count <= AT_ONCE and letters <= AT_ONCE_LETTERS
+
+
+async def _suggest_piles(session: AsyncSession, _ctx: PileContext) -> None:
+    """The piles in the transaction of the caller, who holds the pile lock."""
+    job = await PileJob.start(session)
+    try:
+        await job.ready(session)
+        await job.save(session)
+    finally:
+        job.stop()
+
+
 async def ai_status(session: AsyncSession, *, native_role: str) -> dict:
     return ai_store.state_view(
         await ai_store.read_state(session), may_change=native_role == "local-admin")
@@ -349,8 +370,11 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
         view = ai_store.state_view(state, may_change=True)
         if not enabled:
             await piles_are_wanted(session)
-            await session.commit()  # The rules look at the piles again without the lock.
-            await rebuild_piles(session)
+            if await _few_open(session):
+                await _suggest_piles(session, build_context(await get_settings_row(session)))
+            else:
+                await session.commit()  # The rules look at the piles again without the lock.
+                await rebuild_piles(session)
         return view
     return ai_store.state_view(state, may_change=True)
 
@@ -370,10 +394,16 @@ async def add_import_with_suggestions(
         await _recount_due_dates(
             session, ctx, request_ids=result.added, include_no_basis=True
         )
+    few = False
     if result.added:
-        # With the requests at once: "a person must read this" must never come later.
-        await _refresh_marks(session, ctx, result.added)
         await piles_are_wanted(session)
+        few = await _few_open(session)
+        if few:
+            await _refresh_marks(session, ctx)
+            await _suggest_piles(session, ctx)
+        else:
+            # With the requests at once: "a person must read this" must never come later.
+            await _refresh_marks(session, ctx, result.added)
     await _audit(
         session, "request-pile-add-import", resource_type="request_import",
         resource_id=import_id, actor=actor, native_role=native_role,
@@ -381,11 +411,12 @@ async def add_import_with_suggestions(
         new={"state": "added", "counts": result.counts, "added": len(result.added)},
     )
     if result.added:
-        # The requests are in. The rest takes the lock only for a short time. If it stops, the same
-        # call again finishes it.
-        await session.commit()
-        await _refresh_other_marks(session, set(result.added))
-        await rebuild_piles(session)
+        if not few:
+            # The requests are in. The rest takes the lock only for a short time. If it stops, the
+            # same call again finishes it.
+            await session.commit()
+            await _refresh_other_marks(session, set(result.added))
+            await rebuild_piles(session)
         added_ids = list(result.added)
         pile_rows = (await session.execute(
             select(RequestPile, RequestPileMember.request_id)
