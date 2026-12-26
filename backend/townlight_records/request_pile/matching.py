@@ -9,14 +9,15 @@ from __future__ import annotations
 import math
 import re
 from collections import Counter, defaultdict
-from collections.abc import Sequence
-from dataclasses import dataclass, field
+from collections.abc import Iterator, Sequence
+from dataclasses import dataclass, field, fields, replace
 from datetime import date
 from functools import cache
 from itertools import pairwise
 
 from .entities import Found
 from .links import Link, code_kind
+from .steps import step
 from .textbase import (
     asked_index,
     families_index,
@@ -45,6 +46,15 @@ COPY_WORDS = 8
 COPY_OTHER_WORDS = 4
 _OWN = {"my", "our", "mi", "mis", "nuestro", "nuestra"}
 KINDS_OPEN = 0.4
+
+# A flood must not stop the work. Up to these numbers every pair is compared. Above them some pairs
+# are not, and what is not compared gets no pile. It never gets a wrong one.
+MOST_ON_SHELF = 500
+WINDOW = 200
+MOST_PARTNERS = 1_000
+MOST_JOIN_STEPS = 5_000_000
+MOST_LETTERS = 5
+MOST_LONE_COPIES = 20
 
 _OFFICE = frozenset({
     "board", "bureau", "chief", "city", "clerk", "clerks", "commission", "committee", "council",
@@ -91,6 +101,10 @@ class Thing:
     gaps: frozenset[tuple[int, ...]] = frozenset()
     joined: frozenset[tuple[date | None, date | None]] = frozenset()
     events: frozenset[str] = frozenset()
+    # More names than Townlight compares, so only the same text again is the same request.
+    crowded: bool = False
+    # Stands for many letters that differ only in free words. `said` and `extra` are what all share.
+    many: bool = False
 
     @property
     def broad(self) -> bool:
@@ -227,12 +241,15 @@ def weigh(counts: Sequence[Counter[str]]) -> list[dict[str, float]]:
     for item in counts:
         seen.update(item.keys())
     total = len(counts)
-    out: list[dict[str, float]] = []
+    done: dict[int, dict[str, float]] = {}
     for item in counts:
+        if id(item) in done:
+            continue
+        step()
         raw = {word: math.log(1 + total / (1 + seen[word])) for word in item}
         size = math.sqrt(sum(value * value for value in raw.values())) or 1.0
-        out.append({word: value / size for word, value in raw.items()})
-    return out
+        done[id(item)] = {word: value / size for word, value in raw.items()}
+    return [done[id(item)] for item in counts]
 
 
 def word_likeness(left: dict[str, float], right: dict[str, float]) -> float:
@@ -457,7 +474,7 @@ def _same_text(a: Thing, b: Thing) -> bool:
 
     "My file" can be another file each time. Without a date, "the last report" can be another one.
     """
-    return (len(a.words) >= COPY_WORDS and a.words.keys() == b.words.keys()
+    return (not a.many and not b.many and len(a.words) >= COPY_WORDS and a.words.keys() == b.words.keys()
             and any(a.period) and len(a.said ^ b.said) <= COPY_OTHER_WORDS
             # "Truck 12" and "Building A" are other things than "truck 14" and "Building B".
             and all(word.isalpha() and len(word) > 1 for word in a.said ^ b.said)
@@ -542,58 +559,164 @@ def likeness(a: Thing, b: Thing) -> float:
     return words + jaccard if fits else 0.0
 
 
-def _pairs(things: Sequence[Thing]) -> set[tuple[int, int]]:
-    """Only pairs that share a period, a code or all words can join, so only those are compared."""
-    shelves: dict[tuple, list[int]] = defaultdict(list)
+def _shelf_marks(thing: Thing) -> list[tuple]:
+    """Only things that share a period, a code or all words can join, so only those are compared."""
+    if thing.crowded:
+        return []
+    marks: list[tuple] = [("code", code) for code in thing.codes]
+    if len(thing.words) >= COPY_WORDS:
+        marks.append(("text", frozenset(thing.words)))
+    if any(thing.period) or thing.strong:
+        base = ("period", *thing.period)
+        marks += [(*base, "a", v) for v in thing.addresses]
+        marks += [(*base, "a", link.address) for link in thing.links
+                  if link.address not in thing.addresses]
+        marks += [(*base, "n", tok) for name in thing.names for tok in name]
+        marks += [(*base, "p", tok) for name in thing.projects for tok in name]
+        marks += [(*base, "s", v) for v in thing.streets]
+        marks += [(*base, "b", v) for v in thing.boards]
+        if not thing.strong and not thing.weak:
+            marks += [(*base, "f", v) for v in thing.families]
+    return marks
+
+
+def _shelves(things: Sequence[Thing]) -> list[list[int]]:
+    shelves: dict[tuple, dict[int, None]] = defaultdict(dict)
     for index, thing in enumerate(things):
-        marks: list[tuple] = [("code", code) for code in thing.codes]
-        if len(thing.words) >= COPY_WORDS:
-            marks.append(("text", frozenset(thing.words)))
-        if any(thing.period) or thing.strong:
-            base = ("period", *thing.period)
-            marks += [(*base, "a", v) for v in thing.addresses]
-            marks += [(*base, "a", link.address) for link in thing.links
-                      if link.address not in thing.addresses]
-            marks += [(*base, "n", tok) for name in thing.names for tok in name]
-            marks += [(*base, "p", tok) for name in thing.projects for tok in name]
-            marks += [(*base, "s", v) for v in thing.streets]
-            marks += [(*base, "b", v) for v in thing.boards]
-            if not thing.strong and not thing.weak:
-                marks += [(*base, "f", v) for v in thing.families]
-        for mark in marks:
-            shelves[mark].append(index)
-    return {(left, right) for shelf in shelves.values()
-            for pos, left in enumerate(shelf) for right in shelf[pos + 1:]}
+        step()
+        for mark in _shelf_marks(thing):
+            shelves[mark][index] = None
+    return [list(shelf) for shelf in shelves.values() if len(shelf) > 1]
+
+
+def _pairs(things: Sequence[Thing]) -> Iterator[tuple[int, int]]:
+    """Each pair to compare, once. On a shelf with very many, only near neighbours are compared."""
+    partners: list[set[int]] = [set() for _ in things]
+    for shelf in sorted(_shelves(things), key=len):
+        reach = len(shelf)
+        if reach > MOST_ON_SHELF:
+            shelf.sort(key=lambda index: (_order(things[index]), index))
+            reach = WINDOW
+        for pos, one in enumerate(shelf):
+            step()
+            for other in shelf[pos + 1:pos + 1 + reach]:
+                if (other not in partners[one] and len(partners[one]) < MOST_PARTNERS
+                        and len(partners[other]) < MOST_PARTNERS):
+                    partners[one].add(other)
+                    partners[other].add(one)
+                    yield min(one, other), max(one, other)
 
 
 def same_request(a: Thing, b: Thing) -> bool:
     """The rule of a pile for two requests alone: they can join, and nothing speaks against it."""
-    return bool(_pairs((a, b))) and likeness(a, b) > 0
+    return bool(group_same((a, b)))
+
+
+# What two requests are compared on, but the free words.
+_FACTS = tuple(one.name for one in fields(Thing)
+               if one.name not in ("key", "words", "said", "extra", "spelled", "sorts"))
+
+
+def _facts(thing: Thing) -> tuple:
+    return (*(getattr(thing, name) for name in _FACTS), frozenset(thing.sorts.items()))
+
+
+def _order(thing: Thing) -> str:
+    """Requests about the same stand near each other in this order."""
+    return repr([sorted(map(str, values)) for values in (
+        thing.addresses, thing.codes, thing.streets, thing.boards,
+        [sorted(name) for name in thing.names], [sorted(name) for name in thing.projects],
+        thing.topic, thing.families, thing.kinds, thing.lone_names, thing.numbers)])
+
+
+def _copies(things: Sequence[Thing]) -> list[list[int]]:
+    """The places of equal requests together. Equal ones that the rules do not join stay apart."""
+    same: dict[tuple, list[int]] = defaultdict(list)
+    for index, thing in enumerate(things):
+        step()
+        same[(*_facts(thing), thing.said, thing.extra, frozenset(thing.words.items()))].append(index)
+    out = []
+    for group in same.values():
+        if len(group) == 1 or likeness(things[group[0]], things[group[1]]) > 0:
+            out.append(group)
+        else:
+            out += [[index] for index in group[:MOST_LONE_COPIES]]
+    return out
+
+
+def _letters(things: list[Thing], groups: list[list[int]]) -> tuple[list[Thing], list[list[int]]]:
+    """On a shelf with very many: letters with the same facts and other free words together.
+
+    The same facts can never be a conflict, so each one is compared only with the first of them.
+    """
+    full = {index for shelf in _shelves(things) if len(shelf) > MOST_ON_SHELF for index in shelf}
+    if not full:
+        return things, groups
+    first: dict[tuple, list[list[int]]] = defaultdict(list)
+    out: list[list[int]] = []
+    for index, thing in enumerate(things):
+        step()
+        if index not in full or not thing.topic <= thing.said:
+            out.append([index])
+            continue
+        letters = first[_facts(thing)]
+        for letter in letters[:MOST_LETTERS]:
+            if likeness(things[letter[0]], thing) > 0:
+                letter.append(index)
+                break
+        else:
+            letters.append([index])
+            out.append(letters[-1])
+    return [things[letter[0]] if len(letter) == 1 else replace(
+                things[letter[0]], many=True,
+                said=frozenset.intersection(*(things[index].said for index in letter)),
+                extra=frozenset.intersection(*(things[index].extra for index in letter)))
+            for letter in out], [[one for index in letter for one in groups[index]] for letter in out]
 
 
 def group_same(things: Sequence[Thing]) -> list[list[int]]:
-    """Groups of places in `things`. Surest pairs join first; no group holds a conflict."""
-    scores = {pair: value for pair in _pairs(things)
-              if (value := likeness(things[pair[0]], things[pair[1]])) > 0}
-    owner = list(range(len(things)))
+    """Groups of places in `things`. Surest pairs join first; no group holds a conflict.
+
+    Equal requests count as one with the weight of all, so a flood of one letter costs one
+    comparison and gives the same groups.
+    """
+    places = _copies(things)
+    ones, places = _letters([things[group[0]] for group in places], places)
+    weight = [len(group) for group in places]
+    scores: dict[tuple[int, int], float] = {}
+    near: list[list[int]] = [[] for _ in ones]
+    for left, right in _pairs(ones):
+        if (value := likeness(ones[left], ones[right])) > 0:
+            scores[left, right] = value
+            near[left].append(right)
+            near[right].append(left)
+    owner = list(range(len(ones)))
     refused: set[tuple[int, int, int, int]] = set()
-    groups: dict[int, list[int]] = {index: [index] for index in range(len(things))}
-    order = sorted(scores, key=lambda pair: (-scores[pair], things[pair[0]].key,
-                                             things[pair[1]].key))
-    for left, right in order:
+    groups: dict[int, list[int]] = {index: [index] for index in owner}
+    size = dict(enumerate(weight))
+    steps = 0
+    for left, right in sorted(scores, key=lambda pair: (
+            -scores[pair], ones[pair[0]].key, ones[pair[1]].key)):
+        step()
         a, b = owner[left], owner[right]
         if a == b:
             continue
-        try_now = (min(a, b), max(a, b), len(groups[a]), len(groups[b]))
+        try_now = (min(a, b), max(a, b), size[a], size[b])
         if try_now in refused:
             continue
-        size = len(groups[a]) * len(groups[b])
-        if (any(conflict(things[i], things[j]) for i in groups[a] for j in groups[b])
-                or sum((min(i, j), max(i, j)) in scores
-                       for i in groups[a] for j in groups[b]) * 2 < size):
+        few, other = (a, b) if len(groups[a]) <= len(groups[b]) else (b, a)
+        steps += sum(len(near[i]) for i in groups[few]) + len(groups[a]) * len(groups[b])
+        if steps > MOST_JOIN_STEPS:
+            break
+        votes = sum(weight[i] * weight[j] for i in groups[few] for j in near[i]
+                    if owner[j] == other)
+        if votes * 2 < size[a] * size[b] or any(
+                conflict(ones[i], ones[j]) for i in groups[a] for j in groups[b]):
             refused.add(try_now)
             continue
         for index in groups[b]:
             owner[index] = a
         groups[a] += groups.pop(b)
-    return sorted(sorted(group) for group in groups.values() if len(group) > 1)
+        size[a] += size.pop(b)
+    return sorted(sorted(place for index in group for place in places[index])
+                  for one, group in groups.items() if size[one] > 1)

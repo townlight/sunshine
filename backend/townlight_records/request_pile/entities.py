@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from bisect import bisect_left, bisect_right
 from dataclasses import dataclass
 from functools import cache
 
@@ -65,7 +66,9 @@ def project_key(value: str) -> str:
 
 
 def _token_span(tokens: list[tuple[str, int, int]], start: int, end: int) -> set[int]:
-    return {idx for idx, tok in enumerate(tokens) if tok[1] < end and tok[2] > start}
+    """The places of the words from `start` to `end`. The words stand in the order of the text."""
+    first = bisect_right(tokens, start, key=lambda tok: tok[2])
+    return set(range(first, max(first, bisect_left(tokens, end, key=lambda tok: tok[1]))))
 
 
 def extract_cases(masked: str, tokens: list[tuple[str, int, int]],

@@ -5,9 +5,11 @@ from collections import Counter, defaultdict
 from collections.abc import Sequence
 from functools import cache
 
+from .steps import step
 from .textbase import known_vocab, load_json, tokenize
 
 SHORTEST = 5
+LONGEST = 40  # No word of a language is longer, and each letter costs one more try.
 SEEN_OFTEN = 3
 WORD_FORMS = ("ed", "ing", "ly", "er")  # "filed" is a word form, not a slip of "field"
 
@@ -70,23 +72,27 @@ def _repair(word: str, shelves: dict[str, list[str]], used: Counter[str]) -> str
 
 def repair_texts(texts: Sequence[str]) -> list[str]:
     """Texts with slips repaired. A word somebody writes with a capital is a name and stays."""
-    parsed = [tokenize(text) for text in texts]
+    parsed = []
+    for text in texts:
+        step()
+        parsed.append(tokenize(text))
     capital: Counter[str] = Counter()
     used = Counter(tok for tokens in parsed for tok, _start, _end in tokens)
     for text, tokens in zip(texts, parsed, strict=True):
         capital.update({tok for tok, start, _end in tokens if text[start].isupper()})
     vocab = known_vocab()
     names = _shelves({word for word, count in capital.items()
-                      if count >= SEEN_OFTEN and len(word) >= SHORTEST and word.isalpha()
+                      if count >= SEEN_OFTEN and SHORTEST <= len(word) <= LONGEST and word.isalpha()
                       and word not in vocab})
     fixes: dict[str, str | None] = {}
     plain: set[str] = set()
     streets = _street_words()
     out = []
     for text, tokens in zip(texts, parsed, strict=True):
+        step()
         parts, last = [], 0
         for place, (tok, start, end) in enumerate(tokens):
-            if len(tok) < SHORTEST or not tok.isalpha() or tok in vocab or text[start].isupper():
+            if not SHORTEST <= len(tok) <= LONGEST or not tok.isalpha() or tok in vocab or text[start].isupper():
                 continue
             if tok not in fixes:
                 fixes[tok] = None if capital[tok] or tok.endswith(WORD_FORMS) else (

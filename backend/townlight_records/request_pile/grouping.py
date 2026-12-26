@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import calendar
-from collections import defaultdict
+from collections import Counter, defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
 from datetime import date
@@ -33,6 +33,7 @@ from .matching import (
 from .period_forms import month_gaps, single_days
 from .reading import Ask, RequestText, learn_vocabulary, read_ask_with_names
 from .spelling import repair_texts
+from .steps import step
 from .textbase import load_json, phrase_tokens
 
 
@@ -56,6 +57,8 @@ _LABELS = {
     "token": "Same name",
 }
 _STRENGTH = {"address": 6, "case": 5, "name": 5, "street": 4, "project": 3}
+MOST_PROJECTS = 1_000
+MOST_LINKED = 200
 _SMALL = {"of", "the", "and", "de", "del", "la", "las", "los", "y"}
 _UNC = {"correspondence", "information", "minutes"}
 _MONTH_NAMES = ["", "January", "February", "March", "April", "May", "June", "July",
@@ -189,52 +192,64 @@ def _in_order(items: Sequence[RequestText]) -> list[RequestText]:
 
 def _things(ordered: Sequence[RequestText], parsed: Sequence[_Item],
             links: Sequence[Link]) -> list[Thing]:
-    """The same requests, in the form the matcher compares."""
-    skips = []
-    for item in parsed:
+    """The same requests, in the form the matcher compares. The same text is read only once."""
+    places = [(source.text or "", source.received_on) for source in ordered]
+    first = {place: index for index, place in reversed(list(enumerate(places)))}
+    skips, counts = {}, {}
+    for place, index in first.items():
+        step()
+        item = parsed[index]
         skip = {tok for values in (item.addresses, item.streets, item.names, item.projects)
                 for value in values for tok in value.split()}
-        skips.append(skip)
-    counts = [content_words(without_asides(source.text or ""), skip - lone_names(source.text or "", item.town))
-              for source, item, skip in zip(ordered, parsed, skips, strict=True)]
-    words = weigh(counts)
-    return [
-        Thing(
-            key=item.key,
-            period=(item.ask.period_start, item.ask.period_end),
-            addresses=item.addresses,
-            codes=item.cases,
-            names=clean_names(sorted(item.names)),
-            projects=tuple(sig for _key, sig in item.project_sigs if sig),
-            streets=item.streets,
-            boards=item.boards,
-            families=item.families,
-            main=main & item.families,
-            first=first if first in item.families else "",
-            kinds=asked_kinds(plain) or asked_kinds(source.text or ""),
-            sorts=sorts_of(plain, skip),
-            numbers=numbered(source.text or ""),
-            days=frozenset(single_days(source.text or "")),
-            words=weight,
-            spelled=item.ask.case_numbers,
-            lone_names=lone_names(plain, item.town),
-            joined=item.ask.periods_joined,
-            events=event_codes(source.text or "", [(_case_anchor(found.value), found.value)
-                                                   for found in item.ask.case_numbers]),
-            gaps=month_gaps(source.text or ""),
-            listed=listed_kinds(plain),
-            spanish=in_spanish(source.text or ""),
-            topic=topic_words(plain, skip | {tok for board in item.boards
-                                             for tok in phrase_tokens(board)}),
-            said=all_stems(source.text or ""),
-            extra=extra_words(list(count)),
-            links=tuple(link for link in links if link.code in item.cases),
-        )
-        for source, item, weight, skip, count in zip(
-            ordered, parsed, words, skips, counts, strict=True)
-        for plain in [without_asides(source.text or "")]
-        for main, first in [asked_first(plain)]
-    ]
+        skips[place] = skip
+        counts[place] = content_words(
+            without_asides(place[0]), skip - lone_names(place[0], item.town))
+    # Each request counts here, so a word that many copies use weighs little.
+    words = weigh([counts[place] for place in places])
+    done = {}
+    for place, index in first.items():
+        step()
+        done[place] = _thing(place[0], parsed[index], words[index], skips[place], counts[place], links)
+    return [replace(done[place], key=source.key)
+            for source, place in zip(ordered, places, strict=True)]
+
+
+def _thing(text: str, item: _Item, weight: dict[str, float], skip: set[str], count: Counter[str],
+           links: Sequence[Link]) -> Thing:
+    plain = without_asides(text)
+    main, first = asked_first(plain)
+    return Thing(
+        key=item.key,
+        period=(item.ask.period_start, item.ask.period_end),
+        addresses=item.addresses,
+        codes=item.cases,
+        names=clean_names(sorted(item.names)),
+        projects=tuple(sig for _key, sig in item.project_sigs if sig),
+        streets=item.streets,
+        boards=item.boards,
+        families=item.families,
+        main=main & item.families,
+        first=first if first in item.families else "",
+        kinds=asked_kinds(plain) or asked_kinds(text),
+        sorts=sorts_of(plain, skip),
+        numbers=numbered(text),
+        days=frozenset(single_days(text)),
+        words=weight,
+        spelled=item.ask.case_numbers,
+        lone_names=lone_names(plain, item.town),
+        joined=item.ask.periods_joined,
+        events=event_codes(text, [(_case_anchor(found.value), found.value)
+                                  for found in item.ask.case_numbers]),
+        gaps=month_gaps(text),
+        listed=listed_kinds(plain),
+        spanish=in_spanish(text),
+        topic=topic_words(plain, skip | {tok for board in item.boards
+                                         for tok in phrase_tokens(board)}),
+        said=all_stems(text),
+        extra=extra_words(list(count)),
+        links=tuple(link for link in links if link.code in item.cases),
+        crowded=item.ask.crowded,
+    )
 
 
 def _build_items(items: Sequence[RequestText]) -> list[_Item]:
@@ -242,7 +257,12 @@ def _build_items(items: Sequence[RequestText]) -> list[_Item]:
     learned_names, learned_projects, town = learn_vocabulary(ordered)
     result: list[_Item] = []
     street_types = _street_types()
+    same: dict[tuple[str, date | None], _Item] = {}
     for item in ordered:
+        step()
+        if (known := same.get((item.text, item.received_on))) is not None:
+            result.append(replace(known, key=item.key))
+            continue
         ask = read_ask_with_names(item, learned_names, learned_projects, town)
         addresses = {found.value for found in ask.addresses}
         streets: set[str] = set()
@@ -272,6 +292,7 @@ def _build_items(items: Sequence[RequestText]) -> list[_Item]:
             project_sigs=tuple(sigs),
             town=town,
         ))
+        same[item.text, item.received_on] = result[-1]
     return result
 
 
@@ -345,6 +366,7 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
     """One pile. Each reason says only what is true for that request."""
     counts: dict[tuple[str, str], int] = defaultdict(int)
     for item in members:
+        step()
         for value in _named_values(item):
             counts[value] += 1
     order = {kind: place for place, kind in enumerate(_LABELS)}
@@ -358,6 +380,11 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
                if best else _item_records_text(members[0]))
     label = f"{primary}, {words}" if any(period) else primary
     records = [_item_records_text(item) for item in members]
+    same_period, same_records = Counter(periods), Counter(records)
+    different: dict[tuple, Thing] = {}
+    for thing in things:
+        different.setdefault((thing.addresses, thing.codes, thing.days, thing.links), thing)
+    linked = list(different.values())[:MOST_LINKED]
     reasons = {}
     for item, thing, asked in zip(members, things, records, strict=True):
         named = _named_values(item)
@@ -367,16 +394,16 @@ def _same_request_pile(members: list[_Item], things: list[Thing]) -> Pile:
             kind = min(own, key=lambda v: order[v[0]])[0]
             values = sorted({_display(named[value]) for value in own if value[0] == kind})
             parts.append(f"{_LABELS[kind]}: {', '.join(values)}.")
-        if best not in own and (link := _link_text(thing, things)):
+        if best not in own and (link := _link_text(thing, linked)):
             parts.append(link)
         if not parts:
             parts.append("No place or name named." if not named else
                          f"This request names {', '.join(sorted(map(_display, named.values())))}.")
         mine = (item.ask.period_start, item.ask.period_end)
         parts.append("No request here gives dates." if not any(period) else
-                     f"Same period: {words}." if mine == period and periods.count(mine) > 1
+                     f"Same period: {words}." if mine == period and same_period[mine] > 1
                      else f"This request gives {describe_period(*mine)}.")
-        parts.append(f"Same records: {asked}." if records.count(asked) > 1
+        parts.append(f"Same records: {asked}." if same_records[asked] > 1
                      else f"This request asks for: {asked}.")
         reasons[item.key] = " ".join(parts)
     return Pile("same_request", tuple(sorted(reasons)), label[:90], reasons)
@@ -425,7 +452,7 @@ def _subject_pile(kind: str, key: str, members: list[_Item]) -> Pile:
     return Pile("same_subject", keys, display[:90], reasons)
 
 
-def _unit_anchors(unit: _Unit) -> set[tuple[str, str]]:
+def _unit_anchors(unit: _Unit | _Item) -> set[tuple[str, str]]:
     anchors: set[tuple[str, str]] = set()
     anchors.update(("address", key) for key in unit.addresses)
     anchors.update(("case", key) for key in unit.cases)
@@ -448,7 +475,9 @@ def _street_clusters(uidxs: list[int], units: list[_Unit]) -> list[list[int]]:
         for positions in key_groups.values():
             local.union_all(positions)
         keys = sorted(key_groups)
-        for a in range(len(keys)):
+        # With more projects on one street, only the same project joins.
+        for a in range(len(keys) if len(keys) <= MOST_PROJECTS else 0):
+            step()
             rep_a = key_groups[keys[a]][0]
             sigs_a = units[named[rep_a]].project_sigs
             for b in range(a + 1, len(keys)):
@@ -466,7 +495,7 @@ def _street_clusters(uidxs: list[int], units: list[_Unit]) -> list[list[int]]:
                 for uid in roots[0]:
                     group_families.update(units[uid].families)
                 attach = [uid for uid in empty if units[uid].families & group_families]
-                rest = [uid for uid in empty if uid not in set(attach)]
+                rest = [uid for uid in empty if not units[uid].families & group_families]
                 if attach:
                     roots[0] = roots[0] + attach
                 if rest:
@@ -569,6 +598,8 @@ def build_piles(reading: Reading, found: Sequence[Sequence[str]] | None = None) 
         group = in_group.get(index, [index])
         seen.update(group)
         group_items = [parsed[idx] for idx in group]
+        if any(item.ask.crowded for item in group_items):
+            continue  # Its names were not compared, so it gets no pile of the same subject.
         units.append(_Unit(
             idxs=tuple(group),
             families=frozenset().union(*(item.families for item in group_items)),

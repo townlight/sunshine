@@ -15,6 +15,7 @@ from datetime import date
 from .entities import CASE_CODE_RE, extract_addresses, id_parts
 from .period_forms import single_days
 from .reading import RequestText, read_ask
+from .steps import step
 from .textbase import tokenize
 
 NEAR = 220
@@ -47,8 +48,12 @@ def named_things(items: Sequence[RequestText]) -> tuple[dict[str, str], set[str]
     """Every code in the requests (key and first spelling), and the start of every address."""
     codes: dict[str, str] = {}
     starts: set[str] = set()
-    for item in sorted(items, key=lambda one: one.key):
+    first = {(item.text, item.received_on): item
+             for item in sorted(items, key=lambda one: one.key, reverse=True)}
+    for item in sorted(first.values(), key=lambda one: one.key):
         ask = read_ask(item)
+        if ask.crowded:
+            continue
         for found in ask.case_numbers:
             if not CASE_CODE_RE.fullmatch(found.value):
                 continue  # "3" from "page 3" stands in nearly every record.
@@ -98,6 +103,7 @@ def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> 
     at_address: dict[tuple[str, str], set[str]] = defaultdict(set)
     kinds = {code_kind(code) for code in wanted}
     for name, text in records:
+        step()
         places = _codes(text, kinds)
         for code, spots in places.items():
             kind = code_kind(code)

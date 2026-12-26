@@ -1,6 +1,7 @@
 """Read what an open-records request asks for. Text is data, never an instruction."""
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 
@@ -16,10 +17,13 @@ from .entities import (
     extract_records,
     extract_streets,
     id_parts,
-    project_key,
 )
 from .period import extract_period
+from .steps import step
 from .textbase import is_cap, known_vocab, load_json, phrase_tokens, prepare, town_name_tokens
+
+MOST_NAMED = 150
+MOST_WORDS = 600
 
 
 @dataclass(frozen=True)
@@ -53,6 +57,13 @@ class Ask:
     period_kind: str = ""
     periods_joined: frozenset[tuple[date | None, date | None]] = frozenset()
 
+    @property
+    def crowded(self) -> bool:
+        """More names, places and codes than Townlight compares. A shorter list would be wrong: what
+        is left out can be just what keeps two requests apart."""
+        named = (*self.addresses, *self.streets, *self.projects, *self.case_numbers, *self.people)
+        return len(named) > MOST_NAMED or sum(len(found.value.split()) for found in named) > MOST_WORDS
+
 
 def _name_tokens_from_words(words: str) -> tuple[str, ...]:
     return phrase_tokens(words)
@@ -82,38 +93,49 @@ def _name_phrase(tokens: list[tuple[str, int, int]], original: str, run: list[in
     return Found(value, words), tuple(parts)
 
 
-def _seq_index(sequences: dict[tuple[str, ...], str]) -> dict[str, list[tuple[str, ...]]]:
-    index: dict[str, list[tuple[str, ...]]] = {}
-    for seq in sequences:
-        if seq:
-            index.setdefault(seq[0], []).append(seq)
-    for entries in index.values():
-        entries.sort(key=lambda seq: (-len(seq), seq))
-    return index
+class Learned:
+    """Names or projects of the whole set, by their first word and their length.
 
+    Thousands of names can start with the same word. So a text looks once for each length, and
+    never tries one name after the other.
+    """
 
-def _match_sequence(tokens: list[tuple[str, int, int]], i: int, seq: tuple[str, ...],
-                    connectors: set[str]) -> tuple[list[int], int] | None:
-    if i >= len(tokens) or tokens[i][0] != seq[0]:
-        return None
-    matched, j = [i], i
-    for part in seq[1:]:
-        k = j + 1
-        while k < len(tokens) and tokens[k][0] in connectors:
-            k += 1
-        if k >= len(tokens) or tokens[k][0] != part:
+    def __init__(self, sequences: Iterable[tuple[str, ...]]):
+        self._all = frozenset(seq for seq in sequences if seq)
+        lengths: dict[str, set[int]] = {}
+        for seq in self._all:
+            lengths.setdefault(seq[0], set()).add(len(seq))
+        self._lengths = {word: sorted(found, reverse=True) for word, found in lengths.items()}
+
+    def __bool__(self) -> bool:
+        return bool(self._all)
+
+    def longest_at(self, tokens: list[tuple[str, int, int]], i: int,
+                   connectors: set[str]) -> tuple[tuple[str, ...], list[int]] | None:
+        """The longest one that stands here, and its places. Words such as "of" may stand between."""
+        lengths = self._lengths.get(tokens[i][0])
+        if not lengths:
             return None
-        matched.append(k)
-        j = k
-    return matched, j
+        places, k = [i], i + 1
+        while len(places) < lengths[0] and k < len(tokens):
+            if tokens[k][0] not in connectors:
+                places.append(k)
+            k += 1
+        words = tuple(tokens[place][0] for place in places)
+        for length in lengths:
+            step()
+            if length <= len(words) and words[:length] in self._all:
+                return words[:length], places[:length]
+        return None
 
 
 def _parse(
     item: RequestText,
-    learned_names: dict[tuple[str, ...], str] | None = None,
-    learned_projects: dict[tuple[str, ...], str] | None = None,
+    learned_names: Learned | None = None,
+    learned_projects: Learned | None = None,
     town_tokens: frozenset[str] = frozenset(),
 ) -> Ask:
+    step()
     text = item.text or ""
     prep = prepare(text)
     tokens = list(prep.tokens)
@@ -170,40 +192,34 @@ def _parse(
 
     # Learn lowercase names and projects from capitalized ones seen in other requests.
     connectors = set(load_json("common_words.json")["connector_words"])
+    more_projects: list[Found] = []
     project_match_blocked = blocked_core | address_tokens | board_tokens
-    for mapping, kind in ((learned_names, "name"), (learned_projects, "project")):
-        if not mapping:
+    for learned, kind in ((learned_names, "name"), (learned_projects, "project")):
+        if not learned:
             continue
-        index = _seq_index(mapping)
         block = name_blocked if kind == "name" else project_match_blocked
         i = 0
         while i < len(tokens):
-            entries = index.get(tokens[i][0])
-            advanced = False
-            if entries and i not in block:
-                for seq in entries:
-                    hit = _match_sequence(tokens, i, seq, connectors)
-                    if hit is None:
-                        continue
-                    indices, last = hit
-                    advanced = True
-                    if not all(part in town for part in seq):
-                        words = original[tokens[indices[0]][1]:tokens[last][2]]
-                        if kind == "name":
-                            key = " ".join(sorted(seq))
-                            add_ident(key, words)
-                            people_map.setdefault(" ".join(seq), Found(" ".join(seq), words))
-                        else:
-                            projects = projects + (Found(" ".join(seq), words),)
-                        for idx in indices:
-                            tok = tokens[idx][0]
-                            if (tok.isalpha() and len(tok) >= 2 and tok not in known_vocab()
-                                    and tok not in town):
-                                add_ident(tok, original[tokens[idx][1]:tokens[idx][2]])
-                    i = last + 1
-                    break
-            if not advanced:
+            hit = None if i in block else learned.longest_at(tokens, i, connectors)
+            if hit is None:
                 i += 1
+                continue
+            seq, indices = hit
+            last = indices[-1]
+            if not all(part in town for part in seq):
+                words = original[tokens[indices[0]][1]:tokens[last][2]]
+                if kind == "name":
+                    key = " ".join(sorted(seq))
+                    add_ident(key, words)
+                    people_map.setdefault(" ".join(seq), Found(" ".join(seq), words))
+                else:
+                    more_projects.append(Found(" ".join(seq), words))
+                for idx in indices:
+                    tok = tokens[idx][0]
+                    if (tok.isalpha() and len(tok) >= 2 and tok not in known_vocab()
+                            and tok not in town):
+                        add_ident(tok, original[tokens[idx][1]:tokens[idx][2]])
+            i = last + 1
 
     for idx, tok in enumerate(tokens):
         word = tok[0]
@@ -222,7 +238,7 @@ def _parse(
             add_ident(word, original[tok[1]:tok[2]])
 
     people = tuple(sorted(people_map.values(), key=lambda f: (f.value, f.words)))
-    project_map: dict[str, Found] = {f.value: f for f in projects}
+    project_map: dict[str, Found] = {f.value: f for f in (*projects, *more_projects)}
     projects = tuple(sorted(project_map.values(), key=lambda f: (f.value, f.words)))
     identifiers = tuple(sorted((Found(value, words) for value, words in ident.items()),
                                key=lambda f: (f.value, f.words)))
@@ -252,29 +268,27 @@ def read_ask(item: RequestText) -> Ask:
 
 def read_ask_with_names(
     item: RequestText,
-    learned_names: dict[tuple[str, ...], str] | None = None,
-    learned_projects: dict[tuple[str, ...], str] | None = None,
+    learned_names: Learned | None = None,
+    learned_projects: Learned | None = None,
     town_tokens: frozenset[str] = frozenset(),
 ) -> Ask:
     """Read one request using names learned from the whole set."""
     return _parse(item, learned_names, learned_projects, town_tokens)
 
 
-def learn_vocabulary(items) -> tuple[dict[tuple[str, ...], str], dict[tuple[str, ...], str],
-                                     frozenset[str]]:
-    """Collect capitalized names, projects and the town's own name from a set of requests."""
-    names: dict[tuple[str, ...], str] = {}
-    projects: dict[tuple[str, ...], str] = {}
+def learn_vocabulary(items) -> tuple[Learned, Learned, frozenset[str]]:
+    """Collect capitalized names, projects and the town's own name from a set of requests.
+
+    The same text counts once. A crowded text teaches nothing.
+    """
+    names: set[tuple[str, ...]] = set()
+    projects: set[tuple[str, ...]] = set()
     town: set[str] = set()
-    for item in items:
-        town.update(town_name_tokens(item.text or ""))
-        ask = _parse(item)
-        for found in ask.people:
-            seq = _name_tokens_from_words(found.value)
-            if seq:
-                names[seq] = " ".join(sorted(seq))
-        for found in ask.projects:
-            seq = _name_tokens_from_words(found.value)
-            if seq:
-                projects[seq] = project_key(found.value)
-    return names, projects, frozenset(town)
+    for text, received_on in dict.fromkeys((item.text or "", item.received_on) for item in items):
+        town.update(town_name_tokens(text))
+        ask = _parse(RequestText("", text, received_on))
+        if ask.crowded:
+            continue
+        names.update(_name_tokens_from_words(found.value) for found in ask.people)
+        projects.update(_name_tokens_from_words(found.value) for found in ask.projects)
+    return Learned(names), Learned(projects), frozenset(town)
