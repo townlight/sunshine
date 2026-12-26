@@ -248,6 +248,8 @@ async def record_exemption_note(session, req, actor, *, note):
 
 
 async def record_exemption_decision(session, req, actor, *, source, kind, finding, decision, basis, reviewer):
+    from townlight_records.requests import reuse
+    kept = await reuse.kept_back(session, req.id)
     session.add(RequestExemptionDecision(
         request_id=req.id, position=await next_position(session, RequestExemptionDecision, req.id),
         source=source, kind=kind, finding=finding, decision=decision, basis=basis,
@@ -261,7 +263,15 @@ async def record_exemption_decision(session, req, actor, *, source, kind, findin
         public_label="Release review updated", public_summary="Staff recorded release, redaction, or exemption review progress.",
         audit_note=f"Recorded {decision} exemption decision for {source} under {basis}.",
     )
-    return "Structured exemption decision saved with source evidence."
+    saved = ["Structured exemption decision saved with source evidence."]
+    now = await reuse.kept_back(session, req.id)
+    if now.keys() != kept.keys():
+        saved += [why for copy_id, why in now.items() if copy_id not in kept]
+        if req.approved_at is not None:
+            # The approval was for other copies.
+            req.approved_at = req.approved_response_sha256 = None
+            saved.append("Approve the answer again, because other copies go out now.")
+    return " ".join(saved)
 
 
 async def estimate_fee(session, req, actor, *, estimate):

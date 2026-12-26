@@ -500,6 +500,7 @@ async def test_an_import_goes_on_until_no_pile_waits(native_api, slow, monkeypat
     result = await _add(await _preview("Ada", "Ben", "Cy"))
     assert len(calls) == 2 and not await _waits()
     assert result["piles"] == 1 and service.PILES_WAIT not in result["message"]
+    assert result["piles_wait"] is False
 
 
 async def test_after_the_last_try_the_clerk_hears_that_the_piles_wait(
@@ -510,9 +511,11 @@ async def test_after_the_last_try_the_clerk_hears_that_the_piles_wait(
     result = await _add(preview)
     assert len(calls) == 5 and await _waits()
     assert result["message"].endswith(service.PILES_WAIT)
+    assert result["piles_wait"] is True
     # The sentence is true: the same import again finishes them.
     result = await _add(preview)
     assert not await _waits() and service.PILES_WAIT not in result["message"]
+    assert result["piles_wait"] is False
 
 
 async def _turn(enabled):
@@ -531,7 +534,9 @@ async def test_ai_off_says_when_piles_wait_and_a_second_off_finishes_them(
         lambda n=n: _touch("Ada Quill", f"{ALDER} Garden {_word(n)}.") for n in range(5)))
     view = await _turn(False)
     assert (view["enabled"], view["message"]) == (False, service.PILES_WAIT_AI) and await _waits()
-    assert (await _turn(False))["message"] == "" and not await _waits()
+    assert view["piles_wait"] is True
+    view = await _turn(False)
+    assert (view["message"], view["piles_wait"]) == ("", False) and not await _waits()
 
 
 @pytest.mark.parametrize("what", ["ai", "import"])

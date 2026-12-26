@@ -36,7 +36,7 @@ from townlight_records.desktop_bridge.website_router import router as website_ro
 from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.user import User
-from townlight_records.requests import artifacts, files, native_public, service, workflow
+from townlight_records.requests import artifacts, files, native_public, reuse, service, workflow
 from townlight_records.requests.workflow import RecordsActor
 
 router = APIRouter(prefix="/desktop/v1", tags=["native-desktop"])
@@ -196,7 +196,7 @@ async def file_operation(session, req, actor, role, action, data, profile_root, 
         return result
     except ValueError as error:
         await session.rollback()
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 async def native_records_user(
@@ -486,7 +486,7 @@ async def prepare_native_artifact(
         return result
     except ValueError as error:
         await session.rollback()
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 @router.post("/requests/{request_id}/artifacts/{artifact_id}/complete", response_model=RecordsOperationRead)
@@ -505,7 +505,7 @@ async def complete_native_artifact(
         return result
     except ValueError as error:
         await session.rollback()
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 @router.post("/requests", response_model=NativeRequestRead, status_code=201)
@@ -580,7 +580,7 @@ async def native_draft_context(
             prompt += f"{label}: {artifacts.rows_text(rows)}\n"
         return {"prompt": prompt, "previous_response_sha256": artifacts.text_hash(req.response_draft or "")}
     except ValueError as error:
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 @router.post("/requests/{request_id}/generated-draft", response_model=RecordsOperationRead)
@@ -610,7 +610,7 @@ async def native_generated_draft(
         return result
     except ValueError as error:
         await session.rollback()
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 @router.post("/requests/{request_id}/actions", response_model=RecordsOperationRead)
@@ -635,7 +635,7 @@ async def native_request_operation(
         message = await apply_command(session, req, RecordsActor(actor, request.state.native_role), command)
     except ValueError as error:
         await session.rollback()
-        raise HTTPException(400, str(error)) from None
+        raise reuse.http_error(400, error) from None
     # Build the typed result before commit: a bad projection must not commit a
     # mutation and then masquerade as a safe-to-repeat validation failure.
     view = await request_view(session, req)

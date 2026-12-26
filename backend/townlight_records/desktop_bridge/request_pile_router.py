@@ -33,7 +33,7 @@ from townlight_records.request_pile.schemas import (
     SettingsIn,
     WebsiteIn,
 )
-from townlight_records.requests import private_page
+from townlight_records.requests import private_page, reuse
 
 router = APIRouter(prefix="/request-pile", tags=["request-pile"])
 
@@ -72,7 +72,7 @@ async def _commit_call(session: AsyncSession, awaitable):
         raise HTTPException(413, str(error)) from None
     except (ValueError, TypeError) as error:
         await session.rollback()
-        raise HTTPException(422, str(error)) from None
+        raise reuse.http_error(422, error) from None
 
 
 @router.get("/settings")
@@ -201,7 +201,7 @@ async def post_mailbox_import(
         raise HTTPException(413, str(error)) from None
     except (ValueError, TypeError) as error:
         await session.rollback()
-        raise HTTPException(422, str(error)) from None
+        raise reuse.http_error(422, error) from None
 
 
 @router.get("/imports/{import_id}")

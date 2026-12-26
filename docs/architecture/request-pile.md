@@ -301,34 +301,55 @@ file route and the closing all use it. All of this must be true:
 - the file is not a note in place of a file, and a "redacted" copy is not the same file as the original;
 - the file is not the original of a document that has, or had, a blacked-out copy in any request. A copy that
   is marked as blacked out, but has the same bytes as its own document, does not count here;
-- it is not the original of its own document, when a decision to black out parts or to keep something back
-  counts for that document. See "When a decision speaks against the original".
+- no decision to black out parts or to keep something back counts for this file in its own request. See
+  "May this copy leave?";
+- no such decision counts for the same file in any other request either. A later `release` for that document in
+  that other request frees the file again. **This rule is for offers only.** A request that already holds the
+  copy keeps it, and its private page does not change: that requester has the file already.
 
 If one is missing, the copy is not in the offers: no title, name, number, hash or reason. Only the count
 `looked_at` can include its request, because the search counts each request that has the answer `anyone`
 for a copy, before the full check. An attach
 gets the same sentence for every such copy and for a number that does not exist.
 
-### When a decision speaks against the original
+### May this copy leave?
 
-This counts for the offers, for the private page, and for a request that is still open. It looks only at a copy
-that is the same file as its original.
+One function answers this: `may_leave` in `requests/reuse.py`. Approve, export, package, closing, the private page
+and the offers all use it.
+
+**The rule goes by the file, not by the title.** A decision against a document counts for the same bytes at every
+place of that request: under a second title, or when the original of one document was attached by mistake as the
+copy of another one. A copy with other bytes, such as a blacked-out copy, is not touched.
 
 - A decision names its document in free words. Townlight is sure only when these words are exactly the title or
-  the citation of one document (capitals and signs do not count). **Otherwise the decision counts for every
-  document of the request**, also when it was about a paper that is not in the list.
-- The decisions `redact` (black out parts) and `exempt` (keep it back) both stop the original.
-- **A later decision for the same document, or with the same words, takes the place of the earlier one.** So a
-  clerk can repair a mistake with a new decision `release`. The list and the audit log keep both.
-- A later `release` with exactly the title of one document also answers the unsure decisions before it, for this
-  one document.
+  the citation of one document, or the name that Townlight showed for it (capitals and signs do not count).
+  **Otherwise the decision counts for every document of the request**, also when it was about a paper that is not
+  in the list.
+- `redact` (black out parts), and an unsure `exempt`, stop the whole request while it is open. `before_close` says
+  it, and nobody can approve, export, package or mark it as answered. The clerk attaches a copy without the
+  private parts, or saves a new decision.
+- **`exempt` that names exactly one document keeps that document back whole.** Its file is then left out, and the
+  rest of the answer can go. The letter does not list it, the package says "kept back, not in this answer", and it
+  is not on the private page and not in the offers. The clerk reads this in the answer view, after saving the
+  decision, and after each export. When the approval covered that file, the approval goes away, and a person must
+  approve again. An export or a package from before does not count any more.
+- **A later decision for the same document, or with the same words, takes the place of the earlier one.** The list
+  and the audit log keep both.
+- A later `release` that names exactly one document also answers all unsure decisions before it, for this one
+  document, also in the check of the package. Another title of the same file needs its own `release`.
 - When the words are the title of more than one document, a later `release` takes nothing back, because it can be
-  about another one.
-- While the request is open, `before_close` says it, and the request cannot be approved, exported, packaged or
-  marked as answered. The clerk attaches a copy without the private parts, or saves the new decision.
+  about another one. The sentence for the clerk then has a name that works, such as "Plan (attached document 2)".
+  A title over 200 characters gets such a short name too.
+- **A reused copy follows the same rule in its new request.** Attaching an offer saves a decision by itself. That
+  one speaks for the copy, also when it says "redact", because the first request blacked it out. Each later
+  decision against that document stops the copy, also a blacked-out one.
 
 An original that has a blacked-out copy in *another* request does not stop an open request. It never goes on
 the private page and is never offered.
+
+**Known limits.** A copy with other bytes still goes out when its document is kept back whole: Townlight cannot
+see what is in it. When somebody attaches a cleared blacked-out copy as a document in another request and blacks out
+more there, that copy goes out of the offers.
 
 ### How an earlier answer is found
 
@@ -391,7 +412,7 @@ A flood of requests must not stop the work. This counts for the website, the mai
   requests, their due dates and their own marks are saved together, and the rest comes after that. An import
   that stopped in the piles is finished when a person adds the same import again, or by the next import.
 - **When requests change again and again during the work**, an import and turning off the local AI try up to five
-  times. If piles still wait after that, the answer says so in `message`.
+  times. If piles still wait after that, the answer says so in `message`, and `piles_wait` is true.
 - The lock of the audit log is taken last, after the piles. Every other change in Townlight needs this lock.
 - One text that Townlight cannot read stops nothing. It gets no suggestion, and the log names the number of the
   request in the database and the kind of the fault, without the words. This is not true for the local AI: there
@@ -423,6 +444,11 @@ A flood of requests must not stop the work. This counts for the website, the mai
   Townlight does not look in the town's records which code belongs to which address. For one code in one part it
   reads the first five places.
 - Spelling slips are repaired only in words of 5 to 40 letters.
+
+Two older gaps are known and stay for now. A template word that all letters share, such as "Newsletter", can still
+join two subjects. And a text that Townlight cannot read is not left out while it learns which names belong
+together (`learn_links` in `piling.py`); no text is known that makes this step fail. A suggested pile always needs a
+person.
 
 **With the local AI on** the rules and their limits stay for new requests, until the AI has read them. The AI
 has its own limits:

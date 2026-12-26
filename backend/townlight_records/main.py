@@ -14,6 +14,7 @@ from townlight_records.auth import auth_router, register_router, users_router
 from townlight_records.config import APP_VERSION, settings
 from townlight_records.database import engine
 from townlight_records.models.user import User, UserRole
+from townlight_records.requests.reuse import RefusedDocument
 from townlight_records.schemas.user import AdminUserCreate
 
 
@@ -155,6 +156,11 @@ def create_app(
                 content={"detail": "The information sent was not valid. Check each field and try again."},
             )
         return await request_validation_exception_handler(request, exc)
+
+    @app.exception_handler(RefusedDocument)
+    async def refused_document(_request: Request, exc: RefusedDocument):
+        return JSONResponse(status_code=exc.status_code,
+                            content={"detail": exc.detail, "document": exc.document})
 
     app.add_middleware(
         CORSMiddleware,

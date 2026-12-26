@@ -398,12 +398,12 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
             resource_id=state.id, actor=actor, native_role=native_role, old=old,
             new={"enabled": enabled, "models": [model.name for model in MODELS]},
         )
-    view = {**ai_store.state_view(state, may_change=True), "message": ""}
+    view = {**ai_store.state_view(state, may_change=True), "message": "", "piles_wait": False}
     if again and not few:
         await session.commit()  # The rules look at the piles again without the lock.
         await rebuild_piles(session)
     if again and await piles_wait(session):
-        view["message"] = PILES_WAIT_AI
+        view.update(message=PILES_WAIT_AI, piles_wait=True)
     return view
 
 
@@ -420,7 +420,7 @@ async def add_import_with_suggestions(
     ctx = build_context(settings)
     piles: list[dict] = []
     marks: list[dict] = []
-    message = ""
+    message, waits = "", False
     if not ctx.problem and ctx.rule is not None:
         await _recount_due_dates(
             session, ctx, request_ids=result.added, include_no_basis=True
@@ -488,7 +488,8 @@ async def add_import_with_suggestions(
             message = "No law rule is chosen yet, so no due date was counted. Choose a law in settings."
         else:
             message = "Due dates were counted and suggestions were refreshed."
-        if await piles_wait(session):
+        waits = await piles_wait(session)
+        if waits:
             message = f"{message} {PILES_WAIT}"
     else:
         message = "No new requests were added."
@@ -500,6 +501,7 @@ async def add_import_with_suggestions(
         "piles": len(piles),
         "marks": len(marks),
         "message": message,
+        "piles_wait": waits,
     }
 
 

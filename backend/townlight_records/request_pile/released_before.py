@@ -154,7 +154,8 @@ async def _own_copy(session, req, title: str, copy: RequestReleaseCopy) -> dict:
     by_hand = first and req.fulfilled_at is None and bool(
         await reuse.withdrawn_files(session, req, [copy]))
     warned = first and reuse.may_be_about_requester(req, title, copy.file_name)
-    release = None if first else await reuse.verified_release(session, copy.id, for_request=req)
+    release = None if first else await reuse.verified_release(
+        session, copy.id, for_request=req, held=True)
     return {
         "copy_id": str(copy.id), "title": title, "file_name": copy.file_name,
         "size_bytes": copy.size_bytes, "sha256": copy.sha256, "status": copy.status,
@@ -624,14 +625,16 @@ async def open_copy(
     asked = await session.get(RequestReleaseCopy, copy_id)
     holder = (await session.get(RecordsRequest, asked.request_id)
               if asked is not None and asked.reused_from_id is not None else None)
-    release = await reuse.verified_release(session, copy_id, for_request=holder)
+    held = holder is not None
+    release = await reuse.verified_release(session, copy_id, for_request=holder, held=held)
     if release is None:
         # The same words for a copy that nobody may have and for a number that no copy has.
         raise NotFoundError(NO_COPY)
     stream = await asyncio.to_thread(_open_released_file, profile_root, release.copy)
     try:
         # The reading can take long, so it runs without a lock. Then every rule is checked again.
-        if await reuse.verified_release(session, copy_id, for_request=holder, lock=True) is None:
+        if await reuse.verified_release(
+                session, copy_id, for_request=holder, lock=True, held=held) is None:
             raise NotFoundError(NO_COPY)
         await _audit(session, "release-copy-saved", release.request.id, actor, native_role,
                      "Saved a released copy.", copy_id=str(release.copy.id),
