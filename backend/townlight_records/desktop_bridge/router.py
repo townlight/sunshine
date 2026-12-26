@@ -3,7 +3,7 @@
 import uuid
 from datetime import UTC, date, datetime, time
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.ext.asyncio import AsyncSession
 from starlette.concurrency import run_in_threadpool
@@ -11,7 +11,15 @@ from starlette.concurrency import run_in_threadpool
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.desktop_session import validate_native_public_proof
 from townlight_records.database import get_async_session
-from townlight_records.desktop_bridge.projection import records_state, request_view
+from townlight_records.desktop_bridge.projection import (
+    records_audit_page,
+    records_notification_page,
+    records_publication_page,
+    records_request_page,
+    records_search_page,
+    records_state,
+    request_view,
+)
 from townlight_records.desktop_bridge.records import apply_command
 from townlight_records.desktop_bridge.request_pile_router import router as request_pile_router
 from townlight_records.desktop_bridge.schemas import (
@@ -25,8 +33,13 @@ from townlight_records.desktop_bridge.schemas import (
     PublicIntake,
     PublicLookup,
     PublicMessage,
+    RecordsAuditPage,
     RecordsCommand,
+    RecordsNotificationPage,
     RecordsOperationRead,
+    RecordsPublicationPage,
+    RecordsRequestPage,
+    RecordsSearchPage,
     RecordsStateRead,
     RecordsView,
     StaffRecordsIntake,
@@ -360,6 +373,90 @@ async def get_native_records_state(
 ):
     # Same native capability boundary as individual readback; no JSON merge.
     return await records_state(session)
+
+
+@router.get("/records-requests", response_model=RecordsRequestPage)
+async def get_records_request_page(
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=1000),
+    q: str | None = Query(default=None, max_length=200),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    """Paged request summaries, newest first, with optional server-side search."""
+    try:
+        return await records_request_page(session, limit=limit, cursor=cursor, q=q)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/records-requests/{request_id}/view", response_model=RecordsView)
+async def get_records_request_view(
+    request_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    """Detail on demand for one request; same view as /requests/{request_id}/view."""
+    req = await session.get(RecordsRequest, request_id)
+    if req is None:
+        raise HTTPException(404, "Records request not found.")
+    return await request_view(session, req)
+
+
+@router.get("/records-notifications", response_model=RecordsNotificationPage)
+async def get_records_notification_page(
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=1000),
+    q: str | None = Query(default=None, max_length=200),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    try:
+        return await records_notification_page(session, limit=limit, cursor=cursor, q=q)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/records-publications", response_model=RecordsPublicationPage)
+async def get_records_publication_page(
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=1000),
+    q: str | None = Query(default=None, max_length=200),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    try:
+        return await records_publication_page(session, limit=limit, cursor=cursor, q=q)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/records-audit", response_model=RecordsAuditPage)
+async def get_records_audit_page(
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=1000),
+    q: str | None = Query(default=None, max_length=200),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    try:
+        return await records_audit_page(session, limit=limit, cursor=cursor, q=q)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
+
+
+@router.get("/records-search", response_model=RecordsSearchPage)
+async def get_records_search_page(
+    q: str = Query(min_length=1, max_length=200),
+    limit: int = Query(50, ge=1, le=100),
+    cursor: str | None = Query(default=None, max_length=1000),
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(native_records_user),
+):
+    try:
+        return await records_search_page(session, limit=limit, cursor=cursor, q=q)
+    except ValueError as error:
+        raise HTTPException(422, str(error)) from None
 
 
 @router.post("/meetings-sources/search")
