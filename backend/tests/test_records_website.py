@@ -1387,8 +1387,13 @@ async def test_the_lock_is_free_and_files_go_out_while_the_piles_are_calculated(
     _answered, token, file = await town.with_page()
     same = {(await town.send("Please send the budget for 7 Oak Road for 2020."))[0]
             for _ in range(3)}
-    assert await town.run(website.sort_new_requests) > 0
-    assert slow.steps and await lock_is_free() and await piles_of() == []
+    website.SORT_SECONDS = 1.5  # The fixture puts it back.
+    task = asyncio.create_task(town.run(website.sort_new_requests))
+    while not slow.steps:
+        await asyncio.sleep(0.02)
+    # In the middle of the call, not only after it.
+    assert await lock_is_free() and not task.done()
+    assert await task > 0 and await piles_of() == []
     # The first sending of a file takes the pile lock too.
     assert (await asyncio.wait_for(town.part(token, file), 5))["part"] == 1
     slow.set()
