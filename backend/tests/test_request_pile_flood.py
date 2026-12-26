@@ -2,8 +2,11 @@
 from __future__ import annotations
 
 import asyncio
+import itertools
+import logging
 import random
 import threading
+import time
 from datetime import date
 
 import pytest
@@ -13,6 +16,7 @@ from tests.conftest import test_session_maker as session_factory
 from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
 from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
 from tests.test_request_pile_safety import _actor, _csv
+from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.request_pile import RequestPile, RequestPileMember
 from townlight_records.request_pile import importing, matching, piling, service, steps
@@ -20,8 +24,8 @@ from townlight_records.request_pile.grouping import Pile, read_requests, suggest
 from townlight_records.request_pile.queries import get_settings_row
 from townlight_records.request_pile.reading import RequestText, read_ask
 
+from . import request_pile_reference as reference
 from . import test_request_pile_matching as pairs
-from .request_pile_reference import group_same as group_every_pair
 from .test_request_pile_grouping import invented_requests
 
 DAY = date(2026, 12, 1)
@@ -107,6 +111,52 @@ def test_a_person_in_a_big_shelf_never_joins_the_wrong_pile():
     assert groups == [tuple(f"{n:06d}" for n in range(600))]
 
 
+def _shelf_piles(texts):
+    """The piles as sets of places, and the things that were compared."""
+    items = _items(texts)
+    return [{int(key) for key in pile.member_keys} for pile in suggest_piles(items)
+            if pile.relation == "same_request"], read_requests(items).things
+
+
+GREETING = ("Please send the town budget, contracts and all invoices for 2024. "
+            "Greetings from {}.")
+
+
+def test_two_subjects_on_a_crowded_shelf_stay_two_piles():
+    """One letter with both words comes first. It must not hold the two subjects together."""
+    piles, things = _shelf_piles([GREETING.format("badgers and herons")] + [
+        GREETING.format(f"{'badgers' if n % 2 else 'herons'} and {_word(n)}orn")
+        for n in range(599)])
+    assert len(matching._shelves(things)[0]) == 600 > matching.MOST_ON_SHELF
+    pile, = piles
+    assert pile == {0, *range(1, 600, 2)}
+    assert "heron" in frozenset.intersection(*(things[place].extra for place in pile))
+
+
+def test_no_free_word_in_common_is_never_a_bundle(monkeypatch):
+    """Three words in a ring: each two letters share one, and no word is in all three."""
+    things = read_requests(_items(GREETING.format(words) for words in (
+        "badgers and herons", "herons and otters", "otters and badgers"))).things
+    assert all(matching.likeness(*two) > 0 for two in itertools.combinations(things, 2))
+    monkeypatch.setattr(matching, "MOST_ON_SHELF", 2)
+    ones, groups = matching._letters(things, [[0], [1], [2]])
+    assert groups == [[0, 1], [2]] and [one.extra for one in ones] == [
+        {"heron"}, {"otter", "badger"}]
+
+
+def test_a_crowded_shelf_gives_the_piles_of_every_pair():
+    """650 letters on one shelf. The old rules look at each pair and know no crowded shelf."""
+    chance = random.Random(3)
+    texts = [GREETING.format(" and ".join(
+        chance.sample(("badgers", "herons", "otters", "foxes"), chance.choice((1, 1, 2, 3)))
+        + ([f"{_word(n)}orn"] if chance.random() < 0.6 else []))) for n in range(650)]
+    piles, things = _shelf_piles(texts)
+    assert len(matching._shelves(things)[0]) == 650 > matching.MOST_ON_SHELF
+    assert sorted(map(len, piles)) == [51, 79, 297]
+    assert sorted(map(sorted, piles)) == sorted(
+        sorted(group) for group in reference.group_same(things) if len(group) > 1)
+
+
 def _names(count: int, start: int = 0) -> str:
     return " ".join(f"Zorv Q{_word(start + n)}x." for n in range(count))
 
@@ -167,7 +217,7 @@ def test_equal_requests_as_one_give_the_groups_of_every_pair():
         chance.shuffle(many)
         things = read_requests([RequestText(f"{place:04d}", item.text, item.received_on)
                                 for place, item in enumerate(many)]).things
-        assert matching.group_same(things) == group_every_pair(things)
+        assert matching.group_same(things) == reference.group_same(things)
 
 
 # --- rest, go on, stop ----------------------------------------------------------------------------
@@ -246,6 +296,49 @@ async def test_the_flag_is_looked_at_all_the_time():
 async def test_an_error_in_the_thread_comes_out():
     with pytest.raises(ZeroDivisionError):
         await steps.run(lambda: 1 // 0)
+
+
+@pytest.mark.parametrize("change", ["go_on", "stop"])
+async def test_a_change_in_the_middle_of_a_look_is_not_lost(monkeypatch, change):
+    """The time runs out, and in the same moment somebody asks again or stops the calculation."""
+    changed, others = threading.Event(), []
+
+    class Clock:
+        @staticmethod
+        def monotonic():
+            if threading.current_thread().name == "request-pile-work" and not changed.is_set():
+                changed.set()
+                other = threading.Thread(target=getattr(work, change), daemon=True)
+                other.start()
+                others.append(other)
+                other.join(0.1)  # With the lock it waits for the end of this look.
+                return late
+            return real()
+
+    real = time.monotonic
+    ready = threading.Event()
+
+    def calculate():
+        ready.wait(5)
+        steps.step()
+        return "done"
+
+    work = steps.Work(calculate, lease=1_000)
+    late = real() + 1_500
+    monkeypatch.setattr(steps, "time", Clock)
+    ready.set()
+    for _wait in range(100):
+        if not work._thread.is_alive():
+            break
+        await asyncio.sleep(0.02)
+    alive = work._thread.is_alive()
+    work.stop()
+    assert changed.is_set() and not alive
+    if change == "stop":
+        with pytest.raises(steps.Stopped):
+            work.result()
+    else:
+        assert work.result() == "done"
 
 
 
@@ -361,3 +454,117 @@ async def test_a_dismissed_flood_stays_apart_without_a_look_at_each_pair(native_
             .where(RequestPile.state == "suggested", RequestPile.relation == "same_request"))).all()
         # The two new ones and one of the old ones: two of the old ones never come together again.
         assert len(suggested) == 3
+
+
+# --- piles that wait, and texts that nobody can read ------------------------------------------------
+
+
+async def _waits():
+    async with session_factory() as session:
+        return await piling.piles_wait(session)
+
+
+async def _touch(name, words):
+    async with session_factory() as session:
+        await session.execute(text(
+            "UPDATE records_requests SET description = :words WHERE requester_name = :name"),
+            {"words": words, "name": name})
+        await session.commit()
+
+
+def _during(monkeypatch, *changes):
+    """Something changes during the first calculations. Gives the list of the calculations."""
+    left, calls, ready = list(changes), [], piling.PileJob.ready
+
+    async def meanwhile(self, session, *args):
+        result = await ready(self, session, *args)
+        calls.append(1)
+        if left:
+            await left.pop(0)()
+        return result
+
+    monkeypatch.setattr(piling.PileJob, "ready", meanwhile)
+    return calls
+
+
+async def test_an_import_goes_on_until_no_pile_waits(native_api, slow, monkeypatch):
+    calls = _during(monkeypatch, lambda: _touch("Ada Quill", ALDER + " Thank you."))
+    result = await _add(await _preview("Ada", "Ben", "Cy"))
+    assert len(calls) == 2 and not await _waits()
+    assert result["piles"] == 1 and service.PILES_WAIT not in result["message"]
+
+
+async def test_after_the_last_try_the_clerk_hears_that_the_piles_wait(
+        native_api, slow, monkeypatch):
+    calls = _during(monkeypatch, *(
+        lambda n=n: _touch("Ada Quill", f"{ALDER} Garden {_word(n)}.") for n in range(5)))
+    preview = await _preview("Ada", "Ben", "Cy")
+    result = await _add(preview)
+    assert len(calls) == 5 and await _waits()
+    assert result["message"].endswith(service.PILES_WAIT)
+    # The sentence is true: the same import again finishes them.
+    result = await _add(preview)
+    assert not await _waits() and service.PILES_WAIT not in result["message"]
+
+
+async def _turn(enabled):
+    async with session_factory() as session:
+        view = await service.set_ai(session, enabled, actor=await _actor(session),
+                                    native_role="local-admin")
+        await session.commit()
+        return view
+
+
+async def test_ai_off_says_when_piles_wait_and_a_second_off_finishes_them(
+        native_api, slow, monkeypatch):
+    await _add(await _preview("Ada", "Ben", "Cy"))
+    await _turn(True)
+    _during(monkeypatch, *(
+        lambda n=n: _touch("Ada Quill", f"{ALDER} Garden {_word(n)}.") for n in range(5)))
+    view = await _turn(False)
+    assert (view["enabled"], view["message"]) == (False, service.PILES_WAIT_AI) and await _waits()
+    assert (await _turn(False))["message"] == "" and not await _waits()
+
+
+@pytest.mark.parametrize("what", ["ai", "import"])
+async def test_the_audit_log_is_free_while_the_piles_are_calculated(native_api, monkeypatch, what):
+    """In one transaction, with few requests. Each other change in Townlight waits for the log."""
+    await _add(await _preview("Ada", "Ben"))
+    await _turn(True)
+    second, free = await _preview("Cy"), []
+
+    async def write():
+        async with session_factory() as session:
+            await session.execute(text("SET LOCAL lock_timeout = '500ms'"))
+            await write_audit_log(session=session, action="other-work", resource_type="x",
+                                  resource_id="x", user_id=None, commit=False)
+            free.append(True)
+            await session.rollback()
+
+    calls = _during(monkeypatch, write)
+    await (_turn(False) if what == "ai" else _add(second))
+    assert calls and free == [True]
+
+
+@pytest.mark.parametrize("where", [
+    (piling, "named_things"), (piling, "suggest_piles"), (service, "suggest_marks")])
+async def test_one_text_that_nobody_can_read_does_not_stop_the_others(
+        native_api, monkeypatch, caplog, where):
+    module, name = where
+    real = getattr(module, name)
+
+    def fails(items, *args):
+        for item in items if isinstance(items, list) else [items]:
+            if "Zebra" in item.text:
+                raise ValueError(item.text)
+        return real(items, *args)
+
+    await _add(await _preview("Zoe"))
+    await _touch("Zoe Quill", "Zebra secret words.")
+    monkeypatch.setattr(module, name, fails)
+    with caplog.at_level(logging.ERROR):
+        result = await _add(await _preview("Ada", "Ben"))
+    assert result["piles"] == 1 and not await _waits()
+    assert set((await _pile())[2]) == {"Ada Quill", "Ben Quill"}
+    assert "could not read the words of request" in caplog.text
+    assert "ValueError" in caplog.text and "Zebra" not in caplog.text

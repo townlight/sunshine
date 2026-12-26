@@ -33,7 +33,13 @@ from townlight_records.request_pile.importing import (
     save_preview,
 )
 from townlight_records.request_pile.marks import suggest_marks
-from townlight_records.request_pile.piling import PileJob, piles_are_wanted, rebuild_piles
+from townlight_records.request_pile.piling import (
+    PileJob,
+    log_bad_text,
+    piles_are_wanted,
+    piles_wait,
+    rebuild_piles,
+)
 from townlight_records.request_pile.queries import (
     RULES_PROBLEM,
     PileContext,
@@ -58,6 +64,14 @@ MARKS_AT_ONCE = 100
 # With at most so many open requests and letters in them, an import is one transaction.
 AT_ONCE = 200
 AT_ONCE_LETTERS = 100_000
+PILES_WAIT = (
+    "The piles are not finished yet, because requests changed during the work. "
+    "Add the same import again to finish them."
+)
+PILES_WAIT_AI = (
+    "The local AI is off. The piles are not finished yet, because requests changed during the work. "
+    "To finish them, add an import, or turn the local AI on and off again."
+)
 REQUEST_DONE = "This request is already answered or closed."
 RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
 RECEIVED_FUTURE = "The received date cannot be in the future."
@@ -248,7 +262,14 @@ def _marks_for_thread(jobs, not_kept) -> list[tuple]:
         if not (text_item.text or "").strip():
             # No readable text: only "a person must read this", never "too vague".
             continue
-        for mark in suggest_marks(text_item, not_kept):
+        try:
+            marks = suggest_marks(text_item, not_kept)
+        except steps.Stopped:
+            raise
+        except Exception as error:  # noqa: BLE001 - one text must not stop all the others for ever
+            log_bad_text(request_id, error)
+            continue
+        for mark in marks:
             if mark.kind in blocked:
                 continue
             found.append((request_id, mark.kind, mark.reason, {"words": mark.words}))
@@ -349,6 +370,7 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
         raise NotAllowedError("Only a Townlight administrator can turn the local AI on or off.")
     await pile_lock(session)
     state = await ai_store.state_row(session)
+    old = None
     if state.enabled != enabled:
         old = {"enabled": state.enabled}
         state.enabled = enabled
@@ -362,28 +384,37 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
         state.changed_by = _actor_id(actor)
         state.changed_at = datetime.now(UTC)
         await session.flush()
+        if not enabled:
+            await piles_are_wanted(session)
+    # Off again also finishes piles that still wait.
+    again = not enabled and await piles_wait(session)
+    few = again and await _few_open(session)
+    if few:
+        await _suggest_piles(session, build_context(await get_settings_row(session)))
+    if old is not None:
+        # The audit lock comes last: every other change in Townlight waits for it.
         await _audit(
             session, "request-pile-local-ai", resource_type="request_pile_ai",
             resource_id=state.id, actor=actor, native_role=native_role, old=old,
             new={"enabled": enabled, "models": [model.name for model in MODELS]},
         )
-        view = ai_store.state_view(state, may_change=True)
-        if not enabled:
-            await piles_are_wanted(session)
-            if await _few_open(session):
-                await _suggest_piles(session, build_context(await get_settings_row(session)))
-            else:
-                await session.commit()  # The rules look at the piles again without the lock.
-                await rebuild_piles(session)
-        return view
-    return ai_store.state_view(state, may_change=True)
+    view = {**ai_store.state_view(state, may_change=True), "message": ""}
+    if again and not few:
+        await session.commit()  # The rules look at the piles again without the lock.
+        await rebuild_piles(session)
+    if again and await piles_wait(session):
+        view["message"] = PILES_WAIT_AI
+    return view
 
 
 async def add_import_with_suggestions(
     session: AsyncSession, import_id: uuid.UUID, *, actor, native_role: str, leave_out=None
 ) -> dict:
+    # The audit lock comes last, after the piles: every other change in Townlight waits for it.
+    audits: list[dict] = []
     result: AddResult = await add_import(
-        session, import_id, actor=actor, native_role=native_role, leave_out=leave_out
+        session, import_id, actor=actor, native_role=native_role, leave_out=leave_out,
+        audits=audits,
     )
     settings = await get_settings_row(session)
     ctx = build_context(settings)
@@ -404,6 +435,8 @@ async def add_import_with_suggestions(
         else:
             # With the requests at once: "a person must read this" must never come later.
             await _refresh_marks(session, ctx, result.added)
+    for entry in audits:
+        await write_audit_log(session=session, commit=False, **entry)
     await _audit(
         session, "request-pile-add-import", resource_type="request_import",
         resource_id=import_id, actor=actor, native_role=native_role,
@@ -455,6 +488,8 @@ async def add_import_with_suggestions(
             message = "No law rule is chosen yet, so no due date was counted. Choose a law in settings."
         else:
             message = "Due dates were counted and suggestions were refreshed."
+        if await piles_wait(session):
+            message = f"{message} {PILES_WAIT}"
     else:
         message = "No new requests were added."
     return {

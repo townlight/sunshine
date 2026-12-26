@@ -34,8 +34,9 @@ class Work:
         self._call = lambda: function(*args)
         self._lease = lease
         self._until = None if lease is None else time.monotonic() + lease
-        self._may_go = threading.Event()
-        self._may_go.set()
+        # Each look and each change of the flags goes through it, so no change can get lost.
+        self._flags = threading.Condition()
+        self._resting = False
         self._stopped = False
         self._result = None
         self._error: BaseException | None = None
@@ -50,25 +51,30 @@ class Work:
             self._error = error
 
     def look(self, count: int) -> None:
-        if self._until is not None and time.monotonic() > self._until:
-            self._may_go.clear()
-        self._may_go.wait()
-        if self._stopped:
-            raise Stopped
+        with self._flags:
+            if self._until is not None and time.monotonic() > self._until:
+                self._resting = True
+            while self._resting and not self._stopped:
+                self._flags.wait()
+            if self._stopped:
+                raise Stopped
         self.steps += count
 
     def rest(self) -> None:
-        self._may_go.clear()
+        with self._flags:
+            self._resting = True
 
     def go_on(self) -> None:
-        if self._lease is not None:
-            self._until = time.monotonic() + self._lease
-        self._may_go.set()
+        with self._flags:
+            if self._lease is not None:
+                self._until = time.monotonic() + self._lease
+            self._resting = False
+            self._flags.notify_all()
 
     def stop(self) -> None:
-        self._stopped = True
-        self._until = None
-        self._may_go.set()
+        with self._flags:
+            self._stopped = True
+            self._flags.notify_all()
 
     async def done(self, seconds: float | None = None) -> bool:
         """Wait for the end, at most so long. A cancel lets the calculation rest at once."""

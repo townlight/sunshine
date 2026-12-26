@@ -7,9 +7,9 @@ wait for it. `RequestPileSettings.piles_wanted` counts up when new requests came
 
 from __future__ import annotations
 
+import logging
 import time
 import uuid
-from dataclasses import replace
 from datetime import UTC, datetime
 
 from sqlalchemy import delete, select
@@ -37,9 +37,16 @@ from townlight_records.request_pile.queries import (
 )
 from townlight_records.request_pile.reading import RequestText
 from townlight_records.request_pile.record_links import link_parts
-from townlight_records.request_pile.steps import Work
+from townlight_records.request_pile.steps import Stopped, Work
 
+logger = logging.getLogger(__name__)
 _TRIES = 5
+
+
+def log_bad_text(request_id, error: Exception) -> None:
+    """Without the words of the request, and without the text of the error: it can hold them."""
+    logger.error("Townlight could not read the words of request %s (%s). It gets no suggestion.",
+                 request_id, type(error).__name__)
 
 
 def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
@@ -52,7 +59,32 @@ def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
 
 
 def _calculate(items, parts, codes, ai_groups) -> list[Pile]:
-    return _find_piles(items, learn_links(parts, codes) if parts else (), ai_groups)
+    links = learn_links(parts, codes) if parts else ()
+    return _without_bad_texts(lambda some: _find_piles(some, links, ai_groups), items)
+
+
+def _without_bad_texts(function, items: list[RequestText]):
+    """One text that makes the reading fail must not stop the piles of all others for ever."""
+    try:
+        return function(items)
+    except Stopped:
+        raise
+    except Exception:
+        good = [item for item in items if _can_be_read(function, item)]
+        if len(good) == len(items):
+            raise
+        return function(good)
+
+
+def _can_be_read(function, item: RequestText) -> bool:
+    try:
+        function([item])
+    except Stopped:
+        raise
+    except Exception as error:  # noqa: BLE001 - whatever the text did, the others go on
+        log_bad_text(item.key, error)
+        return False
+    return True
 
 
 async def _open_texts(session: AsyncSession, ctx: PileContext) -> list[RequestText]:
@@ -77,7 +109,7 @@ class PileJob:
         self.town, self.wanted, self.answers = town, wanted, answers
         self._items, self._groups, self._lease = items, ai_groups, lease
         self._parts_read = False
-        self._work = Work(named_things, items, lease=lease)
+        self._work = Work(_without_bad_texts, named_things, items, lease=lease)
 
     @classmethod
     async def start(cls, session: AsyncSession, *, ai_groups: list | None = None,
@@ -116,8 +148,9 @@ class PileJob:
     async def save(self, session: AsyncSession, *, new_answers: bool = False) -> bool:
         """Put the piles into the database. The caller holds the pile lock.
 
-        False: somebody saved newer piles, or the local AI has other answers now. A request that
-        was answered or changed since then is left out here. For a changed one the piles still wait.
+        False: somebody saved newer piles, or the local AI has other answers now. When a
+        request was answered or changed since then, each pile with it is left out as a whole: it can
+        be just the one that held the others together. Then the piles still wait.
         """
         settings = await get_settings_row(session)
         if settings.piles_done > self.wanted:
@@ -128,14 +161,11 @@ class PileJob:
         good = {item.key for item in self._items if now.get(item.key) == item}
         found = []
         for pile in self._work.result():
-            keys = tuple(key for key in pile.member_keys if key in good)
-            if len(keys) == len(pile.member_keys):
+            if good.issuperset(pile.member_keys):
                 found.append(pile)
-            elif len(keys) > 1:
-                found.append(replace(pile, member_keys=keys))
         await _save_piles(session, found, set(now))
         settings.piles_done = self.wanted
-        if any(item.key in now and item.key not in good for item in self._items):
+        if len(good) < len(self._items):
             settings.piles_wanted += 1
         settings.piles_saved_at = datetime.now(UTC)
         await session.flush()
@@ -148,21 +178,30 @@ async def piles_are_wanted(session: AsyncSession) -> None:
     await session.flush()
 
 
-async def rebuild_piles(session: AsyncSession) -> None:
-    """Suggest the undecided piles again. Takes the pile lock only for the saving.
+async def piles_wait(session: AsyncSession) -> bool:
+    """The saved piles do not know everything yet."""
+    settings = await get_settings_row(session)
+    return settings.piles_wanted > settings.piles_done
 
-    The caller has nothing unsaved and commits after it.
+
+async def rebuild_piles(session: AsyncSession) -> bool:
+    """Suggest the undecided piles again, until nothing waits. Takes the pile lock only to save.
+
+    False: requests changed again and again during the work, so the piles still wait. The caller
+    says it to the person. The caller has nothing unsaved and commits after it.
     """
-    for _try in range(_TRIES):
+    for number in range(_TRIES):
+        if number and not await piles_wait(session):
+            return True
         job = await PileJob.start(session)
         try:
             await job.ready(session)
             await pile_lock(session)
-            if await job.save(session):
-                return
+            await job.save(session)
         finally:
             job.stop()
-        await session.commit()  # Gives the lock back. Nothing was written.
+        await session.commit()  # Gives the lock back.
+    return not await piles_wait(session)
 
 
 def _piles_of_each(found: list[Pile]) -> dict[tuple[str, str], list[frozenset[str]]]:

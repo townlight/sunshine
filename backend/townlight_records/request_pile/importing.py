@@ -430,6 +430,7 @@ async def _tracking_numbers(session: AsyncSession, count: int) -> list[int]:
 async def _create_request_for_row(
     session: AsyncSession, import_row: RequestImport, row: RequestImportRow, *,
     actor, native_role: str, tracking_number: int | None = None,
+    audits: list[dict] | None = None,
 ) -> RecordsRequest:
     actor_user = _actor_user(actor)
     now = datetime.now(UTC)
@@ -499,18 +500,21 @@ async def _create_request_for_row(
         summary=f"Request {tracking} was imported and is being tracked locally.",
         created_at=now, position=1,
     ))
-    await write_audit_log(
-        session=session, action="create-records-request", resource_type="request",
-        resource_id=str(request.id), user_id=getattr(actor_user, "id", None),
-        details={
+    entry = {
+        "action": "create-records-request", "resource_type": "request",
+        "resource_id": str(request.id), "user_id": getattr(actor_user, "id", None),
+        "details": {
             "requester": request.requester_name,
             "description": row.request_text[:100],
             "native_role": native_role,
             "import_id": str(import_row.id),
             "source": "request_pile",
         },
-        commit=False,
-    )
+    }
+    if audits is None:
+        await write_audit_log(session=session, commit=False, **entry)
+    else:
+        audits.append(entry)
     row.request_id = request.id
     row.state = "added"
     await session.flush()
@@ -542,9 +546,13 @@ def _build_result(import_row: RequestImport, rows: list[RequestImportRow]) -> Ad
 
 async def add_import(
     session: AsyncSession, import_id: uuid.UUID, *, actor, native_role: str,
-    leave_out: Iterable[uuid.UUID] | None = None,
+    leave_out: Iterable[uuid.UUID] | None = None, audits: list[dict] | None = None,
 ) -> AddResult:
-    """Add every ready row as one records request. Safe to call twice."""
+    """Add every ready row as one records request. Safe to call twice.
+
+    With `audits` the audit entries go into that list, and the caller writes them last, in the same
+    transaction. Every other change in Townlight waits for the lock of the audit log.
+    """
     await pile_lock(session)
     import_row = await session.scalar(
         select(RequestImport).where(RequestImport.id == import_id).with_for_update()
@@ -604,7 +612,7 @@ async def add_import(
     for row, number in zip(to_create, numbers):
         await _create_request_for_row(
             session, import_row, row, actor=actor, native_role=native_role,
-            tracking_number=number,
+            tracking_number=number, audits=audits,
         )
 
     import_row.state = "added"

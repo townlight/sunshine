@@ -647,31 +647,40 @@ def _copies(things: Sequence[Thing]) -> list[list[int]]:
 def _letters(things: list[Thing], groups: list[list[int]]) -> tuple[list[Thing], list[list[int]]]:
     """On a shelf with very many: letters with the same facts and other free words together.
 
-    The same facts can never be a conflict, so each one is compared only with the first of them.
+    The same facts can never be a conflict. The free words can: "about badgers" and "about herons".
+    So a letter joins only when one free word is in all letters that have free words. `common`
+    holds these words, and it is never empty again.
     """
     full = {index for shelf in _shelves(things) if len(shelf) > MOST_ON_SHELF for index in shelf}
     if not full:
         return things, groups
-    first: dict[tuple, list[list[int]]] = defaultdict(list)
-    out: list[list[int]] = []
+    first: dict[tuple, list[tuple[list[int], set[str]]]] = defaultdict(list)
+    out: list[tuple[list[int], set[str]]] = []
     for index, thing in enumerate(things):
         step()
         if index not in full or not thing.topic <= thing.said:
-            out.append([index])
+            out.append(([index], set(thing.extra)))
             continue
         letters = first[_facts(thing)]
-        for letter in letters[:MOST_LETTERS]:
-            if likeness(things[letter[0]], thing) > 0:
-                letter.append(index)
-                break
+        for letter, common in letters[:MOST_LETTERS]:
+            if (common and thing.extra and not common & thing.extra) or (
+                    likeness(things[letter[0]], thing) <= 0):
+                continue
+            letter.append(index)
+            if common and thing.extra:
+                common &= thing.extra
+            else:
+                common |= thing.extra
+            break
         else:
-            letters.append([index])
+            letters.append(([index], set(thing.extra)))
             out.append(letters[-1])
     return [things[letter[0]] if len(letter) == 1 else replace(
                 things[letter[0]], many=True,
                 said=frozenset.intersection(*(things[index].said for index in letter)),
-                extra=frozenset.intersection(*(things[index].extra for index in letter)))
-            for letter in out], [[one for index in letter for one in groups[index]] for letter in out]
+                extra=frozenset(common))
+            for letter, common in out], [
+                [one for index in letter for one in groups[index]] for letter, _common in out]
 
 
 def group_same(things: Sequence[Thing]) -> list[list[int]]:
