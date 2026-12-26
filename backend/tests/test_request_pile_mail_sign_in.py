@@ -1128,6 +1128,50 @@ async def test_another_folder_and_a_folder_that_is_not_there(town, kind):
 
 
 @both
+async def test_a_message_that_cannot_be_opened_says_no_access(town, kind):
+    town.at.add("id-1", eml(1), ago(1))
+    await town.signed_in(kind)
+    town.at.answers.append(lambda call: Reply.of({}, 403)
+                           if call.host == MAIL_HOST[kind] and "/messages/" in call.path
+                           else None)
+    assert (await town.read(422))["detail"] == (
+        f"This account cannot open {BOX}. Ask your administrator for access to it.")
+    assert (await town.audit("request-pile-read-mailbox"))[-1]["reason"] == "no-access"
+
+
+@both
+async def test_a_mid_read_no_access_keeps_what_came_before(town, kind):
+    for number in (1, 2):
+        town.at.add(f"id-{number}", eml(number), ago(3 - number))
+    await town.signed_in(kind)
+    loads = []
+
+    def refuse_second(call):
+        if call.host == MAIL_HOST[kind] and "/messages/" in call.path:
+            loads.append(call)
+            if len(loads) == 2:
+                return Reply.of({}, 403)
+        return None
+
+    town.at.answers.append(refuse_second)
+    preview = await town.read()
+    assert (preview["counts"]["ready"], preview["mailbox_left"]) == (1, 1)
+    sentence = f"This account cannot open {BOX}. Ask your administrator for access to it."
+    assert preview["message"].endswith(sentence)
+    assert (await town.call("GET", "/settings"))["mailbox"]["last_problem"] == sentence
+
+
+async def test_a_blocked_google_message_says_the_admin_blocks(town):
+    town.at.add("id-1", eml(1), ago(1))
+    await town.signed_in("google")
+    town.at.answers.append(lambda call: Reply.of(
+        {"error": {"errors": [{"reason": "domainPolicy"}]}}, 403)
+        if call.host == GMAIL and "/messages/" in call.path else None)
+    assert (await town.read(422))["detail"] == BLOCKED
+    assert (await town.audit("request-pile-read-mailbox"))[-1]["reason"] == "no-access"
+
+
+@both
 async def test_too_much_mail_since_that_day(town, kind, monkeypatch):
     assert mail_read.MAX_IDS == 20_000
     monkeypatch.setattr(mail_read, "MAX_IDS", 5)
@@ -1314,6 +1358,20 @@ async def test_forget_by_the_function_of_the_pile(town):
         view = await service.forget_mailbox(session, actor=None, native_role="records-staff")
         await session.commit()
     assert view["configured"] is False and await town.token() is None
+
+
+async def test_forget_google_by_the_function_of_the_pile_tells_google(town):  # Mark 20.
+    await town.signed_in("google")
+    saved = (await town.token())["refresh_token"]
+    seen = len(town.at.calls)
+    async with session_factory() as session:
+        view = await service.forget_mailbox(session, actor=None, native_role="records-staff")
+        await session.commit()
+    assert view["configured"] is False and await town.token() is None
+    assert view["message"] == ("Sign-in forgotten on this PC. No mail was changed. Townlight "
+                               "also told Google to end the permission.")
+    assert [(call.method, call.path, call.form) for call in town.at.calls[seen:]] == [
+        ("POST", "/revoke", {"token": saved})]
 
 
 async def test_the_key_of_this_pc_is_lost(town):  # A new sign-in helps, nothing else.
