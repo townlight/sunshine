@@ -27,6 +27,7 @@ from townlight_records.models.records_files import (
 )
 from townlight_records.models.request import RecordsRequest, RequestDocument, RequestStatus
 from townlight_records.models.request_pile import RequestMark, RequestPile, RequestPileMember
+from townlight_records.models.request_website import RequestWebRelease
 from townlight_records.models.user import User
 from townlight_records.request_pile.answers import (
     NO_REQUEST,
@@ -190,13 +191,37 @@ async def own_copies(session: AsyncSession, request_id: uuid.UUID) -> dict:
                       await artifacts.document_copies(session, req.id) if copy is not None]}
 
 
+async def _on_pages(session, sha256: str) -> list[RequestWebRelease]:
+    """Every private page that has this file now. Locked, before the answer of the copy is."""
+    return list(await session.scalars(
+        select(RequestWebRelease).where(
+            RequestWebRelease.sha256 == sha256, RequestWebRelease.kind == "file",
+            RequestWebRelease.withdrawn_at.is_(None),
+            RequestWebRelease.available_until > datetime.now(UTC))
+        .order_by(RequestWebRelease.id).with_for_update()
+        .execution_options(populate_existing=True)))
+
+
+async def _take_off_pages(session, rows, reason: str, *, actor, native_role: str) -> None:
+    """A file that nobody may have goes off each page for good. A later "yes" does not bring it
+    back: a person must put it there again."""
+    for row in rows:
+        row.withdrawn_at, row.withdrawn_by, row.withdraw_reason = datetime.now(UTC), actor.id, reason
+    await session.flush()
+    for row in rows:
+        await _audit(session, "withdraw-from-private-page", row.request_id, actor, native_role,
+                     "Took a withdrawn file back from the requester's private page.",
+                     release_id=str(row.id), kind=row.kind, copy_id=str(row.release_copy_id),
+                     sha256=row.sha256, reason=reason)
+
+
 async def set_reuse(
     session: AsyncSession, request_id: uuid.UUID, copy_id: uuid.UUID, data, *, actor,
     native_role: str,
 ) -> dict:
     """One named person says who may have one released copy. Changes no request.
 
-    Lock order as everywhere: pile lock, request row, reuse row, audit.
+    Lock order as everywhere: pile lock, request row, release rows, reuse row, audit.
     """
     reason = checked_reason(data.reason)
     async with _ten_second_locks(session):
@@ -211,6 +236,7 @@ async def set_reuse(
         title = next((title for _id, title, latest in
                       await artifacts.document_copies(session, req.id)
                       if latest is not None and latest.attachment_id == copy.attachment_id), "")
+        pages = await _on_pages(session, copy.sha256) if data.audience == "withdrawn" else []
         answer = await _answer(session, copy.id, lock=True)
         if data.version != (answer.version if answer is not None else 0):
             raise ConflictError(CHOICE_CHANGED)
@@ -238,6 +264,7 @@ async def set_reuse(
             copy_id=str(copy.id), sha256=copy.sha256, old=old, new=data.audience, reason=reason,
             warning_shown=warned, checked=data.checked, version=answer.version,
         )
+        await _take_off_pages(session, pages, reason, actor=actor, native_role=native_role)
         return await _own_copy(session, req, title, copy)
 
 

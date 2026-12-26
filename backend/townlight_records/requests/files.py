@@ -30,11 +30,19 @@ def managed_records_root(profile_root: Path) -> Path:
     return (data_root / "files" / "records").resolve()
 
 
+def _managed_path(profile_root: Path, receipt) -> Path:
+    path = Path(receipt.stored_path).resolve(strict=True)
+    if not path.is_relative_to(managed_records_root(profile_root)) or not path.is_file():
+        raise ValueError("Outside managed files")
+    return path
+
+
+_NOT_THE_FILE = "Managed Records file is missing, outside its store, or does not match its recorded bytes."
+
+
 def verify_managed_file(profile_root: Path, receipt) -> Path:
     try:
-        path = Path(receipt.stored_path).resolve(strict=True)
-        if not path.is_relative_to(managed_records_root(profile_root)) or not path.is_file():
-            raise ValueError("Outside managed files")
+        path = _managed_path(profile_root, receipt)
         with path.open("rb") as stream:
             digest = hashlib.file_digest(stream, "sha256").hexdigest()
             size = stream.tell()
@@ -43,8 +51,27 @@ def verify_managed_file(profile_root: Path, receipt) -> Path:
         if digest != receipt.sha256 or size != receipt.size_bytes:
             raise ValueError("Hash/size mismatch")
     except (OSError, ValueError):
-        raise ValueError("Managed Records file is missing, outside its store, or does not match its recorded bytes.") from None
+        raise ValueError(_NOT_THE_FILE) from None
     return path
+
+
+def read_checked_part(profile_root: Path, receipt, start: int, length: int) -> bytes:
+    """One part of a managed file. The bytes come from the same reading that checks the whole file,
+    so a change of the file during the reading can never get out."""
+    digest, at, part = hashlib.sha256(), 0, bytearray()
+    try:
+        with _managed_path(profile_root, receipt).open("rb") as stream:
+            while chunk := stream.read(1024 * 1024):
+                part += chunk[max(0, start - at):max(0, start + length - at)]
+                digest.update(chunk)
+                at += len(chunk)
+                if at > receipt.size_bytes:
+                    break
+        if at != receipt.size_bytes or digest.hexdigest() != receipt.sha256:
+            raise ValueError("Hash/size mismatch")
+    except (OSError, ValueError):
+        raise ValueError(_NOT_THE_FILE) from None
+    return bytes(part)
 
 
 async def managed_source(session, actor):

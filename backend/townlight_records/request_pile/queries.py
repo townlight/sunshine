@@ -15,6 +15,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import aliased
 
+from townlight_records.models.records_evidence import RequestEvidenceNote
 from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.request_pile import (
     RequestImport,
@@ -24,6 +25,8 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
     RequestPileSettings,
 )
+from townlight_records.models.request_website import RequestWebAccess
+from townlight_records.models.request_workflow import RequestMessage
 from townlight_records.models.user import User
 from townlight_records.request_pile.deadlines import (
     DeadlineRule,
@@ -41,7 +44,7 @@ _CLOSED_STATUSES = (RequestStatus.CLOSED, RequestStatus.FULFILLED)
 _RULE_ZONES = {"CO": "America/Denver", "MA": "America/New_York"}
 _DEFAULT_OPEN_WEEKDAYS = frozenset({0, 1, 2, 3, 4})
 _VIEWS = ("due", "due_this_week", "overdue", "needs_look", "too_vague", "not_kept", "repeats",
-          "answered")
+          "answered", "answered_you")
 _PILE_LOCK_KEY = 1346985029
 RULES_PROBLEM = (
     "The law rules could not be read. Due dates are not counted. "
@@ -203,6 +206,42 @@ def _member_exists():
     ).exists()
 
 
+def _answered_you():
+    """A request from the website where the requester wrote after the last question of the town.
+
+    It stays until a person does the next step, because each step gives another status.
+    """
+    asked = select(func.max(RequestEvidenceNote.created_at)).where(
+        RequestEvidenceNote.request_id == RecordsRequest.id,
+        RequestEvidenceNote.kind == "clarification").scalar_subquery()
+    return and_(
+        RecordsRequest.status == RequestStatus.CLARIFICATION_NEEDED,
+        select(RequestWebAccess.request_id).where(
+            RequestWebAccess.request_id == RecordsRequest.id).exists(),
+        select(RequestMessage.id).where(
+            RequestMessage.request_id == RecordsRequest.id,
+            RequestMessage.sender_type == "requester",
+            RequestMessage.created_at > asked).exists(),
+    )
+
+
+async def _from_website(session: AsyncSession, today: date, ctx: PileContext) -> dict:
+    """The line above the list. "New" counts from the pickup, so a weekend without this computer
+    does not hide a request."""
+    yesterday = datetime.combine(
+        today - timedelta(days=1), time(), tzinfo=ZoneInfo(ctx.timezone))
+    settings = await read_settings_row(session)
+    return {
+        "on": bool(settings and settings.website_on),
+        "new_since_yesterday": await session.scalar(
+            select(func.count()).select_from(RequestWebAccess)
+            .where(RequestWebAccess.created_at >= yesterday)),
+        "answered_you": await session.scalar(
+            select(func.count()).select_from(RecordsRequest)
+            .where(open_condition(), _answered_you())),
+    }
+
+
 def open_condition():
     return RecordsRequest.status.notin_(_CLOSED_STATUSES)
 
@@ -253,6 +292,8 @@ def _view_condition(view: str, row, today: date, week_end: date, due_sql):
         return _mark_exists("not_kept")
     if view == "repeats":
         return _member_exists()
+    if view == "answered_you":
+        return _answered_you()
     return None
 
 
@@ -392,7 +433,7 @@ async def list_requests(
     if view not in _VIEWS:
         raise ValueError(
             "Unknown view. Use due, due_this_week, overdue, needs_look, too_vague, "
-            "not_kept, repeats or answered."
+            "not_kept, repeats, answered or answered_you."
         )
     today = today_in(ctx)
     week_end = today + timedelta(days=(6 - today.weekday()))
@@ -460,6 +501,7 @@ async def list_requests(
         "total": int(total or 0),
         "counts": counts,
         "today": today.isoformat(),
+        "website": await _from_website(session, today, ctx),
         "items": items,
     }
 
@@ -560,6 +602,8 @@ def settings_read(settings: RequestPileSettings) -> dict:
         "rules": rules,
         "problem": ctx.problem,
         "mailbox": mailbox_view(settings),
+        "website": {"on": settings.website_on, "contact": settings.website_contact,
+                    "version": settings.website_version},
     }
 
 
@@ -587,8 +631,9 @@ def request_texts(requests: list[RecordsRequest], ctx: PileContext) -> list[Requ
 
 
 async def request_detail(session: AsyncSession, request_id) -> dict:
-    # Here, because that module reads this one.
+    # Here, because these modules read this one.
     from townlight_records.requests.artifacts import words_hash
+    from townlight_records.requests.private_page import page_box
 
     request = await session.get(RecordsRequest, request_id)
     if request is None:
@@ -606,6 +651,7 @@ async def request_detail(session: AsyncSession, request_id) -> dict:
         if due is not None:
             skipped_days = [{"date": day.isoformat(), "why": why} for day, why in due.skipped]
             outside_limit_on = due.outside_limit_on.isoformat() if due.outside_limit_on else None
+    page = await page_box(session, request)
     source_row = await session.scalar(
         select(RequestImportRow).where(RequestImportRow.request_id == request.id).limit(1)
     )
@@ -619,7 +665,8 @@ async def request_detail(session: AsyncSession, request_id) -> dict:
         }
         has_original = source_row.original_bytes is not None
     else:
-        source = {"kind": "records", "name": "", "message_id": None, "attachment_names": []}
+        source = {"kind": "website" if page is not None else "records", "name": "",
+                  "message_id": None, "attachment_names": []}
         has_original = False
     return {
         **item, "full_text": request.description or "",
@@ -634,6 +681,8 @@ async def request_detail(session: AsyncSession, request_id) -> dict:
         ),
         "outside_limit_on": outside_limit_on, "source": source,
         "has_original": has_original,
+        # What staff see about the private page. None: the request did not come from the website.
+        "website": page,
     }
 
 
