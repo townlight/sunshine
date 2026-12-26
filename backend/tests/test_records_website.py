@@ -407,6 +407,20 @@ async def test_the_same_answer_twice_is_saved_once(town):
     assert "May" not in json.dumps(entry.details)
 
 
+async def test_an_old_answer_that_the_website_sends_again_is_not_saved_twice(town):
+    request_id, token = await town.web_answered(close=False)
+    command = uuid.uuid4()
+    await town.say_more(token, "Thank you.", command)
+    await town.finish(request_id)
+    # The request takes no new message, but this one is not new.
+    again = await town.say_more(token, "Thank you.", command)
+    assert len(again["messages"]) == 1 and again["can_reply"] is False
+    detail = await town.detail(request_id)
+    made = await town.post(request_id, "new-link", {"version": detail["version"]})
+    await town.refused("not-found", website.reply, command, {"token": token, "text": "Thank you."})
+    assert len((await town.page(made["token"]))["messages"]) == 1
+
+
 async def test_every_status_has_one_word_for_the_website(town):
     request_id, token = await town.send()
     words = {"received": "received", "assigned": "received", "clarification_needed": "question",
