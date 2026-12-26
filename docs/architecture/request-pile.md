@@ -298,7 +298,10 @@ file route and the closing all use it. All of this must be true:
 - a finished release package holds the hash of this copy, and it is the newest copy of its document;
 - the document belongs to no department, and the two requests do not belong to different departments;
 - the source of the document (Planning, Permitting, Inspections) is still public and unchanged;
-- the file is not a note in place of a file, and a "redacted" copy is not the same file as the original.
+- the file is not a note in place of a file, and a "redacted" copy is not the same file as the original;
+- the file is not the original of a document that has, or had, a blacked-out copy in any request;
+- it is not the original of its own document, when a person decided to black out parts of that document. This is
+  the same check as for the private page (see "What goes out").
 
 If one is missing, the copy is not in the offers: no title, name, number, hash or reason. Only the count
 `looked_at` can include its request, because the search counts each request that has the answer `anyone`
@@ -385,6 +388,11 @@ A flood of requests must not stop the work. This counts for the website, the mai
   code belongs to which address.
 
 A person can still find such requests with the search and answer them one by one.
+
+`GET /desktop/v1/records-state` holds every request, for the main screen. It reads them with a fixed number of
+queries (`request_views` in `desktop_bridge/projection.py`), so its time does not grow with one query for each
+request. Its size still grows with the requests. A document from Planning, Permitting or Inspections is still
+checked one by one.
 
 ## Requests from the town website
 
