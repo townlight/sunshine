@@ -57,13 +57,33 @@ _GMAIL_READ = "https://www.googleapis.com/auth/gmail.readonly"
 _GOOGLE_EMAIL = "https://www.googleapis.com/auth/userinfo.email"
 
 _GUID = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.IGNORECASE)
-_DOMAIN = re.compile(r"(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]",
-                     re.IGNORECASE)
 _ADDRESS = re.compile(r"[A-Za-z0-9._%+'&=~-]{1,64}@[A-Za-z0-9.-]{1,253}")
 _GOOGLE_CLIENT = re.compile(r"[A-Za-z0-9-]{5,200}\.apps\.googleusercontent\.com")
 _SECRET = re.compile(r"[\x21-\x7e]{1,200}")
 # "The person must agree first", as Microsoft numbers it. Only a hint for a better sentence.
 _APPROVAL = re.compile(r"AADSTS(65001|65004|90094)\b")
+
+
+def _ascii_alnum(char: str) -> bool:
+    return "a" <= char <= "z" or "0" <= char <= "9"
+
+
+def _is_domain(text: str) -> bool:
+    """A DNS name such as town.example, checked without a backtracking pattern."""
+    if not 4 <= len(text) <= 253:
+        return False
+    labels = text.lower().split(".")
+    if len(labels) < 2:
+        return False
+    *names, last = labels
+    if not 2 <= len(last) <= 63 or not ("a" <= last[0] <= "z"):
+        return False
+    for label in (*names, last):
+        if (not 1 <= len(label) <= 63 or not _ascii_alnum(label[0])
+                or not _ascii_alnum(label[-1])
+                or any(not _ascii_alnum(char) and char != "-" for char in label)):
+            return False
+    return True
 
 NOT_FINISHED = "The sign-in was not finished. Nothing was changed."
 CHANGED = "The settings were changed by someone else. Reload and try again."
@@ -644,7 +664,7 @@ def _typed(data, settings) -> tuple[Box, str]:
         if not _GUID.fullmatch(client_id):
             raise ValueError("The application (client) ID is not right. Copy it again from "
                              "Microsoft.")
-        if not (_GUID.fullmatch(tenant_id) or _DOMAIN.fullmatch(tenant_id)):
+        if not (_GUID.fullmatch(tenant_id) or _is_domain(tenant_id)):
             raise ValueError("The directory (tenant) ID is not right. Copy it again from "
                              "Microsoft.")
         if secret:
