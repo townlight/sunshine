@@ -449,6 +449,39 @@ async def test_a_closed_request_takes_no_message_and_words_change_no_approval(to
     assert (await town.page(token))["can_reply"] is False
 
 
+@pytest.mark.parametrize("older_screen", [False, True])
+async def test_a_message_after_the_approval_is_shown_for_every_approved_letter(town, older_screen):
+    request_id, token = await town.send()
+    await town.attach(request_id)
+    await town.decided(request_id)
+
+    async def approve():
+        if older_screen:
+            await town.act(request_id, "draft-records-response",
+                           {"responseDraft": "My own words", "citation": "FILE-1"})
+            await town.act(request_id, "approve-records-response")
+        else:
+            await town.press(await town.view(request_id))
+
+    async def told():
+        return (await town.view(request_id))["why"].count(artifacts.NEW_MESSAGE)
+
+    await town.say_more(token, "Is there any news?")
+    assert await told() == 0
+    await approve()
+    assert await told() == 0
+    await town.say_more(token, "I also want the bridge plan.")
+    assert await told() == 1
+    # The person read it and approves again.
+    await approve()
+    assert await told() == 0
+    await town.say_more(token, "Thank you!")
+    assert await told() == 1
+    # It stops nothing, and a closed request does not show it.
+    assert await town.finish(request_id) == ["export", "package", "fulfil", "close"]
+    assert await told() == 0
+
+
 async def test_one_person_cannot_fill_a_page_without_end(town, monkeypatch):
     monkeypatch.setattr(website, "MAX_REPLIES", 2)
     _id, token = await town.send()

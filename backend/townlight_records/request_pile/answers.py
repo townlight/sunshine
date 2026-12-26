@@ -714,8 +714,12 @@ async def read_answer(
         reason = f"{reason} {artifacts.RECEIVED_CHANGED}"
     if reworded and not done:
         reason = f"{reason} {artifacts.WORDS_CHANGED}"
-    if (current is not None and current.kind == "not_kept" and not done
-            and await artifacts.message_after(session, req, current)):
+    # For each approved letter, also one of the older screen. A saved letter counts on its own too,
+    # when something took its approval back.
+    approved = (req.approved_at if _is_approved(req)
+                else current.created_at if current is not None else None)
+    if (approved is not None and not done
+            and await artifacts.message_after(session, req, approved)):
         reason = f"{reason} {artifacts.NEW_MESSAGE}"
     step = await _next_step(session, req)
     return {

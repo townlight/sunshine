@@ -153,13 +153,13 @@ def letter_reworded(req, letter):
             and letter.request_sha256 != words_hash(req))
 
 
-async def message_after(session, req, letter):
-    """The requester wrote after this letter. Nobody can tell a "thank you" from a new wish, so
+async def message_after(session, req, when):
+    """The requester wrote after the approval. Nobody can tell a "thank you" from a new wish, so
     this only warns. The timeline has the true time; the message row has the transaction start."""
     return await session.scalar(select(RequestTimeline.id).where(
         RequestTimeline.request_id == req.id,
         RequestTimeline.event_type == "requester message received",
-        RequestTimeline.created_at > letter.created_at).limit(1)) is not None
+        RequestTimeline.created_at > when).limit(1)) is not None
 
 
 async def words_changed(session, req):

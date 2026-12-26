@@ -17,6 +17,7 @@
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
 
 ### Fixed
+- The line "The requester sent a message after the letter was approved" was shown only for letters that say the town does not keep the records. Now it is shown for every approved letter.
 - When the local AI was turned off and on again during a question, the screen could show the step or the problem of the old work. Now the old work saves nothing more there.
 - A release package was built, and a request could close, although the file of a release copy was missing or changed. Townlight now checks the file and asks the clerk to attach the copy again.
 - The notice "response ready" for the requester and the answer for the walk-up screen held the place of a file on the city's computer. Now they do not. Staff still see it in the timeline. Notices saved before keep their text.

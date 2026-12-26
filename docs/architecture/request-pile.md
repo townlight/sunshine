@@ -247,9 +247,10 @@ The checks for closing are the same as before, with these changes in `requests/a
   "a person must read this" that nobody dismissed. An approval, an exported response and a named person are still needed.
 - **The approval must be for the words of the request as they are now.** Townlight keeps a hash of
   the words with a `not_kept` letter. If someone changes the words later (only the web app can), a
-  person must read the request and approve the letter again. A new message from the requester stops
-  nothing, because Townlight cannot tell a "thank you" from a new wish. The screen then says: read
-  it before you close the request. A document that staff add still needs a package.
+  person must read the request and approve the letter again. A document that staff add still needs a package.
+- **A new message from the requester stops nothing**, because Townlight cannot tell a "thank you" from
+  a new wish. For every approved letter, also one from "Work on one request", the screen says: read it
+  before you close the request. The line goes away when a person approves again.
 - **An export and a package must hold the words of today.** Both files contain the words of the
   request. If the words change later, old files do not count, for every kind of letter and also for
   a response that was not written here. Files from before migration 034 count as before.
