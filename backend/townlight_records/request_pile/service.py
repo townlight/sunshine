@@ -389,7 +389,9 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
             resource_id=state.id, actor=actor, native_role=native_role, old=old,
             new={"enabled": enabled, "models": [model.name for model in MODELS]},
         )
-    return ai_store.state_view(state, may_change=True)
+    # No pile queue on this branch, so the piles never wait; the field keeps the
+    # app's wire contract.
+    return {**ai_store.state_view(state, may_change=True), "piles_wait": False}
 
 
 async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[RequestPile]:
@@ -606,6 +608,9 @@ async def add_import_with_suggestions(
         "piles": len(piles),
         "marks": len(marks),
         "message": message,
+        # No pile queue on this branch, so the piles never wait; the field keeps
+        # the app's wire contract.
+        "piles_wait": False,
     }
 
 
