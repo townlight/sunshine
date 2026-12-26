@@ -11,10 +11,12 @@ no other exception hangs on it.
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import ssl
+import sys
 import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -103,11 +105,19 @@ def checked(method: str, address: str) -> httpx.URL:
 
 
 def tls_context() -> ssl.SSLContext:
-    """The roots of this computer and those that come with the program. Not from the environment."""
+    """The roots that come with the program, and on Windows those of the computer.
+
+    Python's own `load_default_certs` also takes roots from `SSL_CERT_FILE`, so it is not used.
+    """
     context = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
     context.minimum_version = ssl.TLSVersion.TLSv1_2
     context.load_verify_locations(certifi.where())
-    context.load_default_certs()
+    if sys.platform == "win32":
+        for root, encoding, trust in ssl.enum_certificates("ROOT"):
+            if encoding == "x509_asn" and (
+                    trust is True or ssl.Purpose.SERVER_AUTH.oid in trust):
+                with contextlib.suppress(ssl.SSLError):
+                    context.load_verify_locations(cadata=root)
     return context
 
 

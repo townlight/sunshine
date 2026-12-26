@@ -876,7 +876,10 @@ async def test_a_proxy_in_the_environment_is_not_used(outside, monkeypatch, tmp_
     assert context.check_hostname and context.get_ca_certs()
 
 
-async def test_a_server_with_a_strange_certificate_gets_nothing(town):
+async def test_a_server_with_a_strange_certificate_gets_nothing(town, monkeypatch):
+    # Nobody can add a root through the environment.
+    monkeypatch.setenv("SSL_CERT_FILE", str(town.at.cert))
+    monkeypatch.setenv("SSL_CERT_DIR", str(town.at.cert.parent))
     await town.signed_in()
     transport = town.at.transport()
     transport._pool._ssl_context = mail_web.tls_context()  # Does not know the root of the test.
@@ -1302,6 +1305,15 @@ async def test_forget_when_google_cannot_be_told(town, trouble):  # Mark 20.
     view = await town.call("DELETE", "/mailbox")
     assert states == [None]  # One call, and the token was gone before it.
     assert "But Townlight could not tell Google to end the permission." in view["message"]
+
+
+async def test_forget_by_the_function_of_the_pile(town):
+    """It has no route now, but it may not leave a token."""
+    await town.signed_in()
+    async with session_factory() as session:
+        view = await service.forget_mailbox(session, actor=None, native_role="records-staff")
+        await session.commit()
+    assert view["configured"] is False and await town.token() is None
 
 
 async def test_the_key_of_this_pc_is_lost(town):  # A new sign-in helps, nothing else.
