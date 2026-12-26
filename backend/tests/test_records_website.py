@@ -867,8 +867,8 @@ async def test_mark_18_the_original_of_another_document_in_this_request(town):
         json={"status": "release-ready copy", "note": "x",
               "file": staged_file(town.app, "second.txt", original)})
     assert made.status_code == 200, made.text
-    await town.decided(request_id, "redacted copy")
-    await town.decided(request_id)
+    await _say(town, request_id, "redact", "Blacked out")
+    await _say(town, request_id, "release", "Blacked out")
     await town.press(await town.view(request_id))
     await town.finish(request_id)
     copies = (await town.detail(request_id))["website"]["copies"]
@@ -997,11 +997,19 @@ async def test_the_clerk_hears_of_the_original_while_the_request_is_open(town, d
     await _say(town, request_id, decision, "Plan")
     await _say(town, request_id, "release", "Blacked out")
     why = reuse.OPEN_AGAINST[decision].format(title="Plan")
+    kept = reuse.KEPT_BACK.format(title="Plan")
     view = await town.view(request_id)
-    assert why in view["before_close"]
+    if decision == "exempt":
+        # One document named exactly: its copy stays back, and the rest can go.
+        assert kept in view["why"]
+        assert [(one["title"], one["why"]) for one in view["kept_back"]] == [("Plan", kept)]
+        assert why not in view["before_close"]
+    else:
+        assert why in view["before_close"] and view["kept_back"] == []
     # The decision was a mistake. A later one takes its place, and the list keeps both.
     await _say(town, request_id, "release", "Plan")
-    assert why not in (await town.view(request_id))["before_close"]
+    view = await town.view(request_id)
+    assert why not in view["before_close"] and kept not in view["why"] and view["kept_back"] == []
     copies = await _finished_copies(town, request_id)
     assert copies["Plan"]["can_put"]
     assert sorted(one.decision for one in await rows(RequestExemptionDecision)) == sorted(
@@ -1035,7 +1043,7 @@ async def test_a_release_takes_nothing_back_when_two_documents_have_the_title(to
     await _attach_original(town, request_id, "PLAN")
     await _say(town, request_id, "redact", "Plan")
     await _say(town, request_id, "release", "Plan")
-    assert reuse.OPEN_AGAINST["redact"].format(title="Plan") in (
+    assert reuse.OPEN_AGAINST["redact"].format(title="Plan (attached document 1)") in (
         await town.view(request_id))["before_close"]
 
 
@@ -1433,7 +1441,9 @@ def test_no_sentence_for_staff_breaks_the_rules_of_the_app():
                  for name, value in vars(module).items()
                  if name.isupper() and not name.startswith("_") and isinstance(value, str)}
     for sentence in sentences:
-        assert len(sentence) <= 300 and not set(sentence) & set("<>{}`\\") and "://" not in sentence
+        # The name of the document is added apart (see reuse.OPEN_AGAINST). Check the words alone.
+        words = sentence.replace("{title}", "")
+        assert len(words) <= 300 and not set(words) & set("<>{}`\\") and "://" not in words
 
 
 def test_only_four_codes_go_out():

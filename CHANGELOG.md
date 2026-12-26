@@ -12,7 +12,10 @@
 - When a person withdraws a released copy, Townlight also takes the same file off every private page. A later change of that choice does not put it back.
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
-- A released copy that is the same file as an original is no longer offered to others when that original has a blacked-out copy in any request, or when the decision for its document is to black out parts. A request that is still open and holds such an offered copy cannot be closed with it.
+- A released copy that is the same file as an original is no longer offered to others when that original has a blacked-out copy in any request, or when a decision to black out parts or to keep something back counts for its document. A request that is still open and holds such an offered copy cannot be closed with it.
+- An open request can no longer be approved, packaged or marked as answered with the original of a document when a decision "redact" or "exempt" counts for that document. The rule goes by the file, so it also counts for the same file under another title, for an original that was attached to the wrong document, and for a reused copy. A decision whose words are not exactly the title or the citation of one document counts for every document of the request. A later decision "release" with the exact title takes the earlier one back. The list and the audit log keep both.
+- When a decision "exempt" names exactly one document, a copy that is that same file is left out of the answer, and the rest can go out. The clerk reads it, and a person must approve the answer again.
+- A released copy is not offered to others while a decision in another request speaks against the same file.
 
 ### Security
 - The walk-up screen in the Windows app (**Resident/Public**, **Public Records Requests**) got the requester's name and the words of every fulfilled request. Anyone at that computer could read them before typing anything. The server now sends no request to that screen until the visitor gives a request number and the contact that was given with it. Then it sends only that one request.

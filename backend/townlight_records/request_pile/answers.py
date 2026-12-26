@@ -120,6 +120,10 @@ NEEDS_TICK = "Read the whole request. Then tick: It asks for nothing else."
 COPIES_MISSING = (
     "Not every document has a release copy yet. Attach the missing copies first."
 )
+ALL_KEPT = (
+    "Every copy in this request stays back, so this letter has nothing to send. "
+    "Write the answer yourself, or save the decision release for a document."
+)
 PILE_NOT_CONFIRMED = "This pile is not confirmed as the same request."
 UNKNOWN_FIELD = (
     "The text has a field that Townlight does not know. Use only the fields in the list."
@@ -367,6 +371,7 @@ class Facts:
     texts: dict[str, tuple[str, str]] = field(default_factory=dict)
     to_confirm: list = field(default_factory=list)
     documents: list = field(default_factory=list)
+    kept: dict = field(default_factory=dict)
     more_words: tuple[str, ...] = ()
     request_sha256: str = ""
     has_record_mark: bool = False
@@ -434,13 +439,17 @@ async def _facts(
     facts.texts = await _texts(session, wording)
 
     facts.documents = await artifacts.document_copies(session, req.id)
-    copies = [(title, copy) for _id, title, copy in facts.documents if copy is not None]
+    facts.kept = await reuse.kept_back(session, req.id)
+    attached = [(title, copy) for _id, title, copy in facts.documents if copy is not None]
+    copies = [(title, copy) for title, copy in attached if copy.id not in facts.kept]
     if not facts.documents:
         facts.why_not["copies"] = NO_DOCUMENT
-    elif len(copies) < len(facts.documents):
+    elif len(attached) < len(facts.documents):
         facts.why_not["copies"] = COPIES_MISSING
     elif stopped := await reuse.stopped_copy(session, req):
         facts.why_not["copies"] = stopped
+    elif not copies:
+        facts.why_not["copies"] = ALL_KEPT
     facts.own["copies"] = {"copies": "\n".join(_copy_line(*pair) for pair in copies)}
     facts.why["copies"] = ("1 released copy is attached." if len(copies) == 1
                            else f"{len(copies)} released copies are attached.")
@@ -586,7 +595,7 @@ def _offer(kind: str, facts: Facts) -> Offer:
     # The newest letter counts too: a second press on the same screen then gives a 409.
     basis = artifacts.text_hash(json.dumps({
         "kind": kind, "text": body, "values": values,
-        "copies": artifacts.copies_hash(facts.documents),
+        "copies": artifacts.copies_hash(facts.documents, facts.kept),
         "newest_letter": str(facts.newest.id) if facts.newest is not None else None,
         # "It asks for nothing else" is about these words of the request.
         "request": facts.request_sha256 if kind == "not_kept" else None,
@@ -665,7 +674,7 @@ async def read_answer(
     if current is not None and current.text_sha256 != artifacts.text_hash(draft):
         current = None
     moved = (current is not None and current.kind == "copies"
-             and current.copies_sha256 != artifacts.copies_hash(facts.documents))
+             and current.copies_sha256 != artifacts.copies_hash(facts.documents, facts.kept))
     redated = await artifacts.letter_redated(session, req, current)
     reworded = artifacts.letter_reworded(req, current)
 
@@ -721,6 +730,8 @@ async def read_answer(
     if (approved is not None and not done
             and await artifacts.message_after(session, req, approved)):
         reason = f"{reason} {artifacts.NEW_MESSAGE}"
+    if not done:
+        reason = " ".join([reason, *facts.kept.values()])
     step = await _next_step(session, req)
     return {
         "request_id": str(req.id),
@@ -733,7 +744,13 @@ async def read_answer(
         "source": "saved" if show_saved else offer.source if offer is not None else "standard",
         "copies": [{"id": str(copy.id), "title": title, "file_name": copy.file_name,
                     "sha256": copy.sha256, "status": copy.status}
-                   for _id, title, copy in facts.documents if copy is not None],
+                   for _id, title, copy in facts.documents
+                   if copy is not None and copy.id not in facts.kept],
+        # Attached, but left out of the answer. A person must see it.
+        "kept_back": [{"id": str(copy.id), "title": title, "file_name": copy.file_name,
+                       "why": facts.kept[copy.id]}
+                      for _id, title, copy in facts.documents
+                      if copy is not None and copy.id in facts.kept],
         "contact": req.requester_contact or req.requester_email or "",
         "saved_response_sha256": artifacts.text_hash(draft),
         "approved_response_sha256": req.approved_response_sha256 if _is_approved(req) else None,
@@ -833,7 +850,8 @@ async def save_answer(
                         f"{facts.own['not_kept']['records']}")
         elif data.kind == "copies":
             citation = "Released copies: " + "; ".join(
-                clean(title) or clean(copy.file_name) for _id, title, copy in facts.documents)
+                clean(title) or clean(copy.file_name) for _id, title, copy in facts.documents
+                if copy.id not in facts.kept)
         if data.kind in RESPONSE_KINDS:
             await workflow.add_note(session, req, person, "citation", citation, unique=True)
             await workflow.save_response_draft(session, req, person, text=letter, citation="")
@@ -845,7 +863,7 @@ async def save_answer(
         session.add(RequestLetter(
             request_id=req.id, kind=data.kind, text_sha256=artifacts.text_hash(letter),
             basis_sha256=offer.basis_sha256,
-            copies_sha256=(artifacts.copies_hash(facts.documents)
+            copies_sha256=(artifacts.copies_hash(facts.documents, facts.kept)
                            if data.kind == "copies" else None),
             asks_nothing_else=data.kind == "not_kept",
             request_sha256=facts.request_sha256 if data.kind == "not_kept" else None,

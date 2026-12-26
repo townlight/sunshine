@@ -246,8 +246,10 @@ def test_mark_19_no_sentence_says_that_a_copy_is_safe():
                  if name.isupper() and not name.startswith("_") and isinstance(value, str)}
     assert len(sentences) > 8
     for sentence in sentences:
-        assert len(sentence) <= 300 and not set(sentence) & set("<>{}`\\") and "://" not in sentence
-        assert not any(word in sentence.lower() for word in (
+        # The name of the document is added apart (see reuse.OPEN_AGAINST). Check the words alone.
+        words = sentence.replace("{title}", "")
+        assert len(words) <= 300 and not set(words) & set("<>{}`\\") and "://" not in words
+        assert not any(word in words.lower() for word in (
             "safe", "no warning", "no private", "cleared", "sure"))
 
 

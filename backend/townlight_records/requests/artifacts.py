@@ -41,6 +41,10 @@ NEW_MESSAGE = (
 )
 
 
+# In the text of an export or a package, at a document whose copy is left out.
+STAYS_BACK = "Release Status: kept back, not in this answer"
+
+
 def text_hash(value: str) -> str:
     return hashlib.sha256(value.encode("utf-8")).hexdigest()
 
@@ -75,14 +79,29 @@ async def document_copies(session, request_id):
     return [(document_id, title or "", latest.get(document_id)) for document_id, title in documents]
 
 
-def copies_hash(documents):
-    """Which documents there are, and the latest copy of each one.
+def copies_hash(documents, kept=()):
+    """Which documents there are, the latest copy of each one, and which of them stay back.
 
     A document without a copy counts too. A new wording or due date never changes it.
     """
     return text_hash(json.dumps(sorted(
         [str(document_id), str(copy.id) if copy is not None else "",
-         copy.sha256 if copy is not None else ""] for document_id, _title, copy in documents)))
+         copy.sha256 if copy is not None else "",
+         *(["stays back"] if copy is not None and copy.id in kept else [])]
+        for document_id, _title, copy in documents)))
+
+
+async def copies_now(session, req):
+    """The hashes of an approval, export or package that fits the copies of today.
+
+    An answered request keeps its approval when a decision came later. The file itself is stopped.
+    """
+    from townlight_records.requests import reuse
+    documents = await document_copies(session, req.id)
+    hashes = {copies_hash(documents, await reuse.kept_back(session, req.id))}
+    if req.fulfilled_at is not None:
+        hashes.add(copies_hash(documents))
+    return hashes
 
 
 async def copies_changed(session, req):
@@ -90,7 +109,7 @@ async def copies_changed(session, req):
     letter = await newest_letter(session, req.id, ("copies", "not_kept"))
     return (letter is not None and letter.kind == "copies"
             and letter.text_sha256 == req.approved_response_sha256
-            and letter.copies_sha256 != copies_hash(await document_copies(session, req.id)))
+            and letter.copies_sha256 not in await copies_now(session, req))
 
 
 async def letter_redated(session, req, letter):
@@ -118,8 +137,11 @@ async def finished_artifacts(session, req):
     """The finished exports and packages that still fit the approved response.
 
     With a letter from the request pile they must fit the release copies too, or a package with a
-    withdrawn copy would count. A request without such a letter follows the old rule.
+    withdrawn copy would count. A request without such a letter follows the old rule, but only while
+    no copy stays back, in the file or today.
     A file holds the words of the request, so for every request it must fit the words of today.
+    A file from before the approval does not count: a changed decision can take the approval away
+    and bring the copies back to what they were, and the old file must not come back with them.
     """
     statement = select(RequestArtifact).where(
         RequestArtifact.request_id == req.id, RequestArtifact.completed_at.is_not(None),
@@ -127,10 +149,18 @@ async def finished_artifacts(session, req):
         or_(RequestArtifact.words_sha256.is_(None),
             RequestArtifact.words_sha256 == words_hash(req)),
     )
+    if req.approved_at is not None:
+        statement = statement.where(RequestArtifact.completed_at >= req.approved_at)
+    now = await copies_now(session, req)
     if await has_response_letter(session, req.id):
-        statement = statement.where(RequestArtifact.copies_sha256 == copies_hash(
-            await document_copies(session, req.id)))
-    return (await session.execute(statement)).scalars().all()
+        statement = statement.where(RequestArtifact.copies_sha256.in_(now))
+    rows = (await session.execute(statement)).scalars().all()
+    if req.fulfilled_at is None:
+        from townlight_records.requests import reuse
+        kept = await reuse.kept_back(session, req.id)
+        rows = [row for row in rows if row.copies_sha256 in now
+                or not kept and STAYS_BACK not in row.content]
+    return rows
 
 
 async def has_unread_file(session, request_id):
@@ -250,6 +280,18 @@ def _damaged_copies(profile_root, copies):
     return names
 
 
+def _going_out(view, kept):
+    """The request for an export or a package, without the copies that stay back."""
+    names = ("release_original_path", "release_stored_path", "release_file_name", "release_sha256",
+             "release_note", "release_added_by")
+    return view.model_copy(update={"documents": [
+        document.model_copy(update={
+            **dict.fromkeys(names, ""), "release_size_bytes": 0,
+            "release_added_at_unix_seconds": None, "status": "attached for response review",
+            "release_status": STAYS_BACK.partition(": ")[2]})
+        if document.attachment_id in kept else document for document in view.documents]})
+
+
 async def package_problems(session, req, view, profile_root):
     """What a person must still do before the release package can be built. One rule for the
     package and for the screen that says it in advance."""
@@ -261,13 +303,11 @@ async def package_problems(session, req, view, profile_root):
     if not view.exemption_decisions:
         problems.append("Save release, redact, or exempt decisions before building a release package.")
     elif view.documents:
-        # A later decision for the same document takes the place of the earlier one.
-        now = set((await reuse.decisions_now(session, req)).values())
-        problems += [
-            f"Attach a {required} before packaging these decisions."
-            for decision, required in (("release", "release-ready copy"), ("redact", "redacted copy"))
-            if decision in now and not any(doc.release_status == required and doc.release_sha256 for doc in view.documents)]
-    copies = [copy for _id, _title, copy in await document_copies(session, req.id) if copy is not None]
+        problems += [f"Attach a {needed} before packaging these decisions."
+                     for needed in await reuse.copies_needed(session, req)]
+    kept = await reuse.kept_back(session, req.id)
+    copies = [copy for _id, _title, copy in await document_copies(session, req.id)
+              if copy is not None and copy.id not in kept]
     return problems + [
         f"The file of the release copy {name} is missing or was changed. Attach the release copy again."
         for name in await asyncio.to_thread(_damaged_copies, profile_root, copies)]
@@ -278,14 +318,17 @@ async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixt
     workflow.ensure_active(req)
     await reuse.refuse_stopped_copy(session, req)
     view = await request_view(session, req)
-    counts = _counts(view)
+    documents, kept = await document_copies(session, req.id), await reuse.kept_back(session, req.id)
+    out = _going_out(view, {str(document_id) for document_id, _title, copy in documents
+                            if copy is not None and copy.id in kept})
+    counts = _counts(out)
     if kind == "response":
         require_current_approval(req)
     else:
         problems = await package_problems(session, req, view, profile_root)
         if problems:
             raise ValueError(problems[0])
-    content = render(view, kind)
+    content = render(out, kind)
     if demo_fixture is not None:
         content = ("## Demo Fixture Identity\n"
             f"Municipality: {demo_fixture['municipality_name']}\n"
@@ -296,7 +339,7 @@ async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixt
         content += "\n## Package Counts\n" + "\n".join(f"{key.replace('_', ' ').title()}: {value}" for key, value in counts.items()) + "\n"
     artifact = RequestArtifact(id=uuid.uuid4(), request_id=req.id, kind=kind, content=content,
                                sha256=text_hash(content), response_sha256=text_hash(req.response_draft or ""),
-                               copies_sha256=copies_hash(await document_copies(session, req.id)),
+                               copies_sha256=copies_hash(documents, kept),
                                words_sha256=words_hash(req),
                                actor_id=actor.user.id, **counts)
     session.add(artifact)
@@ -342,8 +385,10 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
         require_current_approval(req)
         if text_hash(req.response_draft) != artifact.response_sha256:
             raise ValueError("The response changed after export preparation. Prepare the approved current response again.")
-    if (artifact.copies_sha256 is not None and await has_response_letter(session, req.id)
-            and artifact.copies_sha256 != copies_hash(await document_copies(session, req.id))):
+    kept = await reuse.kept_back(session, req.id)
+    if (artifact.copies_sha256 is not None
+            and (kept or STAYS_BACK in artifact.content or await has_response_letter(session, req.id))
+            and artifact.copies_sha256 not in await copies_now(session, req)):
         raise ValueError("The copies changed after this file was prepared. Prepare it again.")
     if artifact.words_sha256 not in (None, words_hash(req)):
         raise ValueError(
@@ -360,7 +405,8 @@ async def complete_artifact(session, req, actor, artifact_id, path_text, profile
         public_summary="The approved response package was exported for release." if response else "Staff prepared the release package for fulfillment.",
         audit_note=f"Verified {artifact.kind} at {path}; sha256 {artifact.sha256}.",
     )
-    return f"Records {artifact.kind} written and verified at {path}."
+    done = f"Records {artifact.kind} written and verified at {path}."
+    return " ".join([done, *kept.values()])
 
 
 async def fulfill(session, req, actor):

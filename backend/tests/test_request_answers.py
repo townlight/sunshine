@@ -436,7 +436,7 @@ async def test_mark_01_a_letter_with_the_facts_and_no_ai(desk, monkeypatch):
         "source": "standard", "copies": [], "contact": "eve@example.org",
         "saved_response_sha256": artifacts.text_hash(""), "approved_response_sha256": None,
         "basis_sha256": view["basis_sha256"], "confirms_mark": False, "next_step": "approve",
-        "more_words": [], "before_close": [],
+        "more_words": [], "before_close": [], "kept_back": [],
     }
     assert len(view["basis_sha256"]) == 64
 

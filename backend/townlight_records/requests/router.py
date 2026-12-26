@@ -88,7 +88,7 @@ async def _refuse_stopped_copy(session: AsyncSession, req: RecordsRequest) -> No
     try:
         await reuse.refuse_stopped_copy(session, req)
     except ValueError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from None
+        raise reuse.http_error(400, error) from None
 
 
 async def log_timeline(
