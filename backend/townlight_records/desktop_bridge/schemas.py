@@ -483,6 +483,84 @@ class AuditView(NativeView):
     entry_hash: str
 
 
+class RecordsRequestSummary(NativeView):
+    """Bounded list row for the Records main screen. Detail stays in RecordsView."""
+
+    id: str
+    request_id: str
+    public_tracking_number: str
+    requester: str
+    requester_contact: str
+    submitted_via: str
+    summary: str
+    status: str
+    assigned_to: str
+    deadline: str
+    deadline_basis: str
+    fee_estimate: str
+    created_at_unix_seconds: int | None
+    deadline_reviewed_at_unix_seconds: int | None
+    approved_at_unix_seconds: int | None
+    fulfilled_at_unix_seconds: int | None
+    closed_at_unix_seconds: int | None
+    document_count: int
+    message_count: int
+    timeline_count: int
+    search_session_count: int
+    exemption_decision_count: int
+    fee_line_item_count: int
+    release_package_count: int
+    public_status_event_count: int
+    clarification_note_count: int
+    search_note_count: int
+
+
+class RecordsRequestPage(NativeView):
+    items: list[RecordsRequestSummary]
+    next_cursor: str | None = None
+    total: int
+
+
+class RecordsNotificationPage(NativeView):
+    items: list["NotificationView"]
+    next_cursor: str | None = None
+    total: int
+
+
+class RecordsPublicationPage(NativeView):
+    items: list["PublicationView"]
+    next_cursor: str | None = None
+    total: int
+
+
+class RecordsAuditPage(NativeView):
+    items: list["AuditView"]
+    next_cursor: str | None = None
+    total: int
+
+
+class RecordsSearchItem(NativeView):
+    module_id: str
+    kind: Literal["request", "notification", "publication", "audit"]
+    id: str
+    request_id: str | None = None
+    title: str
+    snippet: str
+    citation: str
+    status: str
+
+
+class RecordsSearchPage(NativeView):
+    items: list[RecordsSearchItem]
+    next_cursor: str | None = None
+    total: int
+
+
 RecordsView.model_rebuild()
 RecordsOperationRead.model_rebuild()
 RecordsStateRead.model_rebuild()
+RecordsRequestPage.model_rebuild()
+RecordsNotificationPage.model_rebuild()
+RecordsPublicationPage.model_rebuild()
+RecordsAuditPage.model_rebuild()
+RecordsSearchPage.model_rebuild()
