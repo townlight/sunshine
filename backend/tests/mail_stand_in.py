@@ -381,6 +381,7 @@ class Outside:
 
     def __init__(self, monkeypatch):
         self.tried = []
+        self._resolved: set[str] = set()
         near = {"127.0.0.1", "127.0.0.2", "localhost", "::1", None, "",
                 urlsplit(os.environ.get("DATABASE_URL", "")).hostname}
         connect, connect_ex = socket.socket.connect, socket.socket.connect_ex
@@ -389,7 +390,7 @@ class Outside:
         def allowed(host):
             if isinstance(host, bytes):
                 host = host.decode()
-            if host in near:
+            if host in near or host in self._resolved:
                 return
             self.tried.append(host)
             raise OSError("The tests do not leave this computer.")
@@ -408,7 +409,11 @@ class Outside:
 
         def guarded_lookup(host, *more, **options):
             allowed(host)
-            return lookup(host, *more, **options)
+            found = lookup(host, *more, **options)
+            for family, _kind, _proto, _name, address in found:
+                if family in (socket.AF_INET, socket.AF_INET6):
+                    self._resolved.add(address[0])
+            return found
 
         monkeypatch.setattr(socket.socket, "connect", guarded_connect)
         monkeypatch.setattr(socket.socket, "connect_ex", guarded_connect_ex)
