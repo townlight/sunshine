@@ -15,6 +15,7 @@ from sqlalchemy import select, true
 
 from townlight_records.models.document import Document
 from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
+from townlight_records.models.records_evidence import RequestExemptionDecision
 from townlight_records.models.records_files import (
     ReleaseCopyReuse,
     RequestFileEvidence,
@@ -73,6 +74,11 @@ PAGE_ORIGINAL = (
     "This copy is the same file as an original that has blacked-out parts. "
     "Townlight does not give out the original."
 )
+PAGE_NOT_BLACKED_OUT = (
+    "The decision for this document is to black out parts, and this copy is the same file as the "
+    "original. Attach the blacked-out copy."
+)
+PAGE_SAME_AS_ORIGINAL = "This is the same file as the original."
 PAGE_NOT_IN_PACKAGE = "This copy is not in the release package of the approved answer."
 PAGE_SOURCE_CLOSED = "The source of this document changed or is not public any more."
 WARNING = "This request may be about the person who asked."
@@ -274,6 +280,38 @@ async def verified_release(session, copy_id, *, for_request=None, lock=False) ->
     return Release(copy, req, evidence.title, answer)
 
 
+async def same_as_original(session, copy) -> bool:
+    """This copy is byte for byte the document that it is a copy of."""
+    return copy.reused_from_id is None and copy.sha256 == await session.scalar(
+        select(Document.file_hash)
+        .join(RequestDocument, RequestDocument.document_id == Document.id)
+        .where(RequestDocument.id == copy.attachment_id))
+
+
+async def _must_be_blacked_out(session, req, copy) -> bool:
+    """A person decided to black out parts of this document.
+
+    A decision names its document in free words. When these words fit no document of the request,
+    nobody can tell which one it is, so the decision counts for each of them.
+    """
+    sources = list(await session.scalars(
+        select(RequestExemptionDecision.source).where(
+            RequestExemptionDecision.request_id == req.id,
+            RequestExemptionDecision.decision == "redact")))
+    if not sources:
+        return False
+    names = {row.id: [_words(row.citation), _words(row.title)] for row in await session.execute(
+        select(RequestDocument.id, RequestFileEvidence.citation, RequestFileEvidence.title)
+        .outerjoin(RequestFileEvidence, RequestFileEvidence.id == RequestDocument.id)
+        .where(RequestDocument.request_id == req.id))}
+    for source in map(_words, sources):
+        meant = {place for place, own in names.items()
+                 if any(_phrase(name, source) for name in own)}
+        if not meant or copy.attachment_id in meant:
+            return True
+    return False
+
+
 async def page_problem(session, req, copy, *, lock=False) -> str:
     """Why this copy may not go to the person who made this request, or "".
 
@@ -292,16 +330,17 @@ async def page_problem(session, req, copy, *, lock=False) -> str:
             return STOPPED
     elif await withdrawn_files(session, req, [copy], lock=lock, own=True):
         return PAGE_WITHDRAWN
-    # Also when a newer copy took the place of the blacked-out one. The document of a copy that is
-    # reused is the released file itself, so it has no original.
+    # In any request, and also when a newer copy took the place of the blacked-out one. The document
+    # of a copy that is reused is the released file itself, so it has no original.
     if await session.scalar(
             select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
             .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
-            .where(RequestReleaseCopy.request_id == req.id,
-                   RequestReleaseCopy.status == "redacted copy",
+            .where(RequestReleaseCopy.status == "redacted copy",
                    RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256)
             .limit(1)):
         return PAGE_ORIGINAL
+    if await same_as_original(session, copy) and await _must_be_blacked_out(session, req, copy):
+        return PAGE_NOT_BLACKED_OUT
     if await package_problem(session, req, copy):
         return PAGE_NOT_IN_PACKAGE
     document = await session.scalar(

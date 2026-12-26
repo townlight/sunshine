@@ -147,7 +147,10 @@ async def page_box(session: AsyncSession, req) -> dict | None:
                 copies.append({
                     "copy_id": str(copy.id), "title": title, "file_name": page_name(copy.file_name),
                     "size_bytes": copy.size_bytes, "kind": copy.status, "can_put": not why,
-                    "why_not": why or None})
+                    "why_not": why or None,
+                    # It stops nothing. A person looks once more if this paper may go out whole.
+                    "note": (reuse.PAGE_SAME_AS_ORIGINAL
+                             if not why and await reuse.same_as_original(session, copy) else "")})
     return {
         "sent_at": town_iso(access.received_at, zone),
         "can_put": not problem, "why_not": problem or None,

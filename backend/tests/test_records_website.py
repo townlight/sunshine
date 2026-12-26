@@ -910,6 +910,86 @@ async def test_an_original_that_took_the_place_of_a_blacked_out_copy(town):
     assert copy["why_not"] == reuse.PAGE_ORIGINAL
 
 
+async def _attach_original(town, request_id, title, status="release-ready copy"):
+    """A document whose release copy is the original file itself."""
+    attachment = await town.attach(request_id, title, copy=False)
+    made = await town.api.post(
+        f"/desktop/v1/requests/{request_id}/documents/{attachment}/release-copy",
+        headers=town.headers, json={
+            "status": status, "note": "x",
+            "file": staged_file(town.app, f"{title}.txt", await _original_bytes(town, title))})
+    assert made.status_code == 200, made.text
+
+
+async def _say(town, request_id, decision, source):
+    await town.act(request_id, "add-records-exemption-decision", {
+        "exemptionSource": source, "exemptionKind": "Read by a person",
+        "exemptionFinding": "Read", "exemptionBasis": "Law", "exemptionDecision": decision})
+
+
+async def _finished_copies(town, request_id):
+    await town.press(await town.view(request_id))
+    await town.finish(request_id)
+    return {copy["title"]: copy for copy in (await town.detail(request_id))["website"]["copies"]}
+
+
+async def test_an_original_that_is_blacked_out_in_another_request_stops(town):
+    first = await town.request()
+    await town.attach(first, "Plan", status="redacted copy")
+    request_id, _token = await town.send()
+    attachment = await town.attach(request_id, "The same plan", copy=False)
+    made = await town.api.post(
+        f"/desktop/v1/requests/{request_id}/documents/{attachment}/release-copy",
+        headers=town.headers, json={
+            "status": "release-ready copy", "note": "x",
+            "file": staged_file(town.app, "again.txt", await _original_bytes(town, "Plan"))})
+    assert made.status_code == 200, made.text
+    await town.decided(request_id)
+    copies = await _finished_copies(town, request_id)
+    assert copies["The same plan"]["why_not"] == reuse.PAGE_ORIGINAL
+
+
+@pytest.mark.parametrize(("source", "stopped"), [
+    ("Plan", {"Plan"}), ("plan, page 3", {"Plan"}),
+    # Nobody can tell which document it is, so each original stops.
+    ("Page 3", {"Plan", "Map"}), ("FILE-1", {"Plan", "Map"}),
+])
+async def test_an_original_with_the_decision_to_black_out_stops(town, source, stopped):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await _attach_original(town, request_id, "Map")
+    # One other document has a blacked-out copy, so the package can be made.
+    await town.attach(request_id, "Blacked out", status="redacted copy")
+    await _say(town, request_id, "redact", source)
+    await _say(town, request_id, "release", "Blacked out")
+    copies = await _finished_copies(town, request_id)
+    assert {title for title, copy in copies.items()
+            if copy["why_not"] == reuse.PAGE_NOT_BLACKED_OUT} == stopped
+    assert copies["Blacked out"]["can_put"]
+
+
+async def test_a_decision_to_black_out_after_the_putting_stops_the_file(town):
+    request_id, token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await town.decided(request_id)
+    copy = (await _finished_copies(town, request_id))["Plan"]
+    # Without such a decision a person sees one line, and decides.
+    assert (copy["can_put"], copy["note"]) == (True, "This is the same file as the original.")
+    await town.put(request_id)
+    file, = (await town.page(token))["files"]
+    await change("INSERT INTO request_exemption_decisions (id, request_id, position, source, kind,"
+                 " finding, decision, basis, reviewer_label) VALUES (gen_random_uuid(), :r, 9,"
+                 " 'Plan', 'x', 'x', 'redact', 'x', 'x')", r=uuid.UUID(request_id))
+    with pytest.raises(website.WebsiteError, match="^gone$"):
+        await town.part(token, file)
+
+
+async def test_a_copy_that_is_not_the_original_has_no_note(town):
+    request_id, _token = await town.web_answered()
+    copy, = (await town.detail(request_id))["website"]["copies"]
+    assert (copy["can_put"], copy["note"]) == (True, "")
+
+
 async def test_a_file_from_another_module_goes_out_while_its_source_is_public(town):
     request_id, token, file = await town.with_page()
     text = "Reviewed plan"
