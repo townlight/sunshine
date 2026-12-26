@@ -299,14 +299,36 @@ file route and the closing all use it. All of this must be true:
 - the document belongs to no department, and the two requests do not belong to different departments;
 - the source of the document (Planning, Permitting, Inspections) is still public and unchanged;
 - the file is not a note in place of a file, and a "redacted" copy is not the same file as the original;
-- the file is not the original of a document that has, or had, a blacked-out copy in any request;
-- it is not the original of its own document, when a person decided to black out parts of that document. This is
-  the same check as for the private page (see "What goes out").
+- the file is not the original of a document that has, or had, a blacked-out copy in any request. A copy that
+  is marked as blacked out, but has the same bytes as its own document, does not count here;
+- it is not the original of its own document, when a decision to black out parts or to keep something back
+  counts for that document. See "When a decision speaks against the original".
 
 If one is missing, the copy is not in the offers: no title, name, number, hash or reason. Only the count
 `looked_at` can include its request, because the search counts each request that has the answer `anyone`
 for a copy, before the full check. An attach
 gets the same sentence for every such copy and for a number that does not exist.
+
+### When a decision speaks against the original
+
+This counts for the offers, for the private page, and for a request that is still open. It looks only at a copy
+that is the same file as its original.
+
+- A decision names its document in free words. Townlight is sure only when these words are exactly the title or
+  the citation of one document (capitals and signs do not count). **Otherwise the decision counts for every
+  document of the request**, also when it was about a paper that is not in the list.
+- The decisions `redact` (black out parts) and `exempt` (keep it back) both stop the original.
+- **A later decision for the same document, or with the same words, takes the place of the earlier one.** So a
+  clerk can repair a mistake with a new decision `release`. The list and the audit log keep both.
+- A later `release` with exactly the title of one document also answers the unsure decisions before it, for this
+  one document.
+- When the words are the title of more than one document, a later `release` takes nothing back, because it can be
+  about another one.
+- While the request is open, `before_close` says it, and the request cannot be approved, exported, packaged or
+  marked as answered. The clerk attaches a copy without the private parts, or saves the new decision.
+
+An original that has a blacked-out copy in *another* request does not stop an open request. It never goes on
+the private page and is never offered.
 
 ### How an earlier answer is found
 
@@ -368,14 +390,21 @@ A flood of requests must not stop the work. This counts for the website, the mai
   nothing**, in one transaction. So is turning off the local AI. With more, the import works in steps: the
   requests, their due dates and their own marks are saved together, and the rest comes after that. An import
   that stopped in the piles is finished when a person adds the same import again, or by the next import.
+- **When requests change again and again during the work**, an import and turning off the local AI try up to five
+  times. If piles still wait after that, the answer says so in `message`.
+- The lock of the audit log is taken last, after the piles. Every other change in Townlight needs this lock.
+- One text that Townlight cannot read stops nothing. It gets no suggestion, and the log names the number of the
+  request in the database and the kind of the fault, without the words. This is not true for the local AI: there
+  such a text gives a problem on the screen of the local AI.
 - **The piles are calculated without a lock**, in a thread of their own. Then Townlight takes the lock, checks
-  the requests again and saves. A request that was answered or changed in the meantime is left out. Older piles
-  never take the place of newer ones.
+  the requests again and saves. When a request was answered or changed in the meantime, each pile with it is left
+  out as a whole, because it can be just the one that held the others together. Then the piles are calculated
+  again. Older piles never take the place of newer ones.
 - For the website the calculation can take longer than one round. It goes on between two rounds, and it rests
   after a cancel and when nobody asked for it for a minute. New piles come at most once a minute.
 - Equal requests count as one with the weight of all. When very many requests stand on one shelf (the same
-  place, person, code or kind of paper in the same period), letters that differ only in free words are compared
-  with the first of them.
+  place, person, code or kind of paper in the same period), letters that differ only in free words are taken as
+  one letter, but only while one free word is in all of them that have any.
 
 **What is not compared gets no pile. It never gets a wrong one.** These are the limits:
 
@@ -384,8 +413,28 @@ A flood of requests must not stop the work. This counts for the website, the mai
   wrong, because what is left out can be just what keeps two requests apart.
 - On a shelf with more than 500 different requests each one is compared with its 200 nearest neighbours on both
   sides. One request is compared with at most 1,000 others.
-- When requests name more than 5,000 codes or addresses, Townlight does not look in the town's records which
-  code belongs to which address.
+- On such a shelf, letters with the same facts make at most five bundles that another letter can join. A letter
+  that fits none of the first five stands alone and is compared like any other request.
+- Of equal requests that the rules do not join, such as very vague ones, only the first 20 are compared.
+- The joining of the pairs stops after 5,000,000 steps. The surest pairs come first.
+- With more than 1,000 projects on one street, only the same project joins for "same subject". The **Why** line
+  looks at 200 links at most.
+- When requests name more than 5,000 codes or addresses, or when more than 20,000 parts of records match,
+  Townlight does not look in the town's records which code belongs to which address. For one code in one part it
+  reads the first five places.
+- Spelling slips are repaired only in words of 5 to 40 letters.
+
+**With the local AI on** the rules and their limits stay for new requests, until the AI has read them. The AI
+has its own limits:
+
+- It compares each request with the 12 nearest that nothing speaks against, out of the 150 nearest texts, and
+  with those that a town record ties to it. After that it compares two requests that both match a third one,
+  until a request matches 12 others.
+- It reads the first 4,500 and the last 1,500 letters of a text that is longer than 6,000.
+- For two groups it needs at most 40 answers and not one for each pair.
+- **It does not know the limit of 150 names.** So the AI can suggest a pile with a request that the rules compare
+  with no other text. Another house number, code, number or period still stops it, but not another person or
+  project. As with each pile of the AI, a person must read it.
 
 A person can still find such requests with the search and answer them one by one.
 
@@ -443,9 +492,10 @@ a file, and for a part once more under the locks after the reading:
   public;
 - nobody said "withdrawn" for this file, here or in another answer. A reused copy must still be for anyone;
 - it is not the original of a document that has, or had, a blacked-out copy in any request;
-- it is not the original of its own document, when a person decided to black out parts of that document. A
-  decision names its document in free words. If these fit no document of the request, the decision counts for
-  each one. Without such a decision an original can go out, and the box says that it is the original;
+- it is not marked as blacked out while it has the same bytes as its original;
+- it is not the original of its own document, when a decision to black out parts or to keep something back counts
+  for that document. See "When a decision speaks against the original". Without such a decision an original can
+  go out, and the box says that it is the original;
 - the bytes on the disk are those bytes. The part comes from the same reading that checks the whole file.
 
 A file has at most 100 MiB and goes in parts of 4 MiB. A page holds at most 50 files.

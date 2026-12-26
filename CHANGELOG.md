@@ -13,7 +13,8 @@
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
 - The main screen of the Windows app loads much faster when a town has many requests. The answer of `GET /desktop/v1/records-state` is the same as before, but the server now reads all requests with a fixed number of queries.
-- A released copy that is the same file as an original is no longer offered to others when that original has a blacked-out copy in any request, or when the decision for its document is to black out parts. A request that is still open and holds such an offered copy cannot be closed with it.
+- A released copy that is the same file as an original is no longer offered to others when that original has a blacked-out copy in any request, or when a decision to black out parts or to keep something back counts for its document. A request that is still open and holds such an offered copy cannot be closed with it.
+- An open request can no longer be approved, packaged or marked as answered with the original of a document when a decision "redact" or "exempt" counts for that document. A decision whose words are not exactly the title or the citation of one document counts for every document of the request. A later decision "release" with the exact title takes the earlier one back. The list and the audit log keep both.
 - A flood of requests no longer stops the import, the mailbox and the website. Due dates and marks are saved first, in small parts. The piles are calculated without a lock, and then saved in one short step. The piles for normal work stay the same. With very many requests, or with a request that names more than 150 things, some requests get no suggestion for a pile. They never get a wrong one for this reason. The limits are in `docs/architecture/request-pile.md`.
 
 ### Security
