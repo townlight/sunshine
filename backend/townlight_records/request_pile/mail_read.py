@@ -207,7 +207,8 @@ async def read_signed_in(
     now = datetime.now(UTC)
     # A sign-in that ended in the middle still gives what came before.
     problem = (mail_sign_in.text_for(result["stopped"], box)
-               if result["stopped"] in ("ended", "blocked") else None)
+               if result["stopped"] in ("ended", "blocked", "no-access", "too-wide")
+               else None)
     settings.mailbox_last_read_at = now
     settings.mailbox_last_problem = problem
     settings.updated_by = getattr(actor, "id", None)

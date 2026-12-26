@@ -423,15 +423,17 @@ async def _wait_for_browser(sign_in: SignIn, listener: socket.socket) -> dict[st
     port = listener.getsockname()[1]
     arrived: asyncio.Future[dict[str, str]] = asyncio.get_running_loop().create_future()
     calls: set[asyncio.Task] = set()
+    answered: asyncio.Task | None = None
 
     async def one_call(reader: asyncio.StreamReader, writer: asyncio.StreamWriter) -> None:
+        nonlocal answered
         task = asyncio.current_task()
         calls.add(task)
-        answer = None
         try:
             head = await asyncio.wait_for(reader.readuntil(b"\r\n\r\n"), 10)
             answer = None if arrived.done() else _answer_in(head, sign_in, port)
             if answer is not None:
+                answered = task
                 arrived.set_result(answer)
                 page = _page("You can close this page and go back to Townlight.", "200 OK")
             else:
@@ -442,18 +444,21 @@ async def _wait_for_browser(sign_in: SignIn, listener: socket.socket) -> dict[st
             pass
         finally:
             calls.discard(task)
-            writer.close()
+            with contextlib.suppress(OSError):
+                writer.close()
 
     server = await asyncio.start_server(one_call, sock=listener, limit=16 * 1024)
     try:
         return await asyncio.wait_for(asyncio.shield(arrived), BROWSER_SECONDS)
     finally:
         server.close()
-        if arrived.done():
-            # The browser gets its page. Each other open call ends.
-            await asyncio.sleep(0)
+        if answered is not None:
+            # The browser gets its whole page. Each other open call ends.
+            await asyncio.wait({answered}, timeout=5)
         for call in list(calls):
             call.cancel()
+        with contextlib.suppress(TimeoutError):
+            await asyncio.wait_for(server.wait_closed(), 5)
 
 
 class SignInDesk:
@@ -714,13 +719,14 @@ async def forget(session: AsyncSession, web: MailWeb, *, actor, native_role: str
     settings.mailbox_token = None
     settings.mailbox_signed_in_as = settings.mailbox_signed_in_at = None
     settings.mailbox_last_problem = None
-    settings.updated_by = actor.id
+    settings.updated_by = getattr(actor, "id", None)
     settings.updated_at = datetime.now(UTC)
     await session.flush()
     new = mailbox.mailbox_view(settings)
     await write_audit_log(
         session=session, action="request-pile-forget-mailbox",
-        resource_type="request_pile_settings", resource_id=str(settings.id), user_id=actor.id,
+        resource_type="request_pile_settings", resource_id=str(settings.id),
+        user_id=getattr(actor, "id", None),
         details={"old": old, "new": new, "kind": kind, "native_role": native_role}, commit=False)
     await session.commit()
     message = "Sign-in forgotten on this PC. No mail was changed."

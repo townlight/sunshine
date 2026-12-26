@@ -67,6 +67,8 @@ async def load(access, box, message_id: str, limit: int) -> tuple[str, bytes]:
     answer = await access.get(
         f"{_user(box)}/messages/{quote(message_id, safe='')}/$value",
         headers=HEADERS, limit=limit)
+    if answer.status_code == 403:
+        raise MailCallError("no-access")
     if answer.status_code == 404:
         return "gone", b""
     if answer.status_code != 200 or not answer.body:

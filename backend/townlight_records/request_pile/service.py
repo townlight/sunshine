@@ -647,10 +647,11 @@ async def save_mailbox(session: AsyncSession, data, *, actor, native_role: str) 
 
 
 async def forget_mailbox(session: AsyncSession, *, actor, native_role: str) -> dict:
-    await pile_lock(session)
-    settings = await get_settings_row(session)
-    return await mailbox_module.forget_mailbox(
-        session, settings, actor=actor, native_role=native_role
+    # One rule for every kind: a sign-in also tells Google to end the permission.
+    from townlight_records.request_pile import mail_sign_in
+
+    return await mail_sign_in.forget(
+        session, mail_sign_in.desk.web, actor=actor, native_role=native_role
     )
 
 

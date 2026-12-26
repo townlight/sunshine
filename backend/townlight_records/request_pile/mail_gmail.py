@@ -82,6 +82,9 @@ async def load(access, box, message_id: str, limit: int) -> tuple[str, bytes]:
     answer = await access.get(
         f"{ROOT}/messages/{quote(message_id, safe='')}?format=raw",
         limit=limit * 4 // 3 + 64 * 1024, units=_RAW)
+    if answer.status_code == 403:
+        raise MailCallError(
+            "blocked" if google_reason(answer) == "domainPolicy" else "no-access")
     if answer.status_code == 404:
         return "gone", b""
     if answer.status_code != 200:
