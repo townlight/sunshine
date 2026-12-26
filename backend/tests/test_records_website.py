@@ -25,11 +25,21 @@ from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
 from tests.test_desktop_records_files import staged_file
 from tests.test_desktop_records_public import public_headers
 from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
-from tests.test_released_before import PLAN, Office, audit_entries, change
+from tests.test_released_before import (
+    PLAN,
+    Office,
+    audit_entries,
+    change,
+    late_decision,
+    released_file,
+)
 from tests.test_request_answers import _alembic, _waiting, everything, stored
 from tests.test_townlight_core_migration_gates import _ephemeral_db_sync_url
 from tests.test_townlight_core_migration_gates import fresh_db as fresh_db  # noqa: PLC0414
 from townlight_records.database import bind_sources
+from townlight_records.models.audit import AuditLog
+from townlight_records.models.records_evidence import RequestExemptionDecision
+from townlight_records.models.records_files import RequestReleaseCopy
 from townlight_records.models.request import RecordsRequest, RequestStatus
 from townlight_records.models.request_pile import RequestPileMember
 from townlight_records.models.request_website import (
@@ -938,6 +948,102 @@ async def _finished_copies(town, request_id):
     return {copy["title"]: copy for copy in (await town.detail(request_id))["website"]["copies"]}
 
 
+async def test_one_title_inside_another_stops_both(town):
+    """Nobody can tell if "Site plan" is the plan, or the site plan of 2020."""
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await _attach_original(town, request_id, "Site plan 2020")
+    await town.decided(request_id)
+    await _finished_copies(town, request_id)
+    await late_decision(request_id, "redact", "Site plan")
+    assert [copy["why_not"] for copy in (await town.detail(request_id))["website"]["copies"]] == [
+        reuse.PAGE_AGAINST["redact"]] * 2
+
+
+async def test_a_good_copy_that_was_also_attached_as_a_document_is_not_stopped(town):
+    """The clerk of another request attached the blacked-out file as document and as its copy."""
+    request_id, _token = await town.send()
+    attachment = await town.attach(request_id, "Plan", status="redacted copy")
+    async with session_factory() as session:
+        good = await session.scalar(select(RequestReleaseCopy).where(
+            RequestReleaseCopy.attachment_id == uuid.UUID(str(attachment))))
+    contents = (await released_file(str(good.id))).read_bytes()
+    other = await town.request("Please send the budget of the swimming pool.")
+    made = await town.api.post(
+        f"/desktop/v1/requests/{other}/documents", headers=town.headers, json={
+            "title": "Both", "citation": "FILE-1",
+            "file": staged_file(town.app, "both.txt", contents)})
+    assert made.status_code == 200, made.text
+    made = await town.api.post(
+        f"/desktop/v1/requests/{other}/documents/"
+        f"{made.json()['request']['documents'][-1]['attachment_id']}/release-copy",
+        headers=town.headers, json={"status": "redacted copy", "note": "",
+                                    "file": staged_file(town.app, "both.txt", contents)})
+    assert made.status_code == 200, made.text
+    await town.decided(request_id, "redacted copy")
+    copies = await _finished_copies(town, request_id)
+    assert (copies["Plan"]["can_put"], copies["Plan"]["why_not"]) == (True, None)
+
+
+async def test_marked_as_blacked_out_but_the_same_as_its_original_stops(town):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan", status="redacted copy")
+    await town.attach(request_id, "Map")
+    await _say(town, request_id, "release", "Plan")
+    copies = await _finished_copies(town, request_id)
+    assert copies["Plan"]["why_not"] == reuse.PAGE_NOT_BLACKED_OUT
+
+
+@pytest.mark.parametrize("decision", ["redact", "exempt"])
+async def test_the_clerk_hears_of_the_original_while_the_request_is_open(town, decision):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await town.attach(request_id, "Blacked out", status="redacted copy")
+    await _say(town, request_id, decision, "Plan")
+    await _say(town, request_id, "release", "Blacked out")
+    why = reuse.OPEN_AGAINST[decision].format(title="Plan")
+    view = await town.view(request_id)
+    assert why in view["before_close"]
+    # The decision was a mistake. A later one takes its place, and the list keeps both.
+    await _say(town, request_id, "release", "Plan")
+    assert why not in (await town.view(request_id))["before_close"]
+    copies = await _finished_copies(town, request_id)
+    assert copies["Plan"]["can_put"]
+    assert sorted(one.decision for one in await rows(RequestExemptionDecision)) == sorted(
+        [decision, "release", "release"])
+    assert len([one for one in await rows(AuditLog)
+                if one.action == "add-records-exemption-decision"]) == 3
+
+
+async def test_a_mistake_is_repaired_without_a_blacked_out_copy(town):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await _say(town, request_id, "redact", "Plan")
+    await _say(town, request_id, "release", "PLAN")
+    assert (await _finished_copies(town, request_id))["Plan"]["can_put"]
+
+
+async def test_an_unsure_decision_needs_a_later_word_about_this_document(town):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await _say(town, request_id, "release", "Plan")
+    await _say(town, request_id, "exempt", "The letters of the lawyer")
+    why = reuse.OPEN_AGAINST["exempt"].format(title="Plan")
+    assert why in (await town.view(request_id))["before_close"]
+    await _say(town, request_id, "release", "Plan")
+    assert (await _finished_copies(town, request_id))["Plan"]["can_put"]
+
+
+async def test_a_release_takes_nothing_back_when_two_documents_have_the_title(town):
+    request_id, _token = await town.send()
+    await _attach_original(town, request_id, "Plan")
+    await _attach_original(town, request_id, "PLAN")
+    await _say(town, request_id, "redact", "Plan")
+    await _say(town, request_id, "release", "Plan")
+    assert reuse.OPEN_AGAINST["redact"].format(title="Plan") in (
+        await town.view(request_id))["before_close"]
+
+
 async def test_an_original_that_is_blacked_out_in_another_request_stops(town):
     first = await town.request()
     await town.attach(first, "Plan", status="redacted copy")
@@ -955,21 +1061,22 @@ async def test_an_original_that_is_blacked_out_in_another_request_stops(town):
 
 
 @pytest.mark.parametrize(("source", "stopped"), [
-    ("Plan", {"Plan"}), ("plan, page 3", {"Plan"}),
+    ("Plan", {"Plan"}), ("plan", {"Plan"}),
     # Nobody can tell which document it is, so each original stops.
-    ("Page 3", {"Plan", "Map"}), ("FILE-1", {"Plan", "Map"}),
+    ("plan, page 3", {"Plan", "Map"}), ("Page 3", {"Plan", "Map"}), ("FILE-1", {"Plan", "Map"}),
 ])
 async def test_an_original_with_the_decision_to_black_out_stops(town, source, stopped):
     request_id, _token = await town.send()
     await _attach_original(town, request_id, "Plan")
     await _attach_original(town, request_id, "Map")
-    # One other document has a blacked-out copy, so the package can be made.
     await town.attach(request_id, "Blacked out", status="redacted copy")
-    await _say(town, request_id, "redact", source)
     await _say(town, request_id, "release", "Blacked out")
-    copies = await _finished_copies(town, request_id)
+    await _finished_copies(town, request_id)
+    # An open request stops earlier. This is an answer from before that check.
+    await late_decision(request_id, "redact", source)
+    copies = {copy["title"]: copy for copy in (await town.detail(request_id))["website"]["copies"]}
     assert {title for title, copy in copies.items()
-            if copy["why_not"] == reuse.PAGE_NOT_BLACKED_OUT} == stopped
+            if copy["why_not"] == reuse.PAGE_AGAINST["redact"]} == stopped
     assert copies["Blacked out"]["can_put"]
 
 
@@ -982,9 +1089,7 @@ async def test_a_decision_to_black_out_after_the_putting_stops_the_file(town):
     assert (copy["can_put"], copy["note"]) == (True, "This is the same file as the original.")
     await town.put(request_id)
     file, = (await town.page(token))["files"]
-    await change("INSERT INTO request_exemption_decisions (id, request_id, position, source, kind,"
-                 " finding, decision, basis, reviewer_label) VALUES (gen_random_uuid(), :r, 9,"
-                 " 'Plan', 'x', 'x', 'redact', 'x', 'x')", r=uuid.UUID(request_id))
+    await late_decision(request_id, "redact", "Plan")
     with pytest.raises(website.WebsiteError, match="^gone$"):
         await town.part(token, file)
 
@@ -1429,11 +1534,25 @@ async def test_what_changed_while_the_piles_were_calculated_is_checked(town, slo
     await change("UPDATE records_requests SET status = 'closed', closed_at = now() WHERE id = :id",
                  id=uuid.UUID(ids[1]))
     slow.set()
-    # The other words were not read yet, so the piles still wait.
+    # One that changed can be the one that held the others together. So the pile waits as a whole.
     assert await town.run(website.sort_new_requests) > 0
-    assert await piles_of() == [set(ids[2:])]
+    assert await piles_of() == []
     await change("UPDATE request_pile_settings SET piles_saved_at = now() - interval '61 seconds'")
     assert await town.run(website.sort_new_requests) == 0 and await piles_of() == [set(ids[2:])]
+
+
+async def test_a_request_that_closes_during_the_calculation_drops_its_pile(town, slow):
+    """Each of the two others is like the middle one, and not like the other."""
+    words = "Please send the budget for 7 Oak Road for 2020."
+    ids = [(await town.send(words))[0] for _ in range(3)]
+    assert await town.run(website.sort_new_requests) > 0
+    await change("UPDATE records_requests SET status = 'closed', closed_at = now() WHERE id = :id",
+                 id=uuid.UUID(ids[1]))
+    slow.set()
+    assert await town.run(website.sort_new_requests) > 0 and await piles_of() == []
+    await change("UPDATE request_pile_settings SET piles_saved_at = now() - interval '61 seconds'")
+    assert await town.run(website.sort_new_requests) == 0
+    assert await piles_of() == [{ids[0], ids[2]}]
 
 
 async def test_older_piles_never_take_the_place_of_newer_ones(town, slow):

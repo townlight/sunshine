@@ -1481,6 +1481,13 @@ async def attach_original(office, request_id, attachment):
     assert made.status_code == 200, made.text
 
 
+async def late_decision(request_id, decision, source):
+    """A decision in an answer that is closed already."""
+    await change("INSERT INTO request_exemption_decisions (id, request_id, position, source, kind,"
+                 " finding, decision, basis, reviewer_label) VALUES (gen_random_uuid(), :r, 9,"
+                 " :s, 'x', 'x', :d, 'x', 'x')", r=uuid.UUID(request_id), s=source, d=decision)
+
+
 async def original_released(office):
     """An answer that gave out the original of a document. Nobody blacked out anything yet."""
     first = await office.request()
@@ -1534,8 +1541,10 @@ async def test_an_original_that_is_blacked_out_later_stops_offer_attach_file_and
 
 
 @pytest.mark.parametrize(("source", "offered"), [
-    ("Plan, page 3", False), ("Page 3", False), ("Map", True)])
-async def test_an_original_with_the_decision_to_black_out_is_not_offered(office, source, offered):
+    ("Plan", False), ("Plan, page 3", False), ("Page 3", False), ("Map", True)])
+@pytest.mark.parametrize("decision", ["redact", "exempt"])
+async def test_an_original_with_the_decision_to_black_out_is_not_offered(
+        office, source, offered, decision):
     first = await office.request()
     await office.attach(first, "Map", status="redacted copy")
     await change("UPDATE request_file_evidence SET citation = 'MAP-1' WHERE request_id = :r",
@@ -1543,18 +1552,17 @@ async def test_an_original_with_the_decision_to_black_out_is_not_offered(office,
     attachment = await office.attach(first, "Plan", copy=False)
     await attach_original(office, first, attachment)
     await office.act(first, "add-records-exemption-decision", {
-        "exemptionSource": source, "exemptionKind": "Read by a person",
-        "exemptionFinding": "Read", "exemptionBasis": "Law", "exemptionDecision": "redact"})
-    await office.act(first, "add-records-exemption-decision", {
-        "exemptionSource": "Something else", "exemptionKind": "Read by a person",
+        "exemptionSource": "Map", "exemptionKind": "Read by a person",
         "exemptionFinding": "Read", "exemptionBasis": "Law", "exemptionDecision": "release"})
     await office.press(await office.view(first))
     await office.finish(first)
+    # An open request stops earlier. This is an answer from before that check.
+    await late_decision(first, decision, source)
     item, = [copy for copy in await office.copies(first) if copy["title"] == "Plan"]
-    assert (item["can_offer"], item["why_not"]) == (
-        (True, None) if offered else (False, reuse.MUST_BE_BLACKED_OUT))
+    why = reuse.NOT_OFFERED_ORIGINAL[decision]
+    assert (item["can_offer"], item["why_not"]) == ((True, None) if offered else (False, why))
     if not offered:
-        assert await office.say(first, expected=422, copy=item) == reuse.MUST_BE_BLACKED_OUT
+        assert await office.say(first, expected=422, copy=item) == why
 
 
 async def test_a_decision_to_black_out_after_the_yes_stops_the_offer_and_the_closing(office):
@@ -1564,9 +1572,7 @@ async def test_a_decision_to_black_out_after_the_yes_stops_the_offer_and_the_clo
     offer, = (await office.before(new))["items"]
     await office.take(new, offer)
     await ready(office, new)
-    await change("INSERT INTO request_exemption_decisions (id, request_id, position, source, kind,"
-                 " finding, decision, basis, reviewer_label) VALUES (gen_random_uuid(), :r, 9,"
-                 " 'Plan', 'x', 'x', 'redact', 'x', 'x')", r=uuid.UUID(first))
+    await late_decision(first, "redact", "Plan")
     assert await verified(item["copy_id"]) is None
     assert reuse.STOPPED in json.dumps(
         await office.act(new, "fulfill-records-request", expected=400))

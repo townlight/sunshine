@@ -47,10 +47,26 @@ ORIGINAL = (
     "This copy is the same file as an original that has blacked-out parts. "
     "Townlight does not offer it to others."
 )
-MUST_BE_BLACKED_OUT = (
-    "The decision for this document is to black out parts, and this copy is the same file as the "
-    "original. Townlight does not offer it to others."
-)
+# A decision names its document in free words, so it "can" be about this one.
+_AGAINST = {
+    "redact": "A decision in this request is to black out parts, and it can be about this document. ",
+    "exempt": "A decision in this request is to keep something back, and it can be about this document. ",
+}
+_IS_ORIGINAL = "This copy is the same file as the original. "
+NOT_OFFERED_ORIGINAL = {
+    decision: f"{why}{_IS_ORIGINAL}Townlight does not offer it to others."
+    for decision, why in _AGAINST.items()
+}
+PAGE_AGAINST = {
+    decision: f"{why}{_IS_ORIGINAL}Townlight does not give it out."
+    for decision, why in _AGAINST.items()
+}
+OPEN_AGAINST = {
+    decision: f"{why}{_IS_ORIGINAL}Attach a copy without the private parts. If the whole document "
+              "may go out, save a new decision: release, with the exact title of the document as "
+              "the source. Document: {title}"
+    for decision, why in _AGAINST.items()
+}
 NO_APPROVAL = (
     "Townlight finds no valid approval for this answer. Its copies cannot be offered to others."
 )
@@ -83,8 +99,8 @@ PAGE_ORIGINAL = (
     "Townlight does not give out the original."
 )
 PAGE_NOT_BLACKED_OUT = (
-    "The decision for this document is to black out parts, and this copy is the same file as the "
-    "original. Attach the blacked-out copy."
+    "This copy is saved as blacked out, but it is the same file as the original. "
+    "Townlight does not give it out."
 )
 PAGE_SAME_AS_ORIGINAL = "This is the same file as the original."
 PAGE_NOT_IN_PACKAGE = "This copy is not in the release package of the approved answer."
@@ -246,8 +262,8 @@ async def release_problem(session, req, copy) -> str:
         return NOT_BLACKED_OUT
     if await _has_blacked_out_copy(session, copy):
         return ORIGINAL
-    if await _must_be_blacked_out(session, req, copy):
-        return MUST_BE_BLACKED_OUT
+    if against := await decided_against(session, req, copy):
+        return NOT_OFFERED_ORIGINAL[against]
     problem = await package_problem(session, req, copy)
     if problem:
         return problem
@@ -304,40 +320,63 @@ async def _has_blacked_out_copy(session, copy) -> bool:
     """This file is an original with a blacked-out copy, in any request.
 
     Also when a newer copy took the place of the blacked-out one. The document of a copy that is
-    reused is the released file itself, so it has no original.
+    reused is the released file itself, so it has no original. A "blacked-out" copy with the bytes
+    of its own document blacks out nothing. It is often a good copy that was attached as both, so
+    it stops no other request.
     """
     return await session.scalar(
         select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
         .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
         .where(RequestReleaseCopy.status == "redacted copy",
-               RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256)
+               RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256,
+               RequestReleaseCopy.sha256 != Document.file_hash)
         .limit(1)) is not None
 
 
-async def _must_be_blacked_out(session, req, copy) -> bool:
-    """This copy is the original, and a person decided to black out parts of this document.
+async def decisions_now(session, req) -> dict:
+    """The decisions that count today, in their order: {document or words: decision}.
 
-    A decision names its document in free words. When these words fit no document of the request,
-    nobody can tell which one it is, so the decision counts for each of them.
+    A decision names its document in free words. It is sure only when the words are exactly the title
+    or the citation of one document. Then the key is this document. Otherwise the key is the words,
+    and the decision counts for every document of the request.
+    A later decision with the same key takes the place of the earlier one. The table and the audit
+    log keep both. But when the words are the title of several documents, a later "release" can be
+    about another one, so it takes nothing back.
     """
-    if not await same_as_original(session, copy):
-        return False
-    sources = list(await session.scalars(
-        select(RequestExemptionDecision.source).where(
-            RequestExemptionDecision.request_id == req.id,
-            RequestExemptionDecision.decision == "redact")))
-    if not sources:
-        return False
-    names = {row.id: [_words(row.citation), _words(row.title)] for row in await session.execute(
+    names = {row.id: (_words(row.citation), _words(row.title)) for row in await session.execute(
         select(RequestDocument.id, RequestFileEvidence.citation, RequestFileEvidence.title)
         .outerjoin(RequestFileEvidence, RequestFileEvidence.id == RequestDocument.id)
         .where(RequestDocument.request_id == req.id))}
-    for source in map(_words, sources):
-        meant = {place for place, own in names.items()
-                 if any(_phrase(name, source) for name in own)}
-        if not meant or copy.attachment_id in meant:
-            return True
-    return False
+    now: dict = {}
+    for source, decision in await session.execute(
+            select(RequestExemptionDecision.source, RequestExemptionDecision.decision)
+            .where(RequestExemptionDecision.request_id == req.id)
+            .order_by(RequestExemptionDecision.position, RequestExemptionDecision.created_at,
+                      RequestExemptionDecision.id)):
+        words = _words(source)
+        exact = [place for place, own in names.items() if words and words in own]
+        key = exact[0] if len(exact) == 1 else tuple(words)
+        if decision == "release" and key in now and len(exact) > 1:
+            continue
+        now.pop(key, None)  # It moves to the end: the order says what is later.
+        now[key] = decision
+    return now
+
+
+async def decided_against(session, req, copy) -> str:
+    """"redact" or "exempt", when this copy is the original and such a decision counts for it.
+
+    A "release" that names exactly this document also answers the unsure decisions before it.
+    """
+    if not await same_as_original(session, copy):
+        return ""
+    against = set()
+    for key, decision in (await decisions_now(session, req)).items():
+        if key == copy.attachment_id and decision == "release":
+            against.clear()
+        elif decision != "release" and (key == copy.attachment_id or isinstance(key, tuple)):
+            against.add(decision)
+    return "redact" if "redact" in against else "exempt" if against else ""
 
 
 async def page_problem(session, req, copy, *, lock=False) -> str:
@@ -360,8 +399,10 @@ async def page_problem(session, req, copy, *, lock=False) -> str:
         return PAGE_WITHDRAWN
     if await _has_blacked_out_copy(session, copy):
         return PAGE_ORIGINAL
-    if await _must_be_blacked_out(session, req, copy):
+    if copy.status == "redacted copy" and await same_as_original(session, copy):
         return PAGE_NOT_BLACKED_OUT
+    if against := await decided_against(session, req, copy):
+        return PAGE_AGAINST[against]
     if await package_problem(session, req, copy):
         return PAGE_NOT_IN_PACKAGE
     document = await session.scalar(
@@ -378,14 +419,21 @@ async def stopped_copy(session, req, *, lock=False) -> str:
     """Why a copy in this open request may not be given out any more, or "".
 
     A copy that this request reuses is checked with every rule again. A copy that a person attached
-    by hand stops only when the same file was withdrawn for another answer.
+    by hand stops when the same file was withdrawn for another answer, or when it is the original
+    and a decision of this request speaks against giving it out.
     """
-    latest = [copy for _id, _title, copy in await artifacts.document_copies(session, req.id)
-              if copy is not None]
+    titles = [(title, copy) for _id, title, copy
+              in await artifacts.document_copies(session, req.id) if copy is not None]
+    latest = [copy for _title, copy in titles]
     for copy_id in sorted({copy.reused_from_id for copy in latest if copy.reused_from_id}):
         if await verified_release(session, copy_id, for_request=req, lock=lock) is None:
             return STOPPED
-    return WITHDRAWN_FILE if await withdrawn_files(session, req, latest, lock=lock) else ""
+    if await withdrawn_files(session, req, latest, lock=lock):
+        return WITHDRAWN_FILE
+    for title, copy in titles:
+        if against := await decided_against(session, req, copy):
+            return OPEN_AGAINST[against].format(title=title)
+    return ""
 
 
 async def withdrawn_files(session, req, copies, *, lock=False, own=False) -> set[str]:
