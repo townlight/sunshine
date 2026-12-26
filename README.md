@@ -356,6 +356,8 @@ Save work and use Core’s canonical **Backup Now** before maintenance. That ope
 
 Use **Restore Latest Backup** through the supported controls. If the result says **Restore needs service start**, use **Start**, then **Check**, and reopen a known record. Do not repeat restore merely because services need to start. The [Windows 1.6.0.1 Beta 1 fresh-install acceptance](https://github.com/townlight/townlight/releases/tag/townlight-beta-1) verified that a fulfilled request survived restore and a post-backup marker did not.
 
+**If the town website takes records requests:** a restored backup does not know which private links were replaced and which files were taken back after it was made. They would work again. Turn off the connection to the website before the restore, and turn it on only after the steps in [After a restore of an older backup](docs/architecture/request-pile.md#after-a-restore-of-an-older-backup).
+
 Keep Station’s dedicated database and media evidence together in its own backup. Core’s native-profile backup must not be assumed to include an external Station data directory. Stop writers during a coordinated backup. Preserve failed media attempts and logs.
 
 On failure, record the time, selected composition, component/installer versions and exact message. Check System Health for stopped, starting, ready or failed dependencies. Use the existing Retry control after readiness; do not create duplicate business records to refresh a stale view. Share only a redacted diagnostic bundle. Preserve secrets, original evidence, recovery material and unrelated installations.

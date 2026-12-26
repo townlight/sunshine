@@ -12,6 +12,8 @@
 - When a person withdraws a released copy, Townlight also takes the same file off every private page. A later change of that choice does not put it back.
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
+- A flood of requests no longer stops the import, the mailbox and the website. Due dates and marks are saved first, in small parts. The piles are calculated without a lock, and then saved in one short step. The piles for normal work stay the same. With very many requests, or with a request that names more than 150 things, some requests get no suggestion for a pile. They never get a wrong one for this reason. The limits are in `docs/architecture/request-pile.md`.
+
 ### Security
 - The walk-up screen in the Windows app (**Resident/Public**, **Public Records Requests**) got the requester's name and the words of every fulfilled request. Anyone at that computer could read them before typing anything. The server now sends no request to that screen until the visitor gives a request number and the contact that was given with it. Then it sends only that one request.
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.

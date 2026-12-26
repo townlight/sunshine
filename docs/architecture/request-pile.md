@@ -354,6 +354,35 @@ releases and closes nothing.
   the newest one, also those that were closed in the web app.
 - A recording or file that is already on the city website stays there. This answer does not take it off.
 
+## Many requests at once
+
+A flood of requests must not stop the work. This counts for the website, the mailbox and the import of files.
+
+- **Due dates and marks are saved first, a few requests at a time.** The piles are a step of their own. The
+  settings row counts how often new requests came in (`piles_wanted`) and what the saved piles know
+  (`piles_done`), so a stop at any place loses nothing. An import that stopped in the piles is finished when a
+  person adds the same import again, or by the next import.
+- **The piles are calculated without a lock**, in a thread of their own. Then Townlight takes the lock, checks
+  the requests again and saves. A request that was answered or changed in the meantime is left out. Older piles
+  never take the place of newer ones.
+- For the website the calculation can take longer than one round. It goes on between two rounds, and it rests
+  after a cancel and when nobody asked for it for a minute. New piles come at most once a minute.
+- Equal requests count as one with the weight of all. When very many requests stand on one shelf (the same
+  place, person, code or kind of paper in the same period), letters that differ only in free words are compared
+  with the first of them.
+
+**What is not compared gets no pile. It never gets a wrong one.** These are the limits:
+
+- A request with more than 150 names, places and codes, or more than 600 words in them, is compared with no
+  other text. Only the same text again joins it. It gets no pile of the same subject. A shorter list would be
+  wrong, because what is left out can be just what keeps two requests apart.
+- On a shelf with more than 500 different requests each one is compared with its 200 nearest neighbours on both
+  sides. One request is compared with at most 1,000 others.
+- When requests name more than 5,000 codes or addresses, Townlight does not look in the town's records which
+  code belongs to which address.
+
+A person can still find such requests with the search and answer them one by one.
+
 ## Requests from the town website
 
 The town website can take a records request. The website never calls this computer. Another program on
@@ -379,8 +408,7 @@ out as it is, so the command is not answered and comes again.
   lost for it.
 - An answer of the requester changes no status, no approval and no version. "Answered you" in the list
   shows a request where the requester wrote after the last question. The next step of a person ends it.
-- Marks and piles come after a batch, at most once a minute (`sort_new_requests`). What still waits is in the
-  database, so a stop in between loses nothing.
+- Due dates, marks and piles come after a batch (`sort_new_requests`). See "Many requests at once".
 - Turning the website off stops new requests on the website. A request that the website already took still
   comes in, and old links still open.
 
@@ -403,7 +431,10 @@ a file, and for a part once more under the locks after the reading:
 - the copy is the newest one of its document, stands in the finished release package, and its source is still
   public;
 - nobody said "withdrawn" for this file, here or in another answer. A reused copy must still be for anyone;
-- it is not the original of a document that has, or had, a blacked-out copy;
+- it is not the original of a document that has, or had, a blacked-out copy in any request;
+- it is not the original of its own document, when a person decided to black out parts of that document. A
+  decision names its document in free words. If these fit no document of the request, the decision counts for
+  each one. Without such a decision an original can go out, and the box says that it is the original;
 - the bytes on the disk are those bytes. The part comes from the same reading that checks the whole file.
 
 A file has at most 100 MiB and goes in parts of 4 MiB. A page holds at most 50 files.
@@ -423,6 +454,30 @@ requester lost the old one. The new token is in that one answer only, and the ol
 `request_web_closed_links` keeps the hash of the old token, so that the website can forget it too.
 
 A request from the website is never found on the walk-up screen.
+
+### After a restore of an older backup
+
+**For city IT: a restored backup does not know what people did after it was made.** For the private pages this
+is a risk for private papers:
+
+- a link that a person replaced after the backup opens its page again;
+- an answer or a file that a person took back after the backup is on the page again;
+- a copy that a person withdrew after the backup can be offered and sent again.
+
+So do this in this order:
+
+1. **Before the restore, turn off the connection to the town website** (the program that fetches the commands).
+   To turn off "Records requests from the website" is not enough: that stops only new requests, and old links
+   still open.
+2. Restore, and start Townlight without that connection.
+3. Ask the records staff what they took back, withdrew or gave a new link since the time of the backup. If the
+   database from before the restore can still be read, its audit log has it: look at the actions
+   `withdraw-from-private-page`, `new-private-link` and `release-copy-reuse-set`.
+4. Staff do each of these again, on the screen of each request.
+5. **If nobody can say what was done**, make a new link for each request that has something on its page, and take
+   back each file until a person looked at it again.
+6. Only then turn the connection on. The website can send the commands of the last 30 days again. A request
+   that is missing after the restore is then made again, and it can get another number.
 
 ### Limits
 

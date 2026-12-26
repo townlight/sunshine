@@ -118,6 +118,8 @@ gunzip -c backup_YYYYMMDD.sql.gz | docker compose exec -T postgres psql -U townl
 
 Restore the `.env`, encryption key, and `data/secrets/` files alongside it.
 
+If the town website takes records requests, first read [After a restore of an older backup](architecture/request-pile.md#after-a-restore-of-an-older-backup). Links that were replaced and files that were taken back after the backup would work again.
+
 ## Updating
 
 There is no automatic updater and no separate update command in the repo. To update to a newer version:
