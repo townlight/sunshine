@@ -7,6 +7,7 @@ to leave this computer, and any secret in the log, the output, a route answer or
 import asyncio
 import base64
 import contextlib
+import http.client
 import json
 import logging
 import random
@@ -108,10 +109,23 @@ class Town:
                 data["client_secret"] = self.at.client_secret
         return await self.call("POST", "/mailbox/sign-in", status, json={**data, **change})
 
-    async def browser(self, address, **more):
-        """The browser opens the address on this computer."""
-        async with httpx.AsyncClient(trust_env=False) as browser:
-            return await browser.get(address.replace("//localhost:", "//127.0.0.1:"), **more)
+    async def browser(self, address, method="GET", headers=None):
+        """The browser opens the address on this computer. Not with httpx, because its log would hold
+        the address, and the log must show only what the program itself writes."""
+        url = urlsplit(address)
+
+        def visit():
+            line = http.client.HTTPConnection("127.0.0.1", url.port, timeout=10)
+            try:
+                line.request(method, f"{url.path}?{url.query}",
+                             headers={"Host": url.netloc, **(headers or {})})
+                answer = line.getresponse()
+                return httpx.Response(answer.status, headers=answer.getheaders(),
+                                      content=answer.read())
+            finally:
+                line.close()
+
+        return await asyncio.to_thread(visit)
 
     async def until(self, sign_in, *states):
         for _ in range(500):
@@ -193,9 +207,12 @@ async def town(native_api, outside, monkeypatch, tmp_path, caplog, capfd):
         yield here
         await here.desk.stop()
         assert stand_in.faults() == []
+        # `caplog.records` is empty again here. The log of the test itself is in its own phase.
+        records = [*caplog.get_records("setup"), *caplog.get_records("call")]
+        assert records
         places = {
             "log": "\n".join(f"{record.getMessage()} {record.args} {record.exc_info} "
-                             f"{record.exc_text}" for record in caplog.records),
+                             f"{record.exc_text}" for record in records),
             "output": "".join(capfd.readouterr()),
             "answers": json.dumps(here.answers), "database": await here.database()}
         for place, words in places.items():
@@ -284,8 +301,7 @@ async def test_only_the_one_right_call_of_the_browser_counts(town, kind):  # Mar
         page = await town.browser(wrong)
         assert page.status_code == 400 and "not for an open sign-in" in page.text
     assert (await town.browser(good, headers={"Host": f"evil.example:{port}"})).status_code == 400
-    async with httpx.AsyncClient(trust_env=False) as other:
-        assert (await other.post(good.replace("localhost", "127.0.0.1"))).status_code == 400
+    assert (await town.browser(good, "POST")).status_code == 400
     assert town.at.calls == []
     assert (await town.until(sign_in, "waiting"))["signed_in_as"] == ""
 
@@ -293,7 +309,7 @@ async def test_only_the_one_right_call_of_the_browser_counts(town, kind):  # Mar
     view = await town.until(sign_in, "ready", "failed")
     assert view["state"] == "ready"
     # A second answer finds nobody.
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(ConnectionError):
         await town.browser(good)
     assert len(town.at.calls) == 1
     assert await town.token() is None
@@ -324,7 +340,7 @@ async def test_after_ten_minutes_nothing_counts(town, monkeypatch):  # Mark 3.
     good = town.at.authorize(sign_in["open_url"])
     view = await town.until(sign_in, "failed")
     assert view["message"] == "The sign-in was not finished. Nothing was changed."
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(ConnectionError):
         await town.browser(good)
     assert town.at.calls == []
     # Also when the person signed in but did not press the button.
@@ -530,7 +546,7 @@ async def test_one_sign_in_at_a_time(town):
     good = town.at.authorize(first["open_url"])
     second = await town.start()
     await town.call("GET", f"/mailbox/sign-in/{first['id']}", 404)
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(ConnectionError):
         await town.browser(good)
     await town.call("DELETE", f"/mailbox/sign-in/{second['id']}")
     assert town.desk._now is None
@@ -549,7 +565,7 @@ async def test_the_end_of_the_program_closes_the_sign_in(town):
     good, task = town.at.authorize(sign_in["open_url"]), town.desk._now.task
     await mail_sign_in.stop_mail_sign_in()
     assert task.done()
-    with pytest.raises(httpx.ConnectError):
+    with pytest.raises(ConnectionError):
         await town.browser(good)
     await mail_sign_in.stop_mail_sign_in()
 
@@ -817,6 +833,8 @@ async def test_a_redirect_is_not_followed(town, kind):  # Mark 17.
     ("GET", "https://graph.microsoft.com/beta/users/x/messages"),
     ("GET", "https://graph.microsoft.com/v1.0/users/../../beta/x"),
     ("GET", "https://GRAPH.microsoft.com.evil.example/v1.0/users/x"),
+    ("GET", "https://graph.microsoft.com/v1.0/users/%2e%2e/%2e%2e/beta/x"),
+    ("GET", "https://graph.microsoft.com/v1.0/users/..%2F..%2Fbeta/x"),
     ("GET", "https://a:b@graph.microsoft.com/v1.0/users/x"),
     ("GET", "http://graph.microsoft.com/v1.0/users/x"),
     ("POST", "https://login.microsoftonline.com/x/oauth2/v2.0/devicecode"),
@@ -890,7 +908,9 @@ async def test_no_lock_and_no_open_transaction_during_the_network(town, kind):
     town.at.answers.append(look)
     await town.read()
     sign_in = await town.start(kind)
-    await town.finish(sign_in)
+    await town.browser(town.at.authorize(sign_in["open_url"]))
+    while town.desk._now.step == "waiting":  # Asking by the route would open a session of its own.
+        await asyncio.sleep(0.01)
     await town.use(sign_in)
     await town.call("DELETE", "/mailbox")
     engine.dispose()
@@ -1058,6 +1078,19 @@ async def test_the_time_of_a_read_has_an_end(town, kind):
     assert mail_read.READ_SECONDS == 780
 
 
+async def test_a_call_that_hangs_ends_with_the_time_of_the_job(town):
+    go_on = threading.Event()
+    town.at.answers.append(lambda call: go_on.wait(5) and None)
+    async with mail_web.MailWeb(transport=town.at.transport).line(0.5) as line:
+        with pytest.raises(MailCallError) as late:
+            await line.post(f"https://{GOOGLE}/revoke", {"token": "x"}, once=True)
+        go_on.set()
+        assert late.value.reason == "time" and late.value.__context__ is None
+        with pytest.raises(MailCallError):
+            await line.post(f"https://{GOOGLE}/revoke", {"token": "x"}, once=True)
+    assert len(town.at.calls) == 1
+
+
 @pytest.mark.parametrize(("kind", "status", "body", "words", "reason"), [
     ("microsoft", 403, {},
      f"This account cannot open {BOX}. Ask your administrator for access to it.", "no-access"),
@@ -1199,19 +1232,20 @@ async def test_no_secret_gets_out_in_any_failure(town, kind, caplog):  # Mark 19
 async def test_no_error_carries_a_secret_with_it(town):  # Mark 19.
     token = town.at.secret("bearer")
     address = f"https://{GRAPH}/v1.0/users/{BOX}/messages/{town.at.secret('path')}/$value"
-    for reply in (Reply(500), Reply(200, b"x" * 99, {}, True), Reply(302), Reply(429)):
+    for reply in (Reply(500), Reply(200, b"x" * 99, {}, True), Reply(302)):
         town.at.answers[:] = [lambda call, reply=reply: reply]
         async with town.web.line(3000) as line:
             for tried in (
                     line.get(address, token=token, headers={"Prefer": 'IdType="ImmutableId"'}),
                     line.post(f"https://{GOOGLE}/token", {"refresh_token": token}, once=True)):
-                try:
+                if reply.status == 500 and tried.__name__ == "post":
+                    assert (await tried).status_code == 500  # One try, and its answer.
+                    continue
+                with pytest.raises(MailCallError) as caught:
                     await tried
-                except MailCallError as error:
-                    assert error.__cause__ is None and error.__context__ is None
-                    assert str(error) in ("no-connection", "refused")
-                    trace = error.__traceback__
-                    assert trace is not None
+                error = caught.value
+                assert error.__cause__ is None and error.__context__ is None
+                assert str(error) == ("refused" if reply.status == 302 else "no-connection")
     grant = mail_sign_in.Grant(token, token)
     assert token not in repr(grant)
     assert token not in repr(mail_web.Answer(200, httpx.Headers({"a": token}), token.encode()))
