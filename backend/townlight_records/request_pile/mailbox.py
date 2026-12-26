@@ -216,6 +216,8 @@ async def forget_mailbox(
     await session.refresh(settings)
     old = mailbox_view(settings)
     settings.mailbox_password = None
+    settings.mailbox_token = None
+    settings.mailbox_signed_in_as = settings.mailbox_signed_in_at = None
     settings.mailbox_uidvalidity = None
     settings.mailbox_last_uid = None
     settings.mailbox_last_problem = None
@@ -227,7 +229,7 @@ async def forget_mailbox(
         session=session, action="request-pile-forget-mailbox",
         resource_type="request_pile_settings", resource_id=str(settings.id),
         user_id=getattr(actor, "id", None),
-        details={"old": old, "new": new, "kind": "imap", "native_role": native_role},
+        details={"old": old, "new": new, "kind": settings.mailbox_kind, "native_role": native_role},
         commit=False,
     )
     return new

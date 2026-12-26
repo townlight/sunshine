@@ -42,7 +42,7 @@ async def _folder(access, box) -> str:
     wanted = box.folder.casefold()
     if wanted == "inbox":
         return "inbox"  # This name works in each language of the mailbox.
-    query = urlencode({"$select": "id,displayName", "$top": 100}, safe="$,")
+    query = urlencode({"$select": "id,displayName", "$top": 100}, safe="$,", quote_via=quote)
     async for entry in _pages(access, f"{_user(box)}/mailFolders?{query}"):
         if str(entry.get("displayName") or "").casefold() == wanted:
             return entry["id"]
@@ -56,7 +56,7 @@ async def list_ids(access, box):
     query = urlencode({
         "$select": "id,receivedDateTime", "$filter": f"receivedDateTime ge {since}",
         "$orderby": "receivedDateTime", "$top": 1000,
-    }, safe="$,:")
+    }, safe="$,:", quote_via=quote)
     address = f"{_user(box)}/mailFolders/{quote(folder, safe='')}/messages?{query}"
     async for entry in _pages(access, address):
         yield entry["id"]
