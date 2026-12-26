@@ -98,6 +98,11 @@ def upgrade() -> None:
         "website_contact", sa.Text(), nullable=False, server_default=""))
     op.add_column(_SETTINGS, sa.Column(
         "website_version", sa.Integer(), nullable=False, server_default="1"))
+    # New requests count one up, and the saved piles remember the count that they know.
+    for name in ("piles_wanted", "piles_done"):
+        op.add_column(_SETTINGS, sa.Column(
+            name, sa.Integer(), nullable=False, server_default="0"))
+    op.add_column(_SETTINGS, _time("piles_saved_at"))
     op.create_check_constraint(
         _CONTACT, _SETTINGS, "NOT website_on OR btrim(website_contact) <> ''")
 
@@ -109,7 +114,8 @@ def downgrade() -> None:
     )):
         raise RuntimeError("Requests from the website exist; preserve them and repair forward.")
     op.drop_constraint(_CONTACT, _SETTINGS, type_="check")
-    for column in ("website_version", "website_contact", "website_on"):
+    for column in ("piles_saved_at", "piles_done", "piles_wanted",
+                   "website_version", "website_contact", "website_on"):
         op.drop_column(_SETTINGS, column)
     for table in ("request_web_releases", "request_web_receipts", "request_web_closed_links",
                   "request_web_access"):

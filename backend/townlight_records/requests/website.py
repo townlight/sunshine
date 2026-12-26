@@ -18,11 +18,12 @@ import base64
 import functools
 import hashlib
 import json
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from sqlalchemy import Sequence, delete, func, select, text
+from sqlalchemy import Sequence, delete, func, select, text, update
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.records_artifacts import RequestPublication
@@ -40,6 +41,7 @@ from townlight_records.models.request_workflow import (
     RequestPublicStatus,
     RequestTimeline,
 )
+from townlight_records.request_pile import piling
 from townlight_records.request_pile import service as pile
 from townlight_records.request_pile.queries import (
     build_context,
@@ -61,6 +63,11 @@ KEEP_RECEIPTS = timedelta(days=90)
 CLOSED_LINK_DAYS = timedelta(days=30)
 MAX_CLOSED_LINKS = 1_000
 SORT_EVERY = timedelta(seconds=60)
+# One call of the sorting, and one step of it under the lock.
+SORT_SECONDS = 4.0
+SORT_LEASE = 60.0
+SORT_AT_ONCE = 100
+SORT_LETTERS = 100_000
 ORIGIN = "resident/website"
 NO_NAME = "Name not given"
 
@@ -498,42 +505,106 @@ async def intake_state(session) -> dict:
             "contact": settings.website_contact if settings else "", "closed_links": list(links)}
 
 
-@_whole_transaction
-async def sort_new_requests(session) -> int:
-    """Marks and piles for new requests from the website, at most once a minute.
-
-    Call it after each round, also after an empty one and after a start. The database knows what is
-    left, so a stop between two rounds loses nothing. Gives the number of requests that still wait.
-    """
-    waiting = select(func.count()).select_from(RequestWebAccess).where(
-        RequestWebAccess.sorted_at.is_(None))
-
-    async def too_early() -> bool:
-        last = await session.scalar(select(func.max(RequestWebAccess.sorted_at)))
-        now = datetime.now(UTC)
-        # A clock that was set back must not stop the work.
-        return last is not None and now - SORT_EVERY < last <= now
-
-    left = await session.scalar(waiting)
-    if not left or await too_early():
-        return left
-    await _patient(session)
-    await pile_lock(session)
-    if await too_early():
-        return await session.scalar(waiting)
-    new = list(await session.scalars(
-        select(RequestWebAccess).where(RequestWebAccess.sorted_at.is_(None))))
-    ids = [row.request_id for row in new]
-    ctx = build_context(await get_settings_row(session))
-    if not ctx.problem and ctx.rule is not None:
-        await pile._recount_due_dates(session, ctx, request_ids=ids, include_no_basis=True)
-    await pile._refresh_marks(session, ctx, ids)
-    await pile._suggest_piles(session, ctx)
+async def _forget_old(session) -> None:
     now = datetime.now(UTC)
-    for row in new:
-        row.sorted_at = now
     for table, column in ((RequestWebReceipt, RequestWebReceipt.created_at),
                           (RequestWebClosedLink, RequestWebClosedLink.closed_at)):
         await session.execute(delete(table).where(column < now - KEEP_RECEIPTS))
-    await session.flush()
-    return 0
+    await session.commit()
+
+
+def _waiting():
+    return (select(RequestWebAccess.request_id, func.length(RecordsRequest.description))
+            .join(RecordsRequest, RecordsRequest.id == RequestWebAccess.request_id)
+            .where(RequestWebAccess.sorted_at.is_(None))
+            .order_by(RequestWebAccess.created_at, RequestWebAccess.request_id))
+
+
+async def _sort_some(session) -> bool:
+    """Due dates and marks for the next few requests. They are saved, whatever happens later."""
+    await _patient(session)
+    await pile_lock(session)
+    ids, letters = [], 0
+    rows = (await session.execute(_waiting().limit(SORT_AT_ONCE))).all()
+    for request_id, length in rows:
+        letters += length or 0
+        if ids and letters > SORT_LETTERS:
+            break
+        ids.append(request_id)
+    if not ids:
+        await session.commit()
+        return False
+    ctx = build_context(await get_settings_row(session))
+    if not ctx.problem and ctx.rule is not None:
+        # At the end also the ones that came in while the town had no law rule.
+        await pile._recount_due_dates(
+            session, ctx, request_ids=ids, include_no_basis=len(ids) == len(rows) < SORT_AT_ONCE)
+    await pile._refresh_marks(session, ctx, ids)
+    await session.execute(update(RequestWebAccess).where(RequestWebAccess.request_id.in_(ids))
+                          .values(sorted_at=datetime.now(UTC)))
+    await piling.piles_are_wanted(session)
+    await session.commit()
+    return True
+
+
+# The calculation of the piles goes on between two rounds, and it rests when nobody asks for it.
+_job: piling.PileJob | None = None
+
+
+def _drop_job() -> None:
+    global _job
+    if _job is not None:
+        _job.stop()
+    _job = None
+
+
+async def _sort_piles(session, seconds: float) -> bool:
+    """The piles, at most once a minute. True: they know every sorted request."""
+    global _job
+    settings = await read_settings_row(session)
+    if _job is not None and (settings is None or _job.town != settings.id):
+        _drop_job()
+    if settings is None or settings.piles_wanted <= settings.piles_done:
+        _drop_job()
+        return True
+    saved, now = settings.piles_saved_at, datetime.now(UTC)
+    # A time in the future comes from a wrong clock. It does not count, and the next saving
+    # puts the right time in its place.
+    if _job is None and saved is not None and now - SORT_EVERY < saved <= now:
+        return False
+    if _job is None:
+        _job = await piling.PileJob.start(session, lease=SORT_LEASE)
+    await session.commit()
+    try:
+        if not await _job.ready(session, seconds):
+            return False
+        await session.commit()
+        await _patient(session)
+        await pile_lock(session)
+        await _job.save(session)
+        await session.commit()
+    except Exception:
+        # With a fault in the calculation the same work would only fail again, so start anew.
+        _drop_job()
+        raise
+    _drop_job()
+    settings = await read_settings_row(session)
+    return settings.piles_wanted <= settings.piles_done
+
+
+@_whole_transaction
+async def sort_new_requests(session) -> int:
+    """Due dates, marks and piles for new requests from the website. 0: nothing waits.
+
+    Call it after each round, also after an empty one and after a start. Each call works only a few
+    seconds and saves what is done, and the database knows what is left. So a stop, a cancel or a
+    flood loses nothing. Any other number than 0: call it again after the next round.
+    """
+    await _forget_old(session)
+    end = time.monotonic() + SORT_SECONDS
+    while await _sort_some(session) and time.monotonic() < end:
+        pass
+    piles_done = await _sort_piles(session, max(SORT_SECONDS / 4, end - time.monotonic()))
+    left = await session.scalar(select(func.count()).select_from(RequestWebAccess).where(
+        RequestWebAccess.sorted_at.is_(None)))
+    return left or int(not piles_done)

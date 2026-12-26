@@ -31,6 +31,7 @@ from townlight_records.request_pile.queries import (
     request_texts,
 )
 from townlight_records.request_pile.record_links import number_notes, record_links
+from townlight_records.request_pile.steps import run
 
 from . import store
 from .client import MODELS, LocalAI, ModelFailed, NotReachable
@@ -266,7 +267,7 @@ class Runner:
             ctx = build_context(await get_settings_row(session))
             items = request_texts(await open_requests(session), ctx)
             links = await record_links(session, items) if items else ()
-            reading = await asyncio.to_thread(read_requests, items, links)
+            reading = await run(read_requests, items, links)
             things = {thing.key: thing for thing in reading.things}
             notes = await number_notes(session, items, {
                 key: thing.codes for key, thing in things.items() if only_number(thing)})
@@ -416,25 +417,36 @@ class Runner:
                 await asyncio.gather(*tasks, return_exceptions=True)
 
     async def _finish(self, work: _Work, groups: list[list[str]]) -> None:
-        from townlight_records.request_pile import service
+        # Here, because that module reads this package.
+        from townlight_records.request_pile.piling import PileJob
 
+        # Requests can have come in since. They join by the rules, and the saved mark is then an
+        # old one, so the next look starts a new round for them.
+        alone = set(work.finder.things) - {key for group in groups for key in group}
+        groups = groups + [[key] for key in sorted(alone)]
         async with self._sessions() as session:
+            job = await PileJob.start(session, ai_groups=groups)
+            await session.commit()
+            try:
+                await job.ready(session)
+            finally:
+                job.stop()
+            await session.commit()
             await pile_lock(session)
             state = await store.state_row(session)
             if not self._still_mine(state):
                 await session.rollback()
                 raise _Stop
-            # Requests can have come in since. They join by the rules, and the saved mark is
-            # then an old one, so the next look starts a new round for them.
-            alone = set(work.finder.things) - {key for group in groups for key in group}
-            state.groups = groups + [[key] for key in sorted(alone)]
+            state.groups = groups
             state.signature = self._mark
             state.phase = "ready"
             state.problem = ""
             state.seconds_left = None
             state.finished_at = state.seen_at = datetime.now(UTC)
             await session.flush()
-            await service.rebuild_piles(session)
+            if not await job.save(session, new_answers=True):
+                await session.rollback()
+                raise _Stop  # Newer piles were saved. The answers are saved too, so again.
             await store.forget_unused(session, work.used)
             await session.commit()
 

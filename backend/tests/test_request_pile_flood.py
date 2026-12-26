@@ -7,9 +7,17 @@ import threading
 from datetime import date
 
 import pytest
+from sqlalchemy import func, select, text
 
-from townlight_records.request_pile import matching, steps
-from townlight_records.request_pile.grouping import read_requests, suggest_piles
+from tests.conftest import test_session_maker as session_factory
+from tests.test_desktop_records import native_api as native_api  # noqa: PLC0414
+from tests.test_desktop_session import native_profile as native_profile  # noqa: PLC0414
+from tests.test_request_pile_safety import _actor, _csv
+from townlight_records.models.request import RecordsRequest
+from townlight_records.models.request_pile import RequestPile, RequestPileMember
+from townlight_records.request_pile import importing, matching, piling, service, steps
+from townlight_records.request_pile.grouping import Pile, read_requests, suggest_piles
+from townlight_records.request_pile.queries import get_settings_row
 from townlight_records.request_pile.reading import RequestText, read_ask
 
 from . import test_request_pile_matching as pairs
@@ -131,16 +139,16 @@ def test_no_sample_is_crowded():
     assert SAMPLES and not any(read_ask(item).crowded for item in SAMPLES)
 
 
-@pytest.mark.parametrize("text", [
+@pytest.mark.parametrize("words", [
     "a" * 20_000, "Q" * 20_000, "1-" * 10_000, "A-1-" * 5_000, "INC-2024-0012 " * 1_400,
     "1 Alder St, " * 1_600, "Of of " * 3_300, "to " * 6_600, "January 3, 2024 to " * 1_050,
     "\n" * 20_000, "a@" * 10_000, "Town of A " * 2_000, ". " * 10_000, "1/2/" * 5_000,
 ])
-def test_one_strange_text_is_read_soon(text):
+def test_one_strange_text_is_read_soon(words):
     done = threading.Event()
 
     def read():
-        suggest_piles(_items([text[:20_000], text[:19_990]]))
+        suggest_piles(_items([words[:20_000], words[:19_990]]))
         done.set()
 
     threading.Thread(target=read, daemon=True).start()
@@ -170,6 +178,15 @@ def _count(to: int) -> int:
         steps.step()
         threading.Event().wait(0.0001)
     return to
+
+
+def test_a_big_pile_is_read_once_and_not_once_for_each_request_in_it():
+    keys = tuple(str(n) for n in range(5000))
+    big = Pile("same_request", keys, "", {})
+    other = Pile("same_request", ("1", "x"), "", {})
+    each = piling._piles_of_each([big, other])
+    assert len({id(one) for sets in each.values() for one in sets}) == 2
+    assert each["same_request", "1"] == [set(keys), {"1", "x"}]
 
 
 async def test_after_a_cancel_no_step_is_done_and_the_next_try_goes_on():
@@ -231,3 +248,115 @@ async def test_an_error_in_the_thread_comes_out():
         await steps.run(lambda: 1 // 0)
 
 
+
+
+# --- an import ------------------------------------------------------------------------------------
+
+ALDER = "Send the 2015 road plan for Alder Street."
+
+
+@pytest.fixture
+def slow(monkeypatch):
+    """The calculation of the piles takes until `slow.set()`."""
+    gate, calculate = threading.Event(), piling._calculate
+    gate.set()
+    gate.steps = 0
+
+    def wait(*args):
+        while not gate.is_set():
+            steps.step()
+            gate.steps += 1
+            threading.Event().wait(0.002)
+        return calculate(*args)
+
+    monkeypatch.setattr(piling, "_calculate", wait)
+    yield gate
+    gate.set()
+
+
+async def _preview(*names):
+    async with session_factory() as session:
+        preview = await importing.preview_import(
+            session, [(f"{names[0]}.csv", _csv([
+                ["2027-08-23", f"{name} Quill", f"{name}@example.org", ALDER] for name in names]))],
+            actor=await _actor(session), settings=await get_settings_row(session))
+        await session.commit()
+        return preview.id
+
+
+async def _add(import_id):
+    async with session_factory() as session:
+        result = await service.add_import_with_suggestions(
+            session, import_id, actor=await _actor(session), native_role="records-staff")
+        await session.commit()
+        return result
+
+
+async def _pile():
+    """The one pile: its id and version, and the state of each member by name."""
+    async with session_factory() as session:
+        pile, = await session.scalars(select(RequestPile).where(
+            RequestPile.relation == "same_request"))
+        members = await session.execute(
+            select(RecordsRequest.requester_name, RequestPileMember.state)
+            .join(RequestPileMember, RequestPileMember.request_id == RecordsRequest.id)
+            .where(RequestPileMember.pile_id == pile.id))
+        return pile.id, pile.version, dict(members.tuples().all())
+
+
+async def _until(gate):
+    while not gate.steps:
+        await asyncio.sleep(0.02)
+
+
+async def test_a_person_can_confirm_a_pile_while_an_import_calculates(native_api, slow):
+    await _add(await _preview("Ada", "Ben"))
+    pile_id, version, _members = await _pile()
+    second = await _preview("Fay")
+    slow.clear()
+    task = asyncio.create_task(_add(second))
+    await _until(slow)
+    async with session_factory() as session:
+        await session.execute(text("SET LOCAL lock_timeout = '300ms'"))
+        # The new request is in the list already, and a person can work.
+        assert await session.scalar(select(func.count()).select_from(RecordsRequest)) == 3
+        await service.decide_pile(session, pile_id, "confirm", [], version,
+                                  actor=await _actor(session), native_role="records-staff")
+        await session.commit()
+    slow.set()
+    assert (await asyncio.wait_for(task, 20))["piles"] == 1
+    assert await _pile() == (pile_id, version + 2, {
+        "Ada Quill": "confirmed", "Ben Quill": "confirmed", "Fay Quill": "suggested"})
+
+
+async def test_an_import_that_stops_in_the_piles_is_finished_by_the_same_call(native_api, slow):
+    first = await _preview("Ada", "Ben")
+    slow.clear()
+    task = asyncio.create_task(_add(first))
+    await _until(slow)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    slow.set()
+    result = await _add(first)
+    assert (result["added"], result["piles"]) == (2, 1)
+    assert set((await _pile())[2]) == {"Ada Quill", "Ben Quill"}
+
+
+async def test_a_dismissed_flood_stays_apart_without_a_look_at_each_pair(native_api):
+    names = [f"N{_word(n)}" for n in range(300)]
+    await _add(await _preview(*names))
+    pile_id, version, members = await _pile()
+    assert len(members) == 300
+    async with session_factory() as session:
+        await service.decide_pile(session, pile_id, "dismiss", [], version,
+                                  actor=await _actor(session), native_role="records-staff")
+        await session.commit()
+    await _add(await _preview("Ada", "Ben"))
+    async with session_factory() as session:
+        suggested = (await session.scalars(
+            select(RequestPileMember.request_id)
+            .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
+            .where(RequestPile.state == "suggested", RequestPile.relation == "same_request"))).all()
+        # The two new ones and one of the old ones: two of the old ones never come together again.
+        assert len(suggested) == 3

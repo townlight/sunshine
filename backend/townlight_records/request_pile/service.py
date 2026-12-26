@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import uuid
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -21,16 +20,9 @@ from townlight_records.models.request_pile import (
 )
 from townlight_records.models.request_website import RequestWebAccess
 from townlight_records.request_pile import mailbox as mailbox_module
+from townlight_records.request_pile import steps
 from townlight_records.request_pile.ai import store as ai_store
 from townlight_records.request_pile.ai.client import MODELS
-from townlight_records.request_pile.ai.finder import with_rule_groups
-from townlight_records.request_pile.grouping import (
-    AI_REASON,
-    Pile,
-    build_piles,
-    read_requests,
-    suggest_piles,
-)
 from townlight_records.request_pile.importing import (
     AddResult,
     add_import,
@@ -41,6 +33,7 @@ from townlight_records.request_pile.importing import (
     save_preview,
 )
 from townlight_records.request_pile.marks import suggest_marks
+from townlight_records.request_pile.piling import piles_are_wanted, rebuild_piles
 from townlight_records.request_pile.queries import (
     RULES_PROBLEM,
     PileContext,
@@ -50,7 +43,7 @@ from townlight_records.request_pile.queries import (
     item_for_request,
     list_requests,
     load_rules_safe,
-    open_requests,
+    open_condition,
     pile_detail,
     pile_lock,
     read_settings_row,
@@ -59,9 +52,9 @@ from townlight_records.request_pile.queries import (
     settings_snapshot,
     today_in,
 )
-from townlight_records.request_pile.record_links import record_links
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
 
+MARKS_AT_ONCE = 100
 REQUEST_DONE = "This request is already answered or closed."
 RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
 RECEIVED_FUTURE = "The received date cannot be in the future."
@@ -242,6 +235,7 @@ def _marks_for_thread(jobs, not_kept) -> list[tuple]:
     """Pure mark suggestions on plain data. Runs in a worker thread."""
     found: list[tuple] = []
     for request_id, text_item, blocked, reading_names in jobs:
+        steps.step()
         if reading_names is not None and "needs_reading" not in blocked:
             found.append((
                 request_id, "needs_reading",
@@ -261,10 +255,11 @@ def _marks_for_thread(jobs, not_kept) -> list[tuple]:
 async def _refresh_marks(
     session: AsyncSession, ctx: PileContext, request_ids: list | None = None
 ) -> list[RequestMark]:
-    requests = await open_requests(session)
+    statement = select(RecordsRequest).where(open_condition())
     if request_ids is not None:
-        wanted = set(request_ids)
-        requests = [req for req in requests if req.id in wanted]
+        statement = statement.where(RecordsRequest.id.in_(request_ids))
+    requests = (await session.scalars(statement.order_by(RecordsRequest.id)
+                                      .execution_options(populate_existing=True))).all()
     if not requests:
         return []
     ids = [req.id for req in requests]
@@ -297,7 +292,7 @@ async def _refresh_marks(
             request.id, texts[str(request.id)],
             frozenset(locked.get(request.id, ())), reading_names,
         ))
-    computed = await asyncio.to_thread(_marks_for_thread, jobs, ctx.not_kept)
+    computed = await steps.run(_marks_for_thread, jobs, ctx.not_kept)
     created: list[RequestMark] = []
     for request_id, kind, reason, evidence in computed:
         row = RequestMark(
@@ -310,52 +305,16 @@ async def _refresh_marks(
     return created
 
 
-def _find_piles(items, links, ai_groups: list | None) -> list[Pile]:
-    """Piles by the rules, or by the last answers of the local AI when it is on."""
-    if ai_groups is None:
-        return suggest_piles(items, links)
-    reading = read_requests(items, links)
-    return build_piles(reading, with_rule_groups(
-        ai_groups, reading.rule_groups(), {thing.key: thing for thing in reading.things}))
-
-
-async def _drop_old_ai_members(session: AsyncSession, piles: dict, found: list[Pile],
-                               open_now: set[str]) -> None:
-    """Take back what the local AI suggested for a kept pile, when nothing supports it now.
-
-    What a person decided stays. While the AI is on, a pile with only answered requests keeps
-    its new members, because nobody compares answered requests again.
-    """
-    state = await ai_store.read_state(session)
-    ai_on = state is not None and state.enabled
-    rows = list(await session.scalars(
-        select(RequestPileMember).join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
-        .where(RequestPile.state == "confirmed", RequestPileMember.state != "removed")
-        .execution_options(populate_existing=True)))
-    kept: dict[uuid.UUID, set[str]] = {}
-    for member in rows:
-        if member.state == "confirmed":
-            kept.setdefault(member.pile_id, set()).add(str(member.request_id))
-    together: dict[tuple[str, str], set[str]] = {}
-    for pile in found:
-        for key in pile.member_keys:
-            together.setdefault((pile.relation, key), set()).update(pile.member_keys)
-    for member in rows:
-        if member.state != "suggested" or not (member.reason or "").startswith(AI_REASON):
-            continue
-        if ai_on and not kept.get(member.pile_id, set()) & open_now:
-            continue
-        near = together.get((member.relation, str(member.request_id)), set())
-        if not near & kept.get(member.pile_id, set()):
-            await session.delete(member)
-            piles[member.pile_id].version += 1
-    await session.flush()
-
-
-async def rebuild_piles(session: AsyncSession) -> None:
-    """Suggest the undecided piles again. The caller holds the pile lock."""
-    ctx = build_context(await get_settings_row(session))
-    await _suggest_piles(session, ctx)
+async def _refresh_other_marks(session: AsyncSession, done: set[uuid.UUID]) -> None:
+    """The marks of the requests that were here before, a few at a time."""
+    ids = [one for one in await session.scalars(
+        select(RecordsRequest.id).where(open_condition()).order_by(RecordsRequest.id))
+        if one not in done]
+    for start in range(0, len(ids), MARKS_AT_ONCE):
+        await pile_lock(session)
+        ctx = build_context(await get_settings_row(session))
+        await _refresh_marks(session, ctx, ids[start:start + MARKS_AT_ONCE])
+        await session.commit()
 
 
 async def ai_status(session: AsyncSession, *, native_role: str) -> dict:
@@ -382,156 +341,18 @@ async def set_ai(session: AsyncSession, enabled: bool, *, actor, native_role: st
         state.changed_by = _actor_id(actor)
         state.changed_at = datetime.now(UTC)
         await session.flush()
-        if not enabled:
-            await rebuild_piles(session)
         await _audit(
             session, "request-pile-local-ai", resource_type="request_pile_ai",
             resource_id=state.id, actor=actor, native_role=native_role, old=old,
             new={"enabled": enabled, "models": [model.name for model in MODELS]},
         )
+        view = ai_store.state_view(state, may_change=True)
+        if not enabled:
+            await piles_are_wanted(session)
+            await session.commit()  # The rules look at the piles again without the lock.
+            await rebuild_piles(session)
+        return view
     return ai_store.state_view(state, may_change=True)
-
-
-async def _suggest_piles(session: AsyncSession, ctx: PileContext) -> list[RequestPile]:
-    requests = await open_requests(session)
-    items = request_texts(requests, ctx)
-    suggestions: list[Pile] = []
-    if len(items) >= 2:
-        state = await ai_store.read_state(session)
-        suggestions = await asyncio.to_thread(
-            _find_piles, items, await record_links(session, items),
-            state.groups if state is not None and state.enabled and state.finished_at else None,
-        )
-    existing_piles = list((await session.execute(
-        select(RequestPile).execution_options(populate_existing=True)
-    )).scalars().all())
-    suggested_piles = [pile for pile in existing_piles if pile.state == "suggested"]
-    if suggested_piles:
-        suggested_ids = [pile.id for pile in suggested_piles]
-        await session.execute(
-            delete(RequestPileMember).where(RequestPileMember.pile_id.in_(suggested_ids))
-        )
-        await session.execute(delete(RequestPile).where(RequestPile.id.in_(suggested_ids)))
-        existing_piles = [pile for pile in existing_piles if pile.state != "suggested"]
-    pile_by_id = {pile.id: pile for pile in existing_piles}
-    await _drop_old_ai_members(
-        session, pile_by_id, suggestions, {item.key for item in items})
-    decided_members = list((await session.execute(
-        select(RequestPileMember, RequestPile)
-        .join(RequestPile, RequestPile.id == RequestPileMember.pile_id)
-        .where(RequestPile.state.in_(("confirmed", "dismissed")))
-        .execution_options(populate_existing=True)
-    )).all())
-    confirmed_live: dict[tuple, RequestPile] = {}
-    occupied: set[tuple] = set()
-    removed_by_pile: dict[uuid.UUID, set] = {}
-    dismissed_groups: dict[str, list[list]] = {}
-    for member, pile in decided_members:
-        key = (member.request_id, pile.relation)
-        if member.state == "removed":
-            if pile.state == "confirmed":
-                removed_by_pile.setdefault(pile.id, set()).add(member.request_id)
-            continue
-        if pile.state == "confirmed":
-            occupied.add(key)
-            if member.state != "removed":
-                if member.state == "confirmed":
-                    confirmed_live[key] = pile
-            else:
-                removed_by_pile.setdefault(pile.id, set()).add(member.request_id)
-        else:
-            dismissed_groups.setdefault(pile.relation, []).append(
-                [pile.id, member.request_id]
-            )
-    dismissed_pairs: dict[str, set[frozenset]] = {}
-    for relation, entries in dismissed_groups.items():
-        by_pile: dict[uuid.UUID, list] = {}
-        for pile_id, request_id in entries:
-            by_pile.setdefault(pile_id, []).append(request_id)
-        for members in by_pile.values():
-            for index, first in enumerate(members):
-                for second in members[index + 1:]:
-                    dismissed_pairs.setdefault(relation, set()).add(
-                        frozenset((first, second))
-                    )
-    assigned: set[tuple] = set()
-    touched: list[RequestPile] = []
-    for suggestion in suggestions:
-        relation = suggestion.relation
-        keys = list(suggestion.member_keys)
-        pairs = []
-        for key in keys:
-            try:
-                pairs.append((uuid.UUID(key), key))
-            except ValueError:
-                continue
-        if len(pairs) < 2:
-            continue
-        confirmed_counts: dict = {}
-        for rid, _key in pairs:
-            pile = confirmed_live.get((rid, relation))
-            if pile is not None:
-                confirmed_counts[pile.id] = confirmed_counts.get(pile.id, 0) + 1
-        if confirmed_counts:
-            target_id = max(confirmed_counts, key=lambda pid: (confirmed_counts[pid], str(pid)))
-            target = pile_by_id[target_id]
-            current_members = set((await session.execute(
-                select(RequestPileMember.request_id).where(
-                    RequestPileMember.pile_id == target.id,
-                    RequestPileMember.state != "removed",
-                ).execution_options(populate_existing=True)
-            )).scalars().all())
-            removed = removed_by_pile.get(target.id, set())
-            added_any = False
-            for rid, key in pairs:
-                if (rid, relation) in occupied or (rid, relation) in assigned:
-                    continue
-                if rid in current_members or rid in removed:
-                    continue
-                if any(
-                    frozenset((rid, other)) in dismissed_pairs.get(relation, set())
-                    for other in current_members
-                ):
-                    continue
-                session.add(RequestPileMember(
-                    pile_id=target.id, relation=relation, request_id=rid,
-                    reason=suggestion.reasons.get(key, ""), state="suggested",
-                ))
-                current_members.add(rid)
-                assigned.add((rid, relation))
-                added_any = True
-            if added_any:
-                target.version = target.version + 1
-                touched.append(target)
-            continue
-        eligible = [
-            (rid, key) for rid, key in pairs
-            if (rid, relation) not in occupied and (rid, relation) not in assigned
-        ]
-        if len(eligible) < 2:
-            continue
-        clean: list[tuple] = []
-        for rid, key in eligible:
-            if any(
-                frozenset((rid, other)) in dismissed_pairs.get(relation, set())
-                for other, _ in clean
-            ):
-                continue
-            clean.append((rid, key))
-        if len(clean) < 2:
-            continue
-        pile = RequestPile(relation=relation, label=suggestion.label, state="suggested", version=1)
-        session.add(pile)
-        await session.flush()
-        for rid, key in clean:
-            session.add(RequestPileMember(
-                pile_id=pile.id, relation=relation, request_id=rid,
-                reason=suggestion.reasons.get(key, ""), state="suggested",
-            ))
-            assigned.add((rid, relation))
-        touched.append(pile)
-    await session.flush()
-    return touched
 
 
 async def add_import_with_suggestions(
@@ -550,8 +371,21 @@ async def add_import_with_suggestions(
             session, ctx, request_ids=result.added, include_no_basis=True
         )
     if result.added:
-        await _refresh_marks(session, ctx)
-        await _suggest_piles(session, ctx)
+        # With the requests at once: "a person must read this" must never come later.
+        await _refresh_marks(session, ctx, result.added)
+        await piles_are_wanted(session)
+    await _audit(
+        session, "request-pile-add-import", resource_type="request_import",
+        resource_id=import_id, actor=actor, native_role=native_role,
+        old={"state": "preview"},
+        new={"state": "added", "counts": result.counts, "added": len(result.added)},
+    )
+    if result.added:
+        # The requests are in. The rest takes the lock only for a short time. If it stops, the same
+        # call again finishes it.
+        await session.commit()
+        await _refresh_other_marks(session, set(result.added))
+        await rebuild_piles(session)
         added_ids = list(result.added)
         pile_rows = (await session.execute(
             select(RequestPile, RequestPileMember.request_id)
@@ -592,12 +426,6 @@ async def add_import_with_suggestions(
             message = "Due dates were counted and suggestions were refreshed."
     else:
         message = "No new requests were added."
-    await _audit(
-        session, "request-pile-add-import", resource_type="request_import",
-        resource_id=import_id, actor=actor, native_role=native_role,
-        old={"state": "preview"},
-        new={"state": "added", "counts": result.counts, "added": len(result.added)},
-    )
     return {
         "added": len(result.added),
         "left_out": len(result.left_out),

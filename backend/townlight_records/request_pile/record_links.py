@@ -11,8 +11,10 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from townlight_records.models.document import Document, DocumentChunk
 from townlight_records.request_pile.links import Link, learn_links, named_things
 from townlight_records.request_pile.reading import RequestText
+from townlight_records.request_pile.steps import run
 
 MOST_PARTS = 20_000
+MOST_CODES = 5_000  # With more, half of a question could point the wrong way. So: no links.
 MOST_NOTES = 4
 NOTE_LENGTH = 450
 _GOES_ON_RE = re.compile(r"-?[^\W_]")
@@ -98,7 +100,7 @@ async def number_notes(session: AsyncSession, items: Sequence[RequestText],
     Only the local AI on this computer reads the note. A number that also stands in a record of
     one department gets no note, because every Records user can read what follows from it.
     """
-    spelled, _starts = await asyncio.to_thread(named_things, items)
+    spelled, _starts = await run(named_things, items)
     wanted = {code: spelled[code] for codes in only_a_number.values() for code in codes
               if code in spelled and len(code) >= 5}
     if not wanted:
@@ -111,16 +113,21 @@ async def number_notes(session: AsyncSession, items: Sequence[RequestText],
 
 async def record_links(session: AsyncSession, items: Sequence[RequestText]) -> tuple[Link, ...]:
     """Codes and addresses that the town's records say are the same place."""
-    codes, addresses = await asyncio.to_thread(named_things, items)
-    if not codes or not addresses:
-        return ()
+    codes, addresses = await run(named_things, items)
+    parts = await link_parts(session, codes, addresses)
+    return await run(learn_links, parts, set(codes)) if parts else ()
+
+
+async def link_parts(session: AsyncSession, codes: dict[str, str], addresses: set[str]) -> list:
+    """Parts of the town's records that can tie one of the codes to one of the addresses."""
+    if not codes or not addresses or len(codes) > MOST_CODES or len(addresses) > MOST_CODES:
+        return []
     parts = await _parts_with(session, codes.values())
     if not parts:
-        return ()
+        return []
     # Other codes at the same address decide if a link is safe, so read those parts too.
     # The index reads "12-14 Merrowby Lane" as 12 and -14.
     rivals = await _parts_with(session, addresses | {f"-{start}" for start in addresses})
     if rivals is None:
-        return ()
-    parts |= rivals
-    return await asyncio.to_thread(learn_links, list(parts.values()), set(codes))
+        return []
+    return list((parts | rivals).values())

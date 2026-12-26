@@ -10,6 +10,8 @@ import hashlib
 import json
 import logging
 import secrets
+import threading
+import time
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -29,11 +31,14 @@ from tests.test_townlight_core_migration_gates import _ephemeral_db_sync_url
 from tests.test_townlight_core_migration_gates import fresh_db as fresh_db  # noqa: PLC0414
 from townlight_records.database import bind_sources
 from townlight_records.models.request import RecordsRequest, RequestStatus
+from townlight_records.models.request_pile import RequestPileMember
 from townlight_records.models.request_website import (
     RequestWebAccess,
+    RequestWebClosedLink,
     RequestWebReceipt,
     RequestWebRelease,
 )
+from townlight_records.request_pile import piling, steps
 from townlight_records.request_pile import service as pile
 from townlight_records.request_pile.queries import pile_lock
 from townlight_records.requests import artifacts, files, private_page, reuse, website
@@ -1271,13 +1276,13 @@ async def test_the_line_above_the_list_counts_from_the_day_before(town):
 
 
 async def test_marks_26_35_piles_come_after_the_batch_and_at_most_once_a_minute(town, monkeypatch):
-    calls, suggest = [], pile._suggest_piles
+    calls, calculate = [], piling._calculate
 
-    async def counted(*args):
+    def counted(*args):
         calls.append(1)
-        return await suggest(*args)
+        return calculate(*args)
 
-    monkeypatch.setattr(pile, "_suggest_piles", counted)
+    monkeypatch.setattr(piling, "_calculate", counted)
     same = [(await town.send("Please send all 2020 emails about the Alder Street water tower."))[0]
             for _ in range(60)]
     other, _token = await town.send("The 2019 budget of the swimming pool.")
@@ -1296,19 +1301,171 @@ async def test_marks_26_35_piles_come_after_the_batch_and_at_most_once_a_minute(
     assert await town.run(website.sort_new_requests) == 0
     late, _token = await town.send("Please send all 2020 emails about the Alder Street water tower.")
     assert await town.run(website.sort_new_requests) == 1 and len(calls) == 1
-    await change("UPDATE request_web_access SET sorted_at = sorted_at - interval '61 seconds'"
-                 " WHERE sorted_at IS NOT NULL")
+    await change("UPDATE request_pile_settings SET piles_saved_at = piles_saved_at"
+                 " - interval '61 seconds'")
     assert await town.run(website.sort_new_requests) == 0 and len(calls) == 2
     listed = await town.call("GET", "/requests", params={"view": "repeats", "limit": 100})
     assert late in {item["id"] for item in listed["items"]}
 
 
-async def test_old_receipts_go_away(town):
-    await town.send()
-    await change("UPDATE request_web_receipts SET created_at = now() - interval '91 days'")
+async def test_old_receipts_and_closed_links_go_away_also_when_nothing_new_comes(town):
+    request_id, _token = await town.send()
     await town.send()
     await town.run(website.sort_new_requests)
+    await change("INSERT INTO request_web_closed_links VALUES (repeat('a', 64), :id,"
+                 " now() - interval '91 days'), (repeat('b', 64), :id, now())",
+                 id=uuid.UUID(request_id))
+    await change("UPDATE request_web_receipts SET created_at = now() - interval '91 days'"
+                 " WHERE command_id = (SELECT min(command_id::text)::uuid"
+                 " FROM request_web_receipts)")
+    assert await town.run(website.sort_new_requests) == 0
     assert await count(RequestWebReceipt) == 1 and await count(RecordsRequest) == 2
+    assert [link.token_sha256 for link in await rows(RequestWebClosedLink)] == ["b" * 64]
+
+
+# --- a flood -------------------------------------------------------------------------------------
+
+
+@pytest.fixture
+def slow(monkeypatch):
+    """The calculation of the piles takes until `slow.set()`. It looks at the flag all the time."""
+    gate, calculate = threading.Event(), piling._calculate
+    gate.steps = 0
+
+    def wait(*args):
+        while not gate.is_set():
+            steps.step()
+            gate.steps += 1
+            time.sleep(0.002)
+        return calculate(*args)
+
+    monkeypatch.setattr(piling, "_calculate", wait)
+    monkeypatch.setattr(website, "SORT_SECONDS", 0.4)
+    yield gate
+    gate.set()
+    website._drop_job()
+
+
+async def lock_is_free():
+    async with session_factory() as session:
+        await session.execute(sa.text("SET LOCAL lock_timeout = '300ms'"))
+        await pile_lock(session)
+        return True
+
+
+async def piles_of(relation="same_request"):
+    async with session_factory() as session:
+        found = {}
+        for pile_id, request_id in await session.execute(
+                select(RequestPileMember.pile_id, RequestPileMember.request_id)
+                .where(RequestPileMember.relation == relation,
+                       RequestPileMember.state != "removed")):
+            found.setdefault(pile_id, set()).add(str(request_id))
+        return sorted(found.values(), key=len)
+
+
+async def test_a_stop_in_the_marks_keeps_what_is_done(town, monkeypatch):
+    monkeypatch.setattr(website, "SORT_AT_ONCE", 4)
+    for number in range(10):
+        await town.send(f"Please send the {2001 + number} budget of the swimming pool.")
+    refresh, calls = pile._refresh_marks, []
+
+    async def fails(session, ctx, ids):
+        calls.append(len(ids))
+        if len(calls) == 3:
+            raise asyncio.CancelledError
+        return await refresh(session, ctx, ids)
+
+    monkeypatch.setattr(pile, "_refresh_marks", fails)
+    with pytest.raises(asyncio.CancelledError):
+        await town.run(website.sort_new_requests)
+    assert sum(row.sorted_at is not None for row in await rows(RequestWebAccess)) == 8
+    assert await town.run(website.sort_new_requests) == 0 and calls == [4, 4, 2, 2]
+
+
+async def test_the_lock_is_free_and_files_go_out_while_the_piles_are_calculated(town, slow):
+    _answered, token, file = await town.with_page()
+    same = {(await town.send("Please send the budget for 7 Oak Road for 2020."))[0]
+            for _ in range(3)}
+    assert await town.run(website.sort_new_requests) > 0
+    assert slow.steps and await lock_is_free() and await piles_of() == []
+    # The first sending of a file takes the pile lock too.
+    assert (await asyncio.wait_for(town.part(token, file), 5))["part"] == 1
+    slow.set()
+    assert await town.run(website.sort_new_requests) == 0
+    assert await piles_of() == [same]
+
+
+async def test_a_cancel_stops_the_thread_and_the_next_round_goes_on(town, slow):
+    same = {(await town.send("Please send the budget for 7 Oak Road for 2020."))[0]
+            for _ in range(3)}
+    website.SORT_SECONDS = 30  # The fixture puts it back.
+    task = asyncio.create_task(town.run(website.sort_new_requests))
+    while not slow.steps:
+        await asyncio.sleep(0.02)
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    await asyncio.sleep(0.05)
+    here, job = slow.steps, website._job
+    await asyncio.sleep(0.1)
+    assert slow.steps == here and await lock_is_free()
+    slow.set()
+    assert await town.run(website.sort_new_requests) == 0 and await piles_of() == [same]
+    assert job is not None and website._job is None
+
+
+async def test_what_changed_while_the_piles_were_calculated_is_checked(town, slow):
+    words = "Please send the budget for 7 Oak Road for 2020."
+    ids = [(await town.send(words))[0] for _ in range(5)]
+    assert await town.run(website.sort_new_requests) > 0
+    await change("UPDATE records_requests SET description = 'The 2019 pool plan.' WHERE id = :id",
+                 id=uuid.UUID(ids[0]))
+    await change("UPDATE records_requests SET status = 'closed', closed_at = now() WHERE id = :id",
+                 id=uuid.UUID(ids[1]))
+    slow.set()
+    # The other words were not read yet, so the piles still wait.
+    assert await town.run(website.sort_new_requests) > 0
+    assert await piles_of() == [set(ids[2:])]
+    await change("UPDATE request_pile_settings SET piles_saved_at = now() - interval '61 seconds'")
+    assert await town.run(website.sort_new_requests) == 0 and await piles_of() == [set(ids[2:])]
+
+
+async def test_older_piles_never_take_the_place_of_newer_ones(town, slow):
+    words = "Please send the budget for 7 Oak Road for 2020."
+    ids = [(await town.send(words))[0] for _ in range(2)]
+    assert await town.run(website.sort_new_requests) > 0
+    old = website._job
+    website._job = None
+    ids += [(await town.send(words))[0]]
+    slow.set()
+    assert await town.run(website.sort_new_requests) == 0 and await piles_of() == [set(ids)]
+    website._job = old
+    await change("UPDATE request_pile_settings SET piles_wanted = piles_wanted + 1,"
+                 " piles_saved_at = NULL")
+    assert await town.run(website.sort_new_requests) > 0 and await piles_of() == [set(ids)]
+
+
+async def test_a_fault_in_the_calculation_does_not_stop_the_next_try(town, monkeypatch):
+    calculate = piling._calculate
+    monkeypatch.setattr(piling, "_calculate", lambda *args: 1 // 0)
+    ids = {(await town.send("Please send the budget for 7 Oak Road for 2020."))[0]
+           for _ in range(2)}
+    with pytest.raises(ZeroDivisionError):
+        await town.run(website.sort_new_requests)
+    monkeypatch.setattr(piling, "_calculate", calculate)
+    assert await town.run(website.sort_new_requests) == 0 and await piles_of() == [ids]
+
+
+async def test_a_time_in_the_future_does_not_switch_the_limit_off(town):
+    await town.send()
+    await town.run(website.sort_new_requests)
+    await change("UPDATE request_pile_settings SET piles_saved_at = now() + interval '3 years'")
+    await change("UPDATE request_web_access SET sorted_at = now() + interval '3 years'")
+    await town.send()
+    assert await town.run(website.sort_new_requests) == 0  # A wrong clock does not stop the work.
+    await town.send()
+    assert await town.run(website.sort_new_requests) == 1  # And the limit is there again.
 
 
 async def test_an_answer_of_the_requester_waits_for_the_clerk_who_works_on_it(town):

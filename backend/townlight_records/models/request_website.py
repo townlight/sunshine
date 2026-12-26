@@ -34,7 +34,8 @@ class RequestWebAccess(Base):
         DateTime(timezone=True), server_default=func.now())
     token_changed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     token_changed_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
-    # When marks and piles were looked at with this request. Empty: not yet.
+    # When the due date and the marks of this request were made. Empty: not yet. The piles have a
+    # count of their own in the settings.
     sorted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), index=True)
 
 
