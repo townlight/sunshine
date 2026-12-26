@@ -49,7 +49,8 @@ read mail and nothing more. Another mail server works as before, with a user nam
 ### Sign in
 
 - `POST .../mailbox/sign-in` opens a listener on `127.0.0.1` for at most 10 minutes and gives the
-  address for the browser. One sign-in at a time. Everything is only in memory.
+  address for the browser. One sign-in at a time. The open sign-in is only in memory. A failed,
+  cancelled or timed-out sign-in writes one audit row, without secrets.
 - The browser comes back to the listener. It takes one GET with the right `state` and closes.
   Townlight then changes the code for tokens, with PKCE (S256).
 - **The permission must fit.** Microsoft: `Mail.Read`, or `Mail.Read.Shared` for a shared mailbox,

@@ -941,8 +941,9 @@ async def test_settings_that_change_during_a_read(town, kind):
     assert await town.count(RequestImport) == 0
 
 
-async def test_two_reads_together_add_each_message_once(town):
-    # Other bytes at each read, and no Message-ID: only the id of the service tells it.
+async def test_two_reads_in_a_row_add_each_message_once(town):
+    # Two reads, one after the other. Other bytes at each read, and no Message-ID: only the id of
+    # the service tells it. Both previews stay, and adding each one adds each message once.
     town.at.add("id-1", b"", ago(2))
     town.at.add("id-2", eml(2), ago(1))
     times = []
