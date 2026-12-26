@@ -1,13 +1,14 @@
 """Tables for the request pile: imports, piles, marks and settings."""
 
 import uuid
-from datetime import datetime, time
+from datetime import date, datetime, time
 
 from pgvector.sqlalchemy import Vector
 from sqlalchemy import (
     BigInteger,
     Boolean,
     CheckConstraint,
+    Date,
     DateTime,
     ForeignKey,
     Index,
@@ -26,6 +27,7 @@ from sqlalchemy.orm import Mapped, mapped_column
 from townlight_records.models.user import Base
 
 IMPORT_KINDS = ("files", "mailbox")
+MAILBOX_KINDS = ("imap", "microsoft", "google")
 IMPORT_STATES = ("preview", "added", "discarded")
 ROW_STATES = ("ready", "problem", "already_here", "added", "left_out")
 PILE_RELATIONS = ("same_request", "same_subject")
@@ -68,6 +70,11 @@ class RequestImport(Base):
     mailbox_port: Mapped[int | None] = mapped_column(Integer, nullable=True)
     mailbox_username: Mapped[str | None] = mapped_column(Text, nullable=True)
     mailbox_folder: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Only for a mailbox with a sign-in: the ids of all messages in this preview, and the first day
+    # for the next read when this read left nothing behind.
+    mailbox_kind: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    mailbox_keys: Mapped[list | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    mailbox_next_read_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     created_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
@@ -205,6 +212,10 @@ class RequestPileSettings(Base):
         Index("uq_request_pile_settings_singleton", "singleton", unique=True),
         CheckConstraint("NOT website_on OR btrim(website_contact) <> ''",
                         name="ck_request_pile_settings_website_contact"),
+        CheckConstraint(_in("mailbox_kind", MAILBOX_KINDS),
+                        name="ck_request_pile_settings_mailbox_kind"),
+        CheckConstraint("mailbox_token IS NULL OR mailbox_kind <> 'imap'",
+                        name="ck_request_pile_settings_mailbox_token"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -232,6 +243,23 @@ class RequestPileSettings(Base):
         DateTime(timezone=True), nullable=True
     )
     mailbox_last_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # Sign-in with Microsoft or Google. The folder above is used for each kind.
+    mailbox_kind: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="imap", server_default="imap"
+    )
+    mailbox_client_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_tenant_id: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_shared: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    mailbox_signed_in_as: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mailbox_signed_in_at: Mapped[datetime | None] = mapped_column(
+        DateTime(timezone=True), nullable=True
+    )
+    # Refresh token and Google client secret, only as `encrypt_json` made it.
+    mailbox_token: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
+    mailbox_read_from: Mapped[date | None] = mapped_column(Date, nullable=True)
     # The town website: may people send requests there, and who helps them. It has its own version,
     # so that a change of the due date settings never stands in its way.
     website_on: Mapped[bool] = mapped_column(
@@ -256,6 +284,19 @@ class RequestPileSettings(Base):
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
     updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), nullable=False
+    )
+
+
+class RequestMailSeen(Base):
+    """One message that a person added from a mailbox with a sign-in. It is not offered again."""
+
+    __tablename__ = "request_mail_seen"
+
+    # SHA-256 of kind, address and folder.
+    mailbox_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    message_key: Mapped[str] = mapped_column(Text, primary_key=True)
+    added_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
 
