@@ -77,18 +77,32 @@ class MailboxLoginError(Exception):
 
 
 def mailbox_view(settings) -> dict:
-    """Mailbox summary. Never includes the password."""
+    """Mailbox summary. Never includes the password or a token."""
+    timezone = effective_timezone(settings)
+    signed_in = {
+        "kind": settings.mailbox_kind,
+        "address": settings.mailbox_address or "",
+        "shared": bool(settings.mailbox_shared),
+        "client_id": settings.mailbox_client_id or "",
+        "tenant_id": settings.mailbox_tenant_id or "",
+        "signed_in_as": settings.mailbox_signed_in_as or "",
+        "signed_in_at": town_iso(settings.mailbox_signed_in_at, timezone),
+        "read_from": settings.mailbox_read_from.isoformat()
+        if settings.mailbox_read_from else None,
+    }
     host = settings.mailbox_host or ""
     username = settings.mailbox_username or ""
-    configured = bool(host and username and settings.mailbox_password)
+    configured = bool(settings.mailbox_token) if settings.mailbox_kind != "imap" else bool(
+        host and username and settings.mailbox_password)
     return {
+        **signed_in,
         "configured": configured,
         "host": host,
         "port": int(settings.mailbox_port or 993),
         "username": username,
         "folder": settings.mailbox_folder or "INBOX",
         "last_read_at": town_iso(
-            settings.mailbox_last_read_at, effective_timezone(settings)
+            settings.mailbox_last_read_at, timezone
         ),
         "last_problem": settings.mailbox_last_problem,
     }
@@ -165,6 +179,13 @@ async def save_mailbox(
         if identity_changed:
             raise ValueError("Enter the password again.")
     old = mailbox_view(settings)
+    if settings.mailbox_kind != "imap":
+        settings.mailbox_kind = "imap"
+        settings.mailbox_token = None
+        settings.mailbox_client_id = settings.mailbox_tenant_id = None
+        settings.mailbox_address = settings.mailbox_read_from = None
+        settings.mailbox_signed_in_as = settings.mailbox_signed_in_at = None
+        settings.mailbox_shared = False
     settings.mailbox_host = host
     settings.mailbox_port = int(port)
     settings.mailbox_username = username
@@ -182,7 +203,8 @@ async def save_mailbox(
     await write_audit_log(
         session=session, action="request-pile-save-mailbox", resource_type="request_pile_settings",
         resource_id=str(settings.id), user_id=getattr(actor, "id", None),
-        details={"old": old, "new": new, "native_role": native_role}, commit=False,
+        details={"old": old, "new": new, "kind": "imap", "native_role": native_role},
+        commit=False,
     )
     return new
 
@@ -194,6 +216,8 @@ async def forget_mailbox(
     await session.refresh(settings)
     old = mailbox_view(settings)
     settings.mailbox_password = None
+    settings.mailbox_token = None
+    settings.mailbox_signed_in_as = settings.mailbox_signed_in_at = None
     settings.mailbox_uidvalidity = None
     settings.mailbox_last_uid = None
     settings.mailbox_last_problem = None
@@ -205,7 +229,8 @@ async def forget_mailbox(
         session=session, action="request-pile-forget-mailbox",
         resource_type="request_pile_settings", resource_id=str(settings.id),
         user_id=getattr(actor, "id", None),
-        details={"old": old, "new": new, "native_role": native_role}, commit=False,
+        details={"old": old, "new": new, "kind": settings.mailbox_kind, "native_role": native_role},
+        commit=False,
     )
     return new
 
@@ -255,7 +280,7 @@ def _fetch_headers(conn: imaplib.IMAP4_SSL, uid: int) -> bytes | None:
     return None
 
 
-def _message_filename(uid: int, raw: bytes) -> str:
+def _message_filename(uid: int | str, raw: bytes) -> str:
     subject = ""
     try:
         parsed = BytesParser(policy=policy.default).parsebytes(raw)
@@ -272,6 +297,11 @@ def _problem_row_from_headers(
     headers = _fetch_headers(conn, uid)
     if headers is None:
         return None
+    row = problem_row(headers, reason, timezone)
+    return (row, headers) if row is not None else None
+
+
+def problem_row(headers: bytes, reason: str, timezone: str) -> ReadRow | None:
     try:
         parsed = BytesParser(policy=policy.default).parsebytes(headers)
     except Exception:  # noqa: BLE001
@@ -295,10 +325,10 @@ def _problem_row_from_headers(
         problem=problem,
     )
     row.source_hash = hashlib.sha256(headers).hexdigest()
-    return row, headers
+    return row
 
 
-def _bare_problem_row(uid: int, reason: str) -> ReadRow:
+def _bare_problem_row(uid: int | str, reason: str) -> ReadRow:
     row = ReadRow(position=1, request_text="", problem=reason)
     row.source_hash = hashlib.sha256(f"mailbox-problem:{uid}:{reason}".encode()).hexdigest()
     return row
@@ -411,10 +441,29 @@ def _read_sync(config: dict, *, last_uid: int, uidvalidity: int | None) -> dict:
             conn.logout()
 
 
+def read_message(read_count: int, remaining: int, skipped: int) -> str:
+    parts = [f"{read_count} message{' was' if read_count == 1 else 's were'} read into the preview."]
+    if remaining:
+        parts.append(
+            f"{remaining} message{' is' if remaining == 1 else 's are'} left in the mailbox "
+            "for the next read."
+        )
+    if skipped:
+        parts.append(
+            f"{skipped} message{' was' if skipped == 1 else 's were'} not read in full and "
+            f"{'is' if skipped == 1 else 'are'} listed with a problem in the preview."
+        )
+    return " ".join(parts)
+
+
 async def read_mailbox(
     session: AsyncSession, settings, *, actor, native_role: str
 ) -> tuple[object, int, str]:
     """Read new messages into a preview. Returns (import, remaining, message)."""
+    if settings.mailbox_kind != "imap":
+        from townlight_records.request_pile.mail_read import read_signed_in
+
+        return await read_signed_in(session, settings, actor=actor, native_role=native_role)
     if not (settings.mailbox_host and settings.mailbox_username and settings.mailbox_password):
         raise ValueError("No mailbox login is saved. Add the mailbox login first.")
     config = {
@@ -462,6 +511,7 @@ async def read_mailbox(
         and (settings.mailbox_username or "") == config["username"]
         and (settings.mailbox_folder or "INBOX") == config["folder"]
         and _password(settings) == config["password"]
+        and settings.mailbox_kind == "imap"
     )
     if not still_same:
         raise MailboxError(_CHANGED_MESSAGE)
@@ -485,24 +535,13 @@ async def read_mailbox(
     remaining = int(result["remaining"])
     skipped = int(result["skipped"])
     read_count = len(result["messages"])
-    parts = [f"{read_count} message{' was' if read_count == 1 else 's were'} read into the preview."]
-    if remaining:
-        parts.append(
-            f"{remaining} message{' is' if remaining == 1 else 's are'} left in the mailbox "
-            "for the next read."
-        )
-    if skipped:
-        parts.append(
-            f"{skipped} message{' was' if skipped == 1 else 's were'} not read in full and "
-            f"{'is' if skipped == 1 else 'are'} listed with a problem in the preview."
-        )
-    message = " ".join(parts)
+    message = read_message(read_count, remaining, skipped)
     await write_audit_log(
         session=session, action="request-pile-read-mailbox",
         resource_type="request_pile_settings", resource_id=str(settings.id),
         user_id=getattr(actor, "id", None),
         details={
-            "ok": True, "import_id": str(import_row.id), "messages": read_count,
+            "ok": True, "kind": "imap", "import_id": str(import_row.id), "messages": read_count,
             "problems": len(result["problems"]), "remaining": remaining,
             "skipped": skipped, "native_role": native_role,
         }, commit=False,
@@ -522,5 +561,5 @@ async def _record_failure(
         session=session, action="request-pile-read-mailbox",
         resource_type="request_pile_settings", resource_id=str(settings.id),
         user_id=getattr(actor, "id", None),
-        details={"ok": False, "reason": reason, "native_role": native_role}, commit=False,
+        details={"ok": False, "kind": "imap", "reason": reason, "native_role": native_role}, commit=False,
     )

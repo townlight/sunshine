@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import time
+from datetime import date, time
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, StrictBool
@@ -97,6 +97,22 @@ class MailboxIn(_Strict):
     username: str = Field(min_length=1, max_length=320)
     folder: str = Field(min_length=1, max_length=255)
     password: str | None = None
+
+
+class MailSignInIn(_Strict):
+    kind: Literal["microsoft", "google"]
+    client_id: str = Field(min_length=1, max_length=255)
+    tenant_id: str | None = Field(default=None, max_length=255)
+    client_secret: str | None = Field(default=None, max_length=255)
+    address: str = Field(min_length=1, max_length=320)
+    shared: StrictBool = False
+    folder: str = Field(default="Inbox", min_length=1, max_length=255)
+    # Empty: the saved day of the same mailbox, else 30 days ago.
+    read_from: date | None = None
+
+
+class MailSignInUseIn(_Strict):
+    version: int
 
 
 _SHA256 = r"^[0-9a-f]{64}$"

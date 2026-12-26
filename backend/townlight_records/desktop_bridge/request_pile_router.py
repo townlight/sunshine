@@ -12,7 +12,7 @@ from starlette.background import BackgroundTask
 
 from townlight_records.database import get_async_session
 from townlight_records.models.user import User
-from townlight_records.request_pile import answers, released_before, service
+from townlight_records.request_pile import answers, mail_sign_in, released_before, service
 from townlight_records.request_pile.importing import TooLargeError, get_import
 from townlight_records.request_pile.mailbox import MailboxError
 from townlight_records.request_pile.queries import request_detail, request_original
@@ -26,6 +26,8 @@ from townlight_records.request_pile.schemas import (
     ImportIn,
     LocalAIIn,
     MailboxIn,
+    MailSignInIn,
+    MailSignInUseIn,
     MarkDecideIn,
     PileAnswerIn,
     PileDecideIn,
@@ -155,8 +157,53 @@ async def delete_mailbox(
     actor: User = Depends(pile_user),
 ):
     return await _commit_call(
-        session, service.forget_mailbox(session, actor=actor, native_role=request.state.native_role)
+        session, mail_sign_in.forget(session, mail_sign_in.desk.web, actor=actor,
+                                     native_role=request.state.native_role)
     )
+
+
+@router.post("/mailbox/sign-in")
+async def post_mail_sign_in(
+    request: Request,
+    data: MailSignInIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, mail_sign_in.desk.start(session, data, actor=actor,
+                                         native_role=request.state.native_role)
+    )
+
+
+@router.get("/mailbox/sign-in/{sign_in_id}")
+async def get_mail_sign_in(sign_in_id: uuid.UUID, actor: User = Depends(pile_user)):
+    try:
+        return mail_sign_in.desk.find(sign_in_id, actor).view()
+    except service.NotFoundError as error:
+        raise HTTPException(404, str(error)) from None
+
+
+@router.post("/mailbox/sign-in/{sign_in_id}/use")
+async def post_mail_sign_in_use(
+    request: Request,
+    sign_in_id: uuid.UUID,
+    data: MailSignInUseIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, mail_sign_in.desk.use(session, sign_in_id, data.version, actor=actor,
+                                       native_role=request.state.native_role)
+    )
+
+
+@router.delete("/mailbox/sign-in/{sign_in_id}")
+async def delete_mail_sign_in(
+    sign_in_id: uuid.UUID,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(session, mail_sign_in.desk.cancel(session, sign_in_id, actor=actor))
 
 
 @router.post("/imports")

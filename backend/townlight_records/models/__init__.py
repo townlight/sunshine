@@ -52,6 +52,7 @@ from townlight_records.models.request_answers import (
 from townlight_records.models.request_pile import (
     RequestImport,
     RequestImportRow,
+    RequestMailSeen,
     RequestMark,
     RequestPile,
     RequestPileAI,
@@ -113,6 +114,7 @@ __all__ = [
     "RequestImport",
     "RequestImportRow",
     "RequestLetter",
+    "RequestMailSeen",
     "RequestMark",
     "RequestMessage",
     "RequestPile",
