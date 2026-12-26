@@ -59,6 +59,12 @@ from townlight_records.models.request_pile import (
     RequestPileMember,
     RequestPileSettings,
 )
+from townlight_records.models.request_website import (
+    RequestWebAccess,
+    RequestWebClosedLink,
+    RequestWebReceipt,
+    RequestWebRelease,
+)
 from townlight_records.models.request_workflow import (
     RequestMessage,
     RequestPublicStatus,
@@ -120,6 +126,10 @@ __all__ = [
     "RequestReleaseCopy",
     "RequestStatus",
     "RequestTimeline",
+    "RequestWebAccess",
+    "RequestWebClosedLink",
+    "RequestWebReceipt",
+    "RequestWebRelease",
     "ResponseLetter",
     "RuleType",
     "SearchQuery",

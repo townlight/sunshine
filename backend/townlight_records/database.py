@@ -16,9 +16,14 @@ engine = create_async_engine(
 async_session_maker = async_sessionmaker(engine, class_=AsyncSession, expire_on_commit=False)
 
 
+def bind_sources(session: AsyncSession, state) -> None:
+    """Give a session the live sources of the other modules. Without them no document from Planning,
+    Permitting or Inspections counts as public. `state` is the state of the Records app."""
+    for origin in ("planning", "permitting", "inspections"):
+        session.info[f"{origin}_source_provider"] = getattr(state, f"desktop_{origin}_sources", None)
+
+
 async def get_async_session(request: Request) -> AsyncGenerator[AsyncSession, None]:
     async with async_session_maker() as session:
-        session.info["planning_source_provider"] = getattr(request.app.state, "desktop_planning_sources", None)
-        session.info["permitting_source_provider"] = getattr(request.app.state, "desktop_permitting_sources", None)
-        session.info["inspections_source_provider"] = getattr(request.app.state, "desktop_inspections_sources", None)
+        bind_sources(session, request.app.state)
         yield session

@@ -67,6 +67,8 @@ async def add_note(session, req, actor, kind, content, *, unique=False):
         return
     session.add(RequestEvidenceNote(
         request_id=req.id, kind=kind, content=content, actor_id=actor.user.id,
+        # The time of the database is the start of the transaction, before the wait for a lock.
+        created_at=datetime.now(UTC),
         position=await next_position(session, RequestEvidenceNote, req.id, RequestEvidenceNote.kind == kind),
     ))
     await session.flush()
@@ -179,7 +181,8 @@ async def request_clarification(session, req, actor, *, note):
 async def add_staff_message(session, req, actor, *, body):
     session.add(RequestMessage(
         request_id=req.id, sender_type="staff", sender_id=actor.user.id, sender_label="Records staff",
-        message_text=body, is_internal=False, position=await next_position(session, RequestMessage, req.id),
+        message_text=body, is_internal=False, created_at=datetime.now(UTC),
+        position=await next_position(session, RequestMessage, req.id),
     ))
     tracking = req.public_tracking_number or req.desktop_id or str(req.id)
     await record_progress(

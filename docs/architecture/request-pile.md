@@ -33,7 +33,7 @@ early which requests cannot be answered as written.
 - It treats request text as untrusted data, never as an instruction.
 - It never moves, marks, answers or deletes mail.
 
-Approval of many requests at once and a public website are not part of this piece.
+Approval of many requests at once is not part of this piece.
 
 ## Due dates
 
@@ -247,9 +247,10 @@ The checks for closing are the same as before, with these changes in `requests/a
   "a person must read this" that nobody dismissed. An approval, an exported response and a named person are still needed.
 - **The approval must be for the words of the request as they are now.** Townlight keeps a hash of
   the words with a `not_kept` letter. If someone changes the words later (only the web app can), a
-  person must read the request and approve the letter again. A new message from the requester stops
-  nothing, because Townlight cannot tell a "thank you" from a new wish. The screen then says: read
-  it before you close the request. A document that staff add still needs a package.
+  person must read the request and approve the letter again. A document that staff add still needs a package.
+- **A new message from the requester stops nothing**, because Townlight cannot tell a "thank you" from
+  a new wish. For every approved letter, also one from "Work on one request", the screen says: read it
+  before you close the request. The line goes away when a person approves again.
 - **An export and a package must hold the words of today.** Both files contain the words of the
   request. If the words change later, old files do not count, for every kind of letter and also for
   a response that was not written here. Files from before migration 034 count as before.
@@ -297,7 +298,10 @@ file route and the closing all use it. All of this must be true:
 - a finished release package holds the hash of this copy, and it is the newest copy of its document;
 - the document belongs to no department, and the two requests do not belong to different departments;
 - the source of the document (Planning, Permitting, Inspections) is still public and unchanged;
-- the file is not a note in place of a file, and a "redacted" copy is not the same file as the original.
+- the file is not a note in place of a file, and a "redacted" copy is not the same file as the original;
+- the file is not the original of a document that has, or had, a blacked-out copy in any request;
+- it is not the original of its own document, when a person decided to black out parts of that document. This is
+  the same check as for the private page (see "What goes out").
 
 If one is missing, the copy is not in the offers: no title, name, number, hash or reason. Only the count
 `looked_at` can include its request, because the search counts each request that has the answer `anyone`
@@ -353,9 +357,112 @@ releases and closes nothing.
   the newest one, also those that were closed in the web app.
 - A recording or file that is already on the city website stays there. This answer does not take it off.
 
+## Requests from the town website
+
+The town website can take a records request. The website never calls this computer. Another program on
+this computer fetches the commands from the website and calls four functions here. The requester sees one
+private page, with a private link. This part is off until a person turns it on, and it uses no AI.
+
+**The default is that nothing goes on the page.** The page shows the status, the date and the messages. The
+answer and each file go there only after a named person ticked them for this one request.
+
+### What comes in
+
+`requests/website.py` has `create`, `read`, `reply` and `file_part`. Each one owns one transaction and gives
+the result, or a `WebsiteError` with one code: `not-found`, `closed`, `gone` or `invalid`. A database fault goes
+out as it is, so the command is not answered and comes again.
+
+- A new request is a normal request in the normal pile. The received time is the time of the website, also
+  when this computer was off for days. A time more than 5 minutes in the future is not used, and the timeline
+  says so. The contact goes into `requester_contact`. `requester_email` stays empty, so no email is queued.
+- The receipt and the change are one transaction. The same command again gives the saved result. A receipt
+  holds no token, no words of the request and no message. After 90 days it goes away; the request itself
+  still knows its command.
+- A sign that the database cannot save (a zero byte or half a character) is taken out. A request is never
+  lost for it.
+- An answer of the requester changes no status, no approval and no version. "Answered you" in the list
+  shows a request where the requester wrote after the last question. The next step of a person ends it.
+- Due dates, marks and piles come after a batch (`sort_new_requests`).
+- Turning the website off stops new requests on the website. A request that the website already took still
+  comes in, and old links still open.
+
+### What goes out
+
+The page is built from a short list and nothing else: number, one of six status words, dates, the notes of kind
+`clarification`, messages that are not internal, and what a person put on the page. It never uses the
+timeline, the public status texts, the basis of the date or the exported files.
+
+**A clarification note is read by the requester, word for word.** It is the question of the town.
+
+An answer or a file goes out only while all of this is true. It is checked for each view and for each part of
+a file, and for a part once more under the locks after the reading:
+
+- the link is the link of this request;
+- a named person put it on this page, the end date is not reached, and nobody took it back;
+- the request was marked as answered, and the approval still fits the text, the words, the received date and
+  the copies;
+- the answer is the exact text that was ticked, and the file has the ticked hash and size;
+- the copy is the newest one of its document, stands in the finished release package, and its source is still
+  public;
+- nobody said "withdrawn" for this file, here or in another answer. A reused copy must still be for anyone;
+- it is not the original of a document that has, or had, a blacked-out copy in any request;
+- it is not the original of its own document, when a person decided to black out parts of that document. A
+  decision names its document in free words. If these fit no document of the request, the decision counts for
+  each one. Without such a decision an original can go out, and the box says that it is the original;
+- the bytes on the disk are those bytes. The part comes from the same reading that checks the whole file.
+
+A file has at most 100 MiB and goes in parts of 4 MiB. A page holds at most 50 files.
+
+### Take back
+
+A person can take back the answer or a file at any time, also after closing, with a reason. The next part is
+refused. The requester sees that something was taken back and when, but no name and no reason. The row stays.
+
+When a person says "withdrawn" for a copy, Townlight takes the same file off every private page. A later "yes"
+does not bring it back. A person must put it there again.
+
+### The link
+
+The token has 256 random bits. The database holds only its SHA-256. A person can make a new link when the
+requester lost the old one. The new token is in that one answer only, and the old link opens nothing at once.
+`request_web_closed_links` keeps the hash of the old token, so that the website can forget it too.
+
+A request from the website is never found on the walk-up screen.
+
+### After a restore of an older backup
+
+**For city IT: a restored backup does not know what people did after it was made.** For the private pages this
+is a risk for private papers:
+
+- a link that a person replaced after the backup opens its page again;
+- an answer or a file that a person took back after the backup is on the page again;
+- a copy that a person withdrew after the backup can be offered and sent again.
+
+So do this in this order:
+
+1. **Before the restore, turn off the connection to the town website** (the program that fetches the commands).
+   To turn off "Records requests from the website" is not enough: that stops only new requests, and old links
+   still open.
+2. Restore, and start Townlight without that connection.
+3. Ask the records staff what they took back, withdrew or gave a new link since the time of the backup. If the
+   database from before the restore can still be read, its audit log has it: look at the actions
+   `withdraw-from-private-page`, `new-private-link` and `release-copy-reuse-set`.
+4. Staff do each of these again, on the screen of each request.
+5. **If nobody can say what was done**, make a new link for each request that has something on its page, and take
+   back each file until a person looked at it again.
+6. Only then turn the connection on. The website can send the commands of the last 30 days again. A request
+   that is missing after the restore is then made again, and it can get another number.
+
+### Limits
+
+- "Taken back" does not reach a file that the requester already saved.
+- Nothing checks that the person with the link is the requester. The link is the key.
+- Nothing tells the requester that the answer is there. A person tells them.
+
 ## Where it lives
 
 `backend/townlight_records/request_pile/`, served under `/desktop/v1/request-pile`
-with the same access check as the other native Records routes. The Windows app is
+with the same access check as the other native Records routes. The private page has its
+routes under `/desktop/v1/requests/{id}/website`. The Windows app is
 the first screen. The list has its own paged query and does not load the full
 Records state.

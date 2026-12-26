@@ -146,7 +146,10 @@ def create_app(
     async def validation_error(request: Request, exc: RequestValidationError):
         # The normal FastAPI 422 answer repeats the request body, which can hold
         # the mailbox password. The request pile answers with one plain sentence.
-        if request.url.path.startswith("/desktop/v1/request-pile"):
+        # So do the routes for the private page of a request.
+        path = request.url.path
+        if (path.startswith("/desktop/v1/request-pile")
+                or path.startswith("/desktop/v1/requests/") and "/website/" in path):
             return JSONResponse(
                 status_code=422,
                 content={"detail": "The information sent was not valid. Check each field and try again."},

@@ -11,10 +11,11 @@ import unicodedata
 from dataclasses import dataclass
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, true
 
 from townlight_records.models.document import Document
 from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
+from townlight_records.models.records_evidence import RequestExemptionDecision
 from townlight_records.models.records_files import (
     ReleaseCopyReuse,
     RequestFileEvidence,
@@ -42,6 +43,30 @@ NOT_BLACKED_OUT = (
     "This copy is saved as blacked out, but it is the same file as the original. "
     "Townlight does not offer it to others."
 )
+ORIGINAL = (
+    "This copy is the same file as an original that has blacked-out parts. "
+    "Townlight does not offer it to others."
+)
+# A decision names its document in free words, so it "can" be about this one.
+_AGAINST = {
+    "redact": "A decision in this request is to black out parts, and it can be about this document. ",
+    "exempt": "A decision in this request is to keep something back, and it can be about this document. ",
+}
+_IS_ORIGINAL = "This copy is the same file as the original. "
+NOT_OFFERED_ORIGINAL = {
+    decision: f"{why}{_IS_ORIGINAL}Townlight does not offer it to others."
+    for decision, why in _AGAINST.items()
+}
+PAGE_AGAINST = {
+    decision: f"{why}{_IS_ORIGINAL}Townlight does not give it out."
+    for decision, why in _AGAINST.items()
+}
+OPEN_AGAINST = {
+    decision: f"{why}{_IS_ORIGINAL}Attach a copy without the private parts. If the whole document "
+              "may go out, save a new decision: release, with the exact title of the document as "
+              "the source. Document: {title}"
+    for decision, why in _AGAINST.items()
+}
 NO_APPROVAL = (
     "Townlight finds no valid approval for this answer. Its copies cannot be offered to others."
 )
@@ -65,6 +90,21 @@ WITHDRAWN_FILE = (
     "A copy in this answer is the same file as a copy that was withdrawn in another answer. "
     "Attach another copy, or change that choice first."
 )
+# Why a copy may not go to the person who made the request. Only staff read these.
+PAGE_MARKER = "This is a note about a file, not the file itself. Give the file to the requester another way."
+PAGE_REPLACED = "This is not the newest release copy of a document in this request."
+PAGE_WITHDRAWN = "A person said that this file must not be given out any more."
+PAGE_ORIGINAL = (
+    "This copy is the same file as an original that has blacked-out parts. "
+    "Townlight does not give out the original."
+)
+PAGE_NOT_BLACKED_OUT = (
+    "This copy is saved as blacked out, but it is the same file as the original. "
+    "Townlight does not give it out."
+)
+PAGE_SAME_AS_ORIGINAL = "This is the same file as the original."
+PAGE_NOT_IN_PACKAGE = "This copy is not in the release package of the approved answer."
+PAGE_SOURCE_CLOSED = "The source of this document changed or is not public any more."
 WARNING = "This request may be about the person who asked."
 
 _OWN = {"my", "mine", "myself", "our", "ours", "ourselves", "mi", "mis", "mio", "mia", "mios",
@@ -174,7 +214,7 @@ class Release:
     answer: ReleaseCopyReuse
 
 
-async def _package_problem(session, req, copy) -> str:
+async def package_problem(session, req, copy) -> str:
     """The approved answer was finished with a package that holds exactly this copy."""
     packages = select(RequestArtifact.id).where(
         RequestArtifact.request_id == req.id, RequestArtifact.kind == "release-package",
@@ -220,7 +260,11 @@ async def release_problem(session, req, copy) -> str:
         return REPLACED
     if copy.status == "redacted copy" and copy.sha256 == document.file_hash:
         return NOT_BLACKED_OUT
-    problem = await _package_problem(session, req, copy)
+    if await _has_blacked_out_copy(session, copy):
+        return ORIGINAL
+    if against := await decided_against(session, req, copy):
+        return NOT_OFFERED_ORIGINAL[against]
+    problem = await package_problem(session, req, copy)
     if problem:
         return problem
     try:
@@ -264,29 +308,144 @@ async def verified_release(session, copy_id, *, for_request=None, lock=False) ->
     return Release(copy, req, evidence.title, answer)
 
 
+async def same_as_original(session, copy) -> bool:
+    """This copy is byte for byte the document that it is a copy of."""
+    return copy.reused_from_id is None and copy.sha256 == await session.scalar(
+        select(Document.file_hash)
+        .join(RequestDocument, RequestDocument.document_id == Document.id)
+        .where(RequestDocument.id == copy.attachment_id))
+
+
+async def _has_blacked_out_copy(session, copy) -> bool:
+    """This file is an original with a blacked-out copy, in any request.
+
+    Also when a newer copy took the place of the blacked-out one. The document of a copy that is
+    reused is the released file itself, so it has no original. A "blacked-out" copy with the bytes
+    of its own document blacks out nothing. It is often a good copy that was attached as both, so
+    it stops no other request.
+    """
+    return await session.scalar(
+        select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
+        .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
+        .where(RequestReleaseCopy.status == "redacted copy",
+               RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256,
+               RequestReleaseCopy.sha256 != Document.file_hash)
+        .limit(1)) is not None
+
+
+async def decisions_now(session, req) -> dict:
+    """The decisions that count today, in their order: {document or words: decision}.
+
+    A decision names its document in free words. It is sure only when the words are exactly the title
+    or the citation of one document. Then the key is this document. Otherwise the key is the words,
+    and the decision counts for every document of the request.
+    A later decision with the same key takes the place of the earlier one. The table and the audit
+    log keep both. But when the words are the title of several documents, a later "release" can be
+    about another one, so it takes nothing back.
+    """
+    names = {row.id: (_words(row.citation), _words(row.title)) for row in await session.execute(
+        select(RequestDocument.id, RequestFileEvidence.citation, RequestFileEvidence.title)
+        .outerjoin(RequestFileEvidence, RequestFileEvidence.id == RequestDocument.id)
+        .where(RequestDocument.request_id == req.id))}
+    now: dict = {}
+    for source, decision in await session.execute(
+            select(RequestExemptionDecision.source, RequestExemptionDecision.decision)
+            .where(RequestExemptionDecision.request_id == req.id)
+            .order_by(RequestExemptionDecision.position, RequestExemptionDecision.created_at,
+                      RequestExemptionDecision.id)):
+        words = _words(source)
+        exact = [place for place, own in names.items() if words and words in own]
+        key = exact[0] if len(exact) == 1 else tuple(words)
+        if decision == "release" and key in now and len(exact) > 1:
+            continue
+        now.pop(key, None)  # It moves to the end: the order says what is later.
+        now[key] = decision
+    return now
+
+
+async def decided_against(session, req, copy) -> str:
+    """"redact" or "exempt", when this copy is the original and such a decision counts for it.
+
+    A "release" that names exactly this document also answers the unsure decisions before it.
+    """
+    if not await same_as_original(session, copy):
+        return ""
+    against = set()
+    for key, decision in (await decisions_now(session, req)).items():
+        if key == copy.attachment_id and decision == "release":
+            against.clear()
+        elif decision != "release" and (key == copy.attachment_id or isinstance(key, tuple)):
+            against.add(decision)
+    return "redact" if "redact" in against else "exempt" if against else ""
+
+
+async def page_problem(session, req, copy, *, lock=False) -> str:
+    """Why this copy may not go to the person who made this request, or "".
+
+    No answer, or the answer "only this requester", does not stop it here: this is that requester.
+    With `lock` no answer of a person can change until the transaction ends.
+    """
+    latest = {found.attachment_id: found for _id, _title, found
+              in await artifacts.document_copies(session, req.id) if found is not None}
+    if copy.request_id != req.id or copy.attachment_id not in latest or (
+            latest[copy.attachment_id].id != copy.id):
+        return PAGE_REPLACED
+    if _MARKER in copy.file_name.casefold():
+        return PAGE_MARKER
+    if copy.reused_from_id is not None:
+        if await verified_release(session, copy.id, for_request=req, lock=lock) is None:
+            return STOPPED
+    elif await withdrawn_files(session, req, [copy], lock=lock, own=True):
+        return PAGE_WITHDRAWN
+    if await _has_blacked_out_copy(session, copy):
+        return PAGE_ORIGINAL
+    if copy.status == "redacted copy" and await same_as_original(session, copy):
+        return PAGE_NOT_BLACKED_OUT
+    if against := await decided_against(session, req, copy):
+        return PAGE_AGAINST[against]
+    if await package_problem(session, req, copy):
+        return PAGE_NOT_IN_PACKAGE
+    document = await session.scalar(
+        select(Document).join(RequestDocument, RequestDocument.document_id == Document.id)
+        .where(RequestDocument.id == copy.attachment_id).execution_options(populate_existing=True))
+    try:
+        await validate_document(session, document)
+    except HTTPException:
+        return PAGE_SOURCE_CLOSED
+    return ""
+
+
 async def stopped_copy(session, req, *, lock=False) -> str:
     """Why a copy in this open request may not be given out any more, or "".
 
     A copy that this request reuses is checked with every rule again. A copy that a person attached
-    by hand stops only when the same file was withdrawn for another answer.
+    by hand stops when the same file was withdrawn for another answer, or when it is the original
+    and a decision of this request speaks against giving it out.
     """
-    latest = [copy for _id, _title, copy in await artifacts.document_copies(session, req.id)
-              if copy is not None]
+    titles = [(title, copy) for _id, title, copy
+              in await artifacts.document_copies(session, req.id) if copy is not None]
+    latest = [copy for _title, copy in titles]
     for copy_id in sorted({copy.reused_from_id for copy in latest if copy.reused_from_id}):
         if await verified_release(session, copy_id, for_request=req, lock=lock) is None:
             return STOPPED
-    return WITHDRAWN_FILE if await withdrawn_files(session, req, latest, lock=lock) else ""
+    if await withdrawn_files(session, req, latest, lock=lock):
+        return WITHDRAWN_FILE
+    for title, copy in titles:
+        if against := await decided_against(session, req, copy):
+            return OPEN_AGAINST[against].format(title=title)
+    return ""
 
 
-async def withdrawn_files(session, req, copies, *, lock=False) -> set[str]:
-    """The hashes of these copies that were withdrawn for another request."""
+async def withdrawn_files(session, req, copies, *, lock=False, own=False) -> set[str]:
+    """The hashes of these copies that were withdrawn for another request, with `own` also for this."""
     hashes = {copy.sha256 for copy in copies if copy.reused_from_id is None}
     if not hashes:
         return set()
     statement = (
         select(ReleaseCopyReuse, RequestReleaseCopy.sha256)
         .join(RequestReleaseCopy, RequestReleaseCopy.id == ReleaseCopyReuse.copy_id)
-        .where(RequestReleaseCopy.sha256.in_(hashes), RequestReleaseCopy.request_id != req.id)
+        .where(RequestReleaseCopy.sha256.in_(hashes),
+               true() if own else RequestReleaseCopy.request_id != req.id)
         .order_by(ReleaseCopyReuse.copy_id).execution_options(populate_existing=True))
     if lock:
         statement = statement.with_for_update(read=True, of=ReleaseCopyReuse)

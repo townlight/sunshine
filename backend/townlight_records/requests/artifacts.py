@@ -153,13 +153,13 @@ def letter_reworded(req, letter):
             and letter.request_sha256 != words_hash(req))
 
 
-async def message_after(session, req, letter):
-    """The requester wrote after this letter. Nobody can tell a "thank you" from a new wish, so
+async def message_after(session, req, when):
+    """The requester wrote after the approval. Nobody can tell a "thank you" from a new wish, so
     this only warns. The timeline has the true time; the message row has the transaction start."""
     return await session.scalar(select(RequestTimeline.id).where(
         RequestTimeline.request_id == req.id,
         RequestTimeline.event_type == "requester message received",
-        RequestTimeline.created_at > letter.created_at).limit(1)) is not None
+        RequestTimeline.created_at > when).limit(1)) is not None
 
 
 async def words_changed(session, req):
@@ -254,7 +254,6 @@ async def package_problems(session, req, view, profile_root):
     """What a person must still do before the release package can be built. One rule for the
     package and for the screen that says it in advance."""
     from townlight_records.requests import reuse
-    counts = _counts(view)
     stopped = await reuse.stopped_copy(session, req)
     problems = [stopped] if stopped else []
     if not view.documents and not view.search_sessions:
@@ -262,10 +261,12 @@ async def package_problems(session, req, view, profile_root):
     if not view.exemption_decisions:
         problems.append("Save release, redact, or exempt decisions before building a release package.")
     elif view.documents:
+        # A later decision for the same document takes the place of the earlier one.
+        now = set((await reuse.decisions_now(session, req)).values())
         problems += [
             f"Attach a {required} before packaging these decisions."
-            for key, required in (("release_count", "release-ready copy"), ("redacted_count", "redacted copy"))
-            if counts[key] and not any(doc.release_status == required and doc.release_sha256 for doc in view.documents)]
+            for decision, required in (("release", "release-ready copy"), ("redact", "redacted copy"))
+            if decision in now and not any(doc.release_status == required and doc.release_sha256 for doc in view.documents)]
     copies = [copy for _id, _title, copy in await document_copies(session, req.id) if copy is not None]
     return problems + [
         f"The file of the release copy {name} is missing or was changed. Attach the release copy again."

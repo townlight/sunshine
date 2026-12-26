@@ -5,16 +5,21 @@
 ## [Unreleased]
 
 ### Added
+- Requests from the town website, server part. A request from the website comes into the normal request pile with the time at which the website received it. The requester sees the status, the date and the messages on one private page. The answer and each file get on that page only after a named person puts them there, and that person can take them back. It is off until a person turns it on, and it needs the matching Townlight program and website. A clarification note is shown to a requester who used the website. Migration `036_records_website`.
 - Reuse of released copies, server part. After a request is answered, a named person can say that anyone may have a released copy. Townlight then offers that copy for a new request that asks for the same, and a clerk attaches it with one press. Without that answer no copy is offered, and no older copy has one. A person approves and closes each request, as before. Migration `035_release_reuse`.
 
 ### Changed
+- When a person withdraws a released copy, Townlight also takes the same file off every private page. A later change of that choice does not put it back.
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
+
+- A released copy that is the same file as an original is no longer offered to others when that original has a blacked-out copy in any request, or when the decision for its document is to black out parts. A request that is still open and holds such an offered copy cannot be closed with it.
 
 ### Security
 - The walk-up screen in the Windows app (**Resident/Public**, **Public Records Requests**) got the requester's name and the words of every fulfilled request. Anyone at that computer could read them before typing anything. The server now sends no request to that screen until the visitor gives a request number and the contact that was given with it. Then it sends only that one request.
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
 
 ### Fixed
+- The line "The requester sent a message after the letter was approved" was shown only for letters that say the town does not keep the records. Now it is shown for every approved letter.
 - When the local AI was turned off and on again during a question, the screen could show the step or the problem of the old work. Now the old work saves nothing more there.
 - A release package was built, and a request could close, although the file of a release copy was missing or changed. Townlight now checks the file and asks the clerk to attach the copy again.
 - The notice "response ready" for the requester and the answer for the walk-up screen held the place of a file on the city's computer. Now they do not. Staff still see it in the timeline. Notices saved before keep their text.
