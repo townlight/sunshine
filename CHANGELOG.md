@@ -5,6 +5,7 @@
 ## [Unreleased]
 
 ### Added
+- Sign-in with Microsoft 365 or Google for the request mailbox, server part. A person signs in in the normal web browser, and Townlight reads new messages into the preview when a person presses the button. It can only read. Townlight never sees the password. A mailbox with a user name and a password works as before. Ready to try. Not yet proved with a real account. It needs the matching Townlight program. Migration `037_mail_sign_in`.
 - Requests from the town website, server part. A request from the website comes into the normal request pile with the time at which the website received it. The requester sees the status, the date and the messages on one private page. The answer and each file get on that page only after a named person puts them there, and that person can take them back. It is off until a person turns it on, and it needs the matching Townlight program and website. A clarification note is shown to a requester who used the website. Migration `036_records_website`.
 - Reuse of released copies, server part. After a request is answered, a named person can say that anyone may have a released copy. Townlight then offers that copy for a new request that asks for the same, and a clerk attaches it with one press. Without that answer no copy is offered, and no older copy has one. A person approves and closes each request, as before. Migration `035_release_reuse`.
 

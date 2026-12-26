@@ -12,7 +12,9 @@ early which requests cannot be answered as written.
 
 ## What this piece does
 
-1. Reads requests from email messages, a read-only mailbox, or a list (CSV, XLSX).
+1. Reads requests from email messages, a read-only mailbox, or a list (CSV, XLSX). The mailbox
+   can be Microsoft 365, Google, or another mail server. See
+   [The mailbox with Microsoft or Google](#the-mailbox-with-microsoft-or-google).
 2. Counts a due date for each request and lists what is due first.
 3. Suggests which requests belong together.
 4. Suggests which requests are too vague, and which ask for records this town
@@ -31,9 +33,74 @@ early which requests cannot be answered as written.
 - It uses no AI unless the town turns it on. With the AI off, the same requests and the
   same town records always give the same result.
 - It treats request text as untrusted data, never as an instruction.
-- It never moves, marks, answers or deletes mail.
+- It never moves, marks, answers or deletes mail. It reads the mailbox only when a person
+  presses the button.
 
 Approval of many requests at once is not part of this piece.
+
+## The mailbox with Microsoft or Google
+
+**Ready to try. Not yet proved with a real account.** All tests use a stand-in server.
+
+A person signs in with Microsoft or Google in the normal web browser. Townlight never sees the
+password. The town makes its own app registration at Microsoft or Google, with the permission to
+read mail and nothing more. Another mail server works as before, with a user name and a password.
+
+### Sign in
+
+- `POST .../mailbox/sign-in` opens a listener on `127.0.0.1` for at most 10 minutes and gives the
+  address for the browser. One sign-in at a time. Everything is only in memory.
+- The browser comes back to the listener. It takes one GET with the right `state` and closes.
+  Townlight then changes the code for tokens, with PKCE (S256).
+- **The permission must fit.** Microsoft: `Mail.Read`, or `Mail.Read.Shared` for a shared mailbox,
+  and only `User.Read`, `openid`, `profile`, `email` and `offline_access` besides. Google:
+  `gmail.readonly`, `openid`, `email`. With anything more, the tokens are thrown away. This is
+  checked again each time Microsoft or Google names the permission.
+- **The account must fit.** Without the tick for a shared mailbox, it must be the typed address. The
+  name comes from the ID token. Issuer, audience, end and nonce are checked. The signature is not,
+  because the token comes straight from the token address over TLS, not through the browser (OpenID
+  Connect Core 3.1.3.7, point 6).
+- Nothing is saved until the person presses **Use this mailbox**.
+
+### What is saved
+
+The refresh token and the Google client secret are in `request_pile_settings.mailbox_token`,
+encrypted with the key of this computer (`security/at_rest.py`). Access tokens are only in memory. No
+token, code or secret goes into the log, an audit entry, an error or an answer. Texts from Microsoft
+and Google are not shown or logged either.
+
+**The weak point.** The permission is for the account, not for one mailbox. With a clerk's own account
+the token can read all mail of that clerk, and with the tick for a shared mailbox, all mail that
+this account can open. An account that is only for records requests is safer.
+
+### Read
+
+- Only the calls in `mail_web.py` are possible: GET to `graph.microsoft.com` and
+  `gmail.googleapis.com`, and POST to the token addresses of Microsoft and Google and the address
+  where Google ends a permission. HTTPS only. No redirect, no proxy from the environment, and no setting
+  that changes a host. A city that allows the internet only through a proxy cannot use this.
+- Each read lists the messages since the first day (`mailbox_read_from`) and leaves out those in
+  `request_mail_seen`. It takes at most 500 messages or 24 MiB, and 13 minutes. The rest stays for
+  the next read. A larger message is a row with a problem.
+- **A message counts as seen only when a person adds the preview**, in the same transaction. A
+  discarded preview is offered again.
+- When a read left nothing behind, adding its preview moves the first day to 7 days before that
+  read. **Mail that is moved into the folder more than 7 days after it arrived is not found.** The
+  clerk can sign in again with an earlier day.
+- At most 20,000 messages since the first day. With more, the clerk must choose a later day.
+- For Microsoft the folder must be a top folder of the mailbox or the inbox. For a Google label
+  inside another one, type both names with a slash between them.
+
+### When the sign-in ends
+
+After a password change, a long time without use (Microsoft 90 days, Google 6 months), or when an
+administrator ends it. With some other sign-in services at Microsoft it ends after 12 hours. Then
+the next read says so, and the person signs in again. No mail is lost: the first day and the list of
+seen messages stay.
+
+**Forget sign-in** removes the token from the database first. Then Townlight asks Google once to end the
+permission, and says if that did not work. At Microsoft, the administrator deletes the app
+registration.
 
 ## Due dates
 
@@ -510,3 +577,7 @@ with the same access check as the other native Records routes. The private page 
 routes under `/desktop/v1/requests/{id}/website`. The Windows app is
 the first screen. The list has its own paged query and does not load the full
 Records state.
+
+The mailbox: `mailbox.py` (mail server), `mail_sign_in.py` (sign-in, tokens, forget), `mail_read.py`
+(one read), `mail_graph.py` and `mail_gmail.py` (the lists and messages), `mail_web.py` (the only
+door to Microsoft and Google).

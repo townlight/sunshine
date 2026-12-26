@@ -14,11 +14,16 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from sqlalchemy import Sequence, func, select, text
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.models.request import RecordsRequest
-from townlight_records.models.request_pile import RequestImport, RequestImportRow
+from townlight_records.models.request_pile import (
+    RequestImport,
+    RequestImportRow,
+    RequestMailSeen,
+)
 from townlight_records.models.request_workflow import RequestPublicStatus, RequestTimeline
 from townlight_records.request_pile.queries import (
     build_context,
@@ -576,8 +581,11 @@ async def add_import(
             id_rank = id_ranks[row.message_id]
         ranks[row.id] = (hash_ranks[row.source_hash], id_rank)
 
+    seen_files = await _seen_mail_files(session, import_row)
     candidates: list[RequestImportRow] = []
     for row in rows:
+        if row.state == "ready" and row.source_name in seen_files:
+            row.state = "already_here"
         if row.state in ("problem", "already_here", "left_out", "added"):
             continue
         if row.id in leave_out_ids:
@@ -610,6 +618,7 @@ async def add_import(
     import_row.state = "added"
     import_row.added_at = datetime.now(UTC)
     await _move_mailbox_mark(session, import_row)
+    await _remember_mail(session, import_row)
     await session.flush()
     import_row.counts = _row_counts(rows)
     await session.flush()
@@ -663,6 +672,57 @@ async def _move_mailbox_mark(session: AsyncSession, import_row: RequestImport) -
         return
     settings.mailbox_uidvalidity = import_row.mailbox_uidvalidity
     settings.mailbox_last_uid = import_row.mailbox_last_uid
+
+
+def mailbox_key(kind: str, address: str, folder: str) -> str:
+    """One mailbox folder with a sign-in, for the list of seen messages."""
+    text_key = f"{kind}\n{address.casefold()}\n{folder.casefold()}"
+    return hashlib.sha256(text_key.encode()).hexdigest()
+
+
+def mail_file_mark(message_id: str) -> str:
+    """The end of the file name of a message, made from its id at the mail service."""
+    return hashlib.sha256(message_id.encode()).hexdigest()[:16]
+
+
+async def _seen_mail_files(session: AsyncSession, import_row: RequestImport) -> set[str]:
+    """Rows of this preview that a person added with another preview in the meantime.
+
+    A mail without a Message-ID can have other bytes at each read, so only its id tells it.
+    """
+    if not import_row.mailbox_keys:
+        return set()
+    seen = (await session.execute(select(RequestMailSeen.message_key).where(
+        RequestMailSeen.mailbox_key == mailbox_key(
+            import_row.mailbox_kind, import_row.mailbox_username, import_row.mailbox_folder),
+        RequestMailSeen.message_key.in_(import_row.mailbox_keys)))).scalars().all()
+    ends = tuple(f"-{mail_file_mark(key)}.eml" for key in seen)
+    if not ends:
+        return set()
+    names = (await session.execute(select(RequestImportRow.source_name).where(
+        RequestImportRow.import_id == import_row.id))).scalars().all()
+    return {name for name in names if name and name.endswith(ends)}
+
+
+async def _remember_mail(session: AsyncSession, import_row: RequestImport) -> None:
+    """For a mailbox with a sign-in: its messages are seen only in the add's own transaction."""
+    if import_row.mailbox_keys is None:
+        return
+    key = mailbox_key(
+        import_row.mailbox_kind, import_row.mailbox_username, import_row.mailbox_folder)
+    if import_row.mailbox_keys:
+        await session.execute(
+            pg_insert(RequestMailSeen)
+            .values([{"mailbox_key": key, "message_key": message}
+                     for message in import_row.mailbox_keys])
+            .on_conflict_do_nothing())
+    settings = await get_settings_row(session)
+    first = import_row.mailbox_next_read_from
+    same = settings.mailbox_address and key == mailbox_key(
+        settings.mailbox_kind, settings.mailbox_address, settings.mailbox_folder or "")
+    if (same and first is not None and settings.mailbox_read_from is not None
+            and first > settings.mailbox_read_from):
+        settings.mailbox_read_from = first
 
 
 async def import_read(
