@@ -5,9 +5,11 @@
 ## [Unreleased]
 
 ### Added
+- Requests from the town website, server part. A request from the website comes into the normal request pile with the time at which the website received it. The requester sees the status, the date and the messages on one private page. The answer and each file get on that page only after a named person puts them there, and that person can take them back. It is off until a person turns it on, and it needs the matching Townlight program and website. A clarification note is shown to a requester who used the website. Migration `036_records_website`.
 - Reuse of released copies, server part. After a request is answered, a named person can say that anyone may have a released copy. Townlight then offers that copy for a new request that asks for the same, and a clerk attaches it with one press. Without that answer no copy is offered, and no older copy has one. A person approves and closes each request, as before. Migration `035_release_reuse`.
 
 ### Changed
+- When a person withdraws a released copy, Townlight also takes the same file off every private page. A later change of that choice does not put it back.
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
 ### Security
