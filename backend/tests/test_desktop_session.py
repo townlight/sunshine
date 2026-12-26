@@ -208,3 +208,106 @@ async def test_concurrent_native_identity_reconciliation_commits_once(db_session
         with shared_staff_scope(tmp_path, proof, principal):
             retried = await mapped_native_actor(request, session, proof, "townlight_comms")
         assert retried.id == actor_ids[0]
+
+@pytest.mark.asyncio
+async def test_first_load_routes_reconcile_fresh_native_accounts_without_race(
+    db_session_factory, tmp_path, monkeypatch
+):
+    """The four paged routes the app asks for together on first load must not fail
+    while they map the same brand-new native accounts on a fresh profile."""
+    import asyncio
+    import time
+
+    from httpx import ASGITransport, AsyncClient
+    from sqlalchemy import func, select
+    from townlight_runtime.native_accounts import accounts, provision_accounts
+
+    from townlight_records.database import get_async_session
+    from townlight_records.main import create_app
+    from townlight_records.models.user import User
+
+    admin = {
+        "display_name": "Fresh Admin",
+        "email": "admin-race@native-test.invalid",
+        "role": "local-admin",
+        "passcode_hash": "synthetic-credential-verifier",
+    }
+    clerk = {
+        "display_name": "Fresh Clerk",
+        "email": "clerk-race@native-test.invalid",
+        "role": "clerk",
+        "active": True,
+        "passcode_hash": "synthetic-credential-verifier",
+    }
+    config = tmp_path / "config"
+    config.mkdir(parents=True)
+    key = bytes(range(32))
+    (tmp_path / "session-mac-secret.key").write_text(key.hex(), encoding="utf-8")
+    (config / "first-admin.json").write_text(json.dumps(admin), encoding="utf-8")
+    (config / "staff-users.json").write_text(json.dumps([clerk]), encoding="utf-8")
+    expiry = int(time.time()) + 3600
+    message = f"{admin['email']}\n{admin['role']}\n{expiry}\n{admin['passcode_hash']}".encode()
+    proof = hmac.new(key, message, hashlib.sha256).hexdigest()
+    (config / "local-session.json").write_text(json.dumps({
+        **admin, "expires_at_unix_seconds": expiry, "session_hash": proof,
+    }), encoding="utf-8")
+
+    async with db_session_factory() as session:
+        connection = await session.connection()
+        await connection.run_sync(lambda conn: accounts.create(conn, checkfirst=True))
+        await session.commit()
+
+    routes = [
+        "/desktop/v1/records-requests",
+        "/desktop/v1/records-notifications",
+        "/desktop/v1/records-publications",
+        "/desktop/v1/records-audit",
+    ]
+    entered = 0
+    gate = asyncio.Event()
+
+    async def identity_sync(session):
+        # Let all four first-load requests reach reconciliation together, as they do on first boot.
+        nonlocal entered
+        entered += 1
+        if entered == len(routes):
+            gate.set()
+        await gate.wait()
+        await provision_accounts(session, tmp_path)
+
+    app = create_app(
+        desktop_profile_root=tmp_path,
+        desktop_domain_enabled=True,
+        desktop_enabled_modules=frozenset({"townlight_records"}),
+    )
+    app.state.desktop_identity_sync = identity_sync
+    monkeypatch.setattr("townlight_records.audit.middleware.async_session_maker", db_session_factory)
+
+    async def override_session():
+        async with db_session_factory() as session:
+            yield session
+
+    app.dependency_overrides[get_async_session] = override_session
+    async with AsyncClient(
+        transport=ASGITransport(app=app, raise_app_exceptions=False),
+        base_url="http://test",
+    ) as api:
+        responses = await asyncio.wait_for(
+            asyncio.gather(*(api.get(path, headers={"X-Townlight-Session": proof}) for path in routes)),
+            timeout=30,
+        )
+    assert [response.status_code for response in responses] == [200] * len(routes), [
+        response.text[:300] for response in responses
+    ]
+
+    async with db_session_factory() as session:
+        for account in (admin, clerk):
+            users = (await session.scalars(
+                select(User).where(func.lower(User.email) == account["email"])
+            )).all()
+            assert len(users) == 1
+            assert users[0].role.value == ("admin" if account["role"] == "local-admin" else "staff")
+            links = (await session.scalars(
+                select(accounts.c.user_id).where(accounts.c.email == account["email"])
+            )).all()
+            assert links == [users[0].id]
