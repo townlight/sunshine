@@ -5,6 +5,7 @@ managed Records directory are read, and their size/hash are checked here.
 """
 import hashlib
 import json
+import os
 import uuid
 from pathlib import Path
 
@@ -31,8 +32,14 @@ def managed_records_root(profile_root: Path) -> Path:
 
 
 def _managed_path(profile_root: Path, receipt) -> Path:
-    path = Path(receipt.stored_path).resolve(strict=True)
-    if not path.is_relative_to(managed_records_root(profile_root)) or not path.is_file():
+    base = str(managed_records_root(profile_root))
+    raw = os.path.realpath(receipt.stored_path)
+    # A plain prefix check after realpath is the shape static analysis reads; the
+    # Path check below keeps the exact same rule for the rest of the code.
+    if not raw.startswith(base + os.sep):
+        raise ValueError("Outside managed files")
+    path = Path(raw)
+    if not path.is_relative_to(base) or not path.is_file():
         raise ValueError("Outside managed files")
     return path
 
