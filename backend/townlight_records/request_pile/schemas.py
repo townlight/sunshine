@@ -28,6 +28,27 @@ class AddIn(_Strict):
     leave_out: list[uuid.UUID] = Field(default_factory=list)
 
 
+class WebsiteIn(_Strict):
+    on: StrictBool
+    contact: str = Field(max_length=2_000)
+    version: int
+
+
+class PutOnPageIn(_Strict):
+    version: int
+    answer: StrictBool
+    copy_ids: list[uuid.UUID] = Field(max_length=200)
+    days: int = Field(default=30, ge=1, le=90)
+
+
+class TakeBackIn(_Strict):
+    reason: str
+
+
+class NewLinkIn(_Strict):
+    version: int
+
+
 class LocalAIIn(_Strict):
     enabled: bool
 

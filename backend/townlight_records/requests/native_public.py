@@ -7,6 +7,7 @@ from sqlalchemy import Sequence, select
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.desktop_bridge.projection import request_view
 from townlight_records.models.request import RecordsRequest
+from townlight_records.models.request_website import RequestWebAccess
 from townlight_records.models.request_workflow import (
     RequestMessage,
     RequestPublicStatus,
@@ -42,7 +43,11 @@ def ascii_lower(value):
 
 async def find_request(session, tracking, contact, *, lock=False):
     # Tracking is generated ASCII; contact matching preserves accepted semantics.
-    stmt = select(RecordsRequest).where(RecordsRequest.public_tracking_number == tracking.strip().upper())
+    # A request from the town website has its own private page. This screen never finds it.
+    stmt = select(RecordsRequest).where(
+        RecordsRequest.public_tracking_number == tracking.strip().upper(),
+        ~select(RequestWebAccess.request_id).where(
+            RequestWebAccess.request_id == RecordsRequest.id).exists())
     if lock:
         stmt = stmt.with_for_update()
     # An unknown number and a wrong contact take the same path and get the same
@@ -86,15 +91,17 @@ async def submit(session, data):
     return req
 
 
-async def add_message(session, req, body):
+async def add_message(session, req, body, *, origin="resident/public",
+                      audit_action="add-public-records-message"):
+    """Save the words of the requester. It changes no status and no approval."""
     workflow.ensure_active(req)
     now = datetime.now(UTC)
     req.display_status = "requester message received"
     session.add(RequestMessage(request_id=req.id, sender_type="requester", sender_id=None,
-                               sender_label=req.requester_name, message_text=body, is_internal=False,
+                               sender_label=req.requester_name, message_text=body, is_internal=False, created_at=now,
                                position=await workflow.next_position(session, RequestMessage, req.id)))
     session.add(RequestTimeline(request_id=req.id, event_type="requester message received", actor_id=None,
-                               actor_role="resident/public", actor_label="resident/public", description=body,
+                               actor_role=origin, actor_label=origin, description=body,
                                created_at=now, position=await workflow.next_position(session, RequestTimeline, req.id)))
     session.add(RequestPublicStatus(request_id=req.id, label="Requester message received", status=req.display_status,
                                    summary="A requester message was added to the local request thread.", created_at=now,
@@ -102,6 +109,6 @@ async def add_message(session, req, body):
     await queue_local_notification(session, request_id=req.id, module_id="townlight_records", audience="records staff",
                                    subject=f"Records request {req.public_tracking_number} requester message",
                                    body=f"{req.requester_name} sent a message on request {req.public_tracking_number}: {body}", created_at=now)
-    await write_audit_log(session=session, action="add-public-records-message", resource_type="request",
-                          resource_id=str(req.id), user_id=None, details={"native_role": "resident/public"}, commit=False)
+    await write_audit_log(session=session, action=audit_action, resource_type="request",
+                          resource_id=str(req.id), user_id=None, details={"native_role": origin}, commit=False)
     await session.flush()

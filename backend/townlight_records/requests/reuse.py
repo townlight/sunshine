@@ -11,7 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import select, true
 
 from townlight_records.models.document import Document
 from townlight_records.models.records_artifacts import RequestArtifact, RequestPublication
@@ -65,6 +65,16 @@ WITHDRAWN_FILE = (
     "A copy in this answer is the same file as a copy that was withdrawn in another answer. "
     "Attach another copy, or change that choice first."
 )
+# Why a copy may not go to the person who made the request. Only staff read these.
+PAGE_MARKER = "This is a note about a file, not the file itself. Give the file to the requester another way."
+PAGE_REPLACED = "This is not the newest release copy of a document in this request."
+PAGE_WITHDRAWN = "A person said that this file must not be given out any more."
+PAGE_ORIGINAL = (
+    "This copy is the same file as an original that has blacked-out parts. "
+    "Townlight does not give out the original."
+)
+PAGE_NOT_IN_PACKAGE = "This copy is not in the release package of the approved answer."
+PAGE_SOURCE_CLOSED = "The source of this document changed or is not public any more."
 WARNING = "This request may be about the person who asked."
 
 _OWN = {"my", "mine", "myself", "our", "ours", "ourselves", "mi", "mis", "mio", "mia", "mios",
@@ -174,7 +184,7 @@ class Release:
     answer: ReleaseCopyReuse
 
 
-async def _package_problem(session, req, copy) -> str:
+async def package_problem(session, req, copy) -> str:
     """The approved answer was finished with a package that holds exactly this copy."""
     packages = select(RequestArtifact.id).where(
         RequestArtifact.request_id == req.id, RequestArtifact.kind == "release-package",
@@ -220,7 +230,7 @@ async def release_problem(session, req, copy) -> str:
         return REPLACED
     if copy.status == "redacted copy" and copy.sha256 == document.file_hash:
         return NOT_BLACKED_OUT
-    problem = await _package_problem(session, req, copy)
+    problem = await package_problem(session, req, copy)
     if problem:
         return problem
     try:
@@ -264,6 +274,46 @@ async def verified_release(session, copy_id, *, for_request=None, lock=False) ->
     return Release(copy, req, evidence.title, answer)
 
 
+async def page_problem(session, req, copy, *, lock=False) -> str:
+    """Why this copy may not go to the person who made this request, or "".
+
+    No answer, or the answer "only this requester", does not stop it here: this is that requester.
+    With `lock` no answer of a person can change until the transaction ends.
+    """
+    latest = {found.attachment_id: found for _id, _title, found
+              in await artifacts.document_copies(session, req.id) if found is not None}
+    if copy.request_id != req.id or copy.attachment_id not in latest or (
+            latest[copy.attachment_id].id != copy.id):
+        return PAGE_REPLACED
+    if _MARKER in copy.file_name.casefold():
+        return PAGE_MARKER
+    if copy.reused_from_id is not None:
+        if await verified_release(session, copy.id, for_request=req, lock=lock) is None:
+            return STOPPED
+    elif await withdrawn_files(session, req, [copy], lock=lock, own=True):
+        return PAGE_WITHDRAWN
+    # Also when a newer copy took the place of the blacked-out one. The document of a copy that is
+    # reused is the released file itself, so it has no original.
+    if await session.scalar(
+            select(Document.id).join(RequestDocument, RequestDocument.document_id == Document.id)
+            .join(RequestReleaseCopy, RequestReleaseCopy.attachment_id == RequestDocument.id)
+            .where(RequestReleaseCopy.request_id == req.id,
+                   RequestReleaseCopy.status == "redacted copy",
+                   RequestReleaseCopy.reused_from_id.is_(None), Document.file_hash == copy.sha256)
+            .limit(1)):
+        return PAGE_ORIGINAL
+    if await package_problem(session, req, copy):
+        return PAGE_NOT_IN_PACKAGE
+    document = await session.scalar(
+        select(Document).join(RequestDocument, RequestDocument.document_id == Document.id)
+        .where(RequestDocument.id == copy.attachment_id).execution_options(populate_existing=True))
+    try:
+        await validate_document(session, document)
+    except HTTPException:
+        return PAGE_SOURCE_CLOSED
+    return ""
+
+
 async def stopped_copy(session, req, *, lock=False) -> str:
     """Why a copy in this open request may not be given out any more, or "".
 
@@ -278,15 +328,16 @@ async def stopped_copy(session, req, *, lock=False) -> str:
     return WITHDRAWN_FILE if await withdrawn_files(session, req, latest, lock=lock) else ""
 
 
-async def withdrawn_files(session, req, copies, *, lock=False) -> set[str]:
-    """The hashes of these copies that were withdrawn for another request."""
+async def withdrawn_files(session, req, copies, *, lock=False, own=False) -> set[str]:
+    """The hashes of these copies that were withdrawn for another request, with `own` also for this."""
     hashes = {copy.sha256 for copy in copies if copy.reused_from_id is None}
     if not hashes:
         return set()
     statement = (
         select(ReleaseCopyReuse, RequestReleaseCopy.sha256)
         .join(RequestReleaseCopy, RequestReleaseCopy.id == ReleaseCopyReuse.copy_id)
-        .where(RequestReleaseCopy.sha256.in_(hashes), RequestReleaseCopy.request_id != req.id)
+        .where(RequestReleaseCopy.sha256.in_(hashes),
+               true() if own else RequestReleaseCopy.request_id != req.id)
         .order_by(ReleaseCopyReuse.copy_id).execution_options(populate_existing=True))
     if lock:
         statement = statement.with_for_update(read=True, of=ReleaseCopyReuse)

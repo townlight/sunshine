@@ -19,6 +19,7 @@ from townlight_records.models.request_pile import (
     RequestPile,
     RequestPileMember,
 )
+from townlight_records.models.request_website import RequestWebAccess
 from townlight_records.request_pile import mailbox as mailbox_module
 from townlight_records.request_pile.ai import store as ai_store
 from townlight_records.request_pile.ai.client import MODELS
@@ -191,10 +192,11 @@ async def _recount_due_dates(
     if ctx.problem:
         # A broken rule file: never count or change due dates.
         return
+    # Townlight counts for these only. A due date of another request was typed by a person.
     pile_ids = select(RequestImportRow.request_id).where(
         RequestImportRow.state == "added",
         RequestImportRow.request_id.is_not(None),
-    )
+    ).union_all(select(RequestWebAccess.request_id))
     statement = select(RecordsRequest).execution_options(populate_existing=True)
     if request_ids is None:
         statement = statement.where(RecordsRequest.id.in_(pile_ids))
@@ -755,7 +757,7 @@ async def set_received_date(
     """A person confirms (None) or corrects the received date of one open request.
 
     The import row keeps the value of the import. The due date is counted again only when
-    Townlight counted it (an imported request) and no person set or checked it.
+    Townlight counted it (imported, or from the website) and no person set or checked it.
     """
     await pile_lock(session)
     request = await session.scalar(
@@ -799,9 +801,10 @@ async def set_received_date(
     request.received_checked_at = datetime.now(UTC)
     request.received_checked_by = _actor_id(actor)
     notice = ""
-    # Townlight counts only for imported requests. Another due date was typed by a person, also
-    # when the web app saved it at intake without "reviewed".
-    counted = row is not None and row.state == "added"
+    # Townlight counts only for imported requests and those from the town website. Another due date
+    # was typed by a person, also when the web app saved it at intake without "reviewed".
+    counted = (row is not None and row.state == "added"
+               or await session.get(RequestWebAccess, request.id) is not None)
     if request.deadline_reviewed_at is not None or (
             not counted and request.statutory_deadline is not None):
         notice = DUE_KEPT if changed else ""

@@ -31,7 +31,9 @@ from townlight_records.request_pile.schemas import (
     PileDecideIn,
     ReceivedDateIn,
     SettingsIn,
+    WebsiteIn,
 )
+from townlight_records.requests import private_page
 
 router = APIRouter(prefix="/request-pile", tags=["request-pile"])
 
@@ -94,6 +96,19 @@ async def put_settings(
     return await _commit_call(
         session, service.update_settings(session, data, actor=actor,
                                         native_role=request.state.native_role)
+    )
+
+
+@router.put("/website")
+async def put_website(
+    request: Request,
+    data: WebsiteIn,
+    session: AsyncSession = Depends(get_async_session),
+    actor: User = Depends(pile_user),
+):
+    return await _commit_call(
+        session, private_page.save_website(session, data, actor=actor,
+                                           native_role=request.state.native_role)
     )
 
 

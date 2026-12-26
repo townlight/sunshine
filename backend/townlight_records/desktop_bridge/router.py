@@ -32,6 +32,7 @@ from townlight_records.desktop_bridge.schemas import (
     StaffRecordsIntake,
 )
 from townlight_records.desktop_bridge.station import router as station_router
+from townlight_records.desktop_bridge.website_router import router as website_router
 from townlight_records.models.notifications import NotificationLog
 from townlight_records.models.request import RecordsRequest
 from townlight_records.models.user import User
@@ -42,6 +43,7 @@ router = APIRouter(prefix="/desktop/v1", tags=["native-desktop"])
 
 router.include_router(station_router)
 router.include_router(request_pile_router)
+router.include_router(website_router)
 
 
 class MeetingsSearch(BaseModel):

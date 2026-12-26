@@ -203,6 +203,8 @@ class RequestPileSettings(Base):
         CheckConstraint("version >= 1", name="ck_request_pile_settings_version"),
         CheckConstraint("singleton = 1", name="ck_request_pile_settings_singleton"),
         Index("uq_request_pile_settings_singleton", "singleton", unique=True),
+        CheckConstraint("NOT website_on OR btrim(website_contact) <> ''",
+                        name="ck_request_pile_settings_website_contact"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
@@ -230,6 +232,17 @@ class RequestPileSettings(Base):
         DateTime(timezone=True), nullable=True
     )
     mailbox_last_problem: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # The town website: may people send requests there, and who helps them. It has its own version,
+    # so that a change of the due date settings never stands in its way.
+    website_on: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
+    website_contact: Mapped[str] = mapped_column(
+        Text, nullable=False, default="", server_default=""
+    )
+    website_version: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
     updated_by: Mapped[uuid.UUID | None] = mapped_column(
         UUID(as_uuid=True), ForeignKey("users.id", ondelete="SET NULL"), nullable=True
     )
