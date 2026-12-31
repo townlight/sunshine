@@ -8,7 +8,7 @@ const require = createRequire(import.meta.url);
 const generatorRequire = createRequire(require.resolve('openapi-typescript'));
 const coreRequire = createRequire(generatorRequire.resolve('@redocly/openapi-core'));
 const core = coreRequire('./../package.json');
-assert.equal(core.version, '1.34.21', 'Review the minimatch compatibility adjustment when Redocly changes');
+assert.equal(core.version, '1.34.25', 'Review the minimatch compatibility adjustment when Redocly changes');
 const path = coreRequire.resolve('./utils.js');
 const before = 'const minimatch = require("minimatch");';
 const after = 'const { minimatch } = require("minimatch");';

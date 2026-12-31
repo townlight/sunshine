@@ -30,6 +30,6 @@ jobs:
       statuses: write
     uses: townlight/.github/.github/workflows/update-keeper.yml@main
     with:
-      required: 'Backend (pytest via docker compose), T2C bootstrap-failure smoke test, Frontend (vitest + build), ruff (lint), Release recovery gates, analyze, windows-contracts'
+      required: 'Backend (pytest via docker compose), T2C bootstrap-failure smoke test, Frontend (vitest + build), ruff (lint), Release recovery gates, Agent-Ready manifest and discovery checks, analyze, windows-contracts'
       dispatch: 'ci.yml, codeql.yml, windows-contracts.yml'
       dry_run: ${{ inputs.dry_run || false }}

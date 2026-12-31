@@ -249,6 +249,14 @@ echo ">>> Building application images..."
 docker compose $COMPOSE_FILES build
 
 # ─── Start Infrastructure and Wait for Database ──────────────────────────────
+# Stop any existing stack first without -v so a changed Compose network or
+# configuration can be recreated cleanly. Named data volumes are preserved.
+if [ -n "$(docker compose $COMPOSE_FILES ps -aq 2>/dev/null)" ]; then
+    echo ">>> Stopping existing services (data volumes are kept)..."
+    # shellcheck disable=SC2086
+    docker compose $COMPOSE_FILES down
+fi
+
 echo ">>> Starting database and cache..."
 # shellcheck disable=SC2086
 docker compose $COMPOSE_FILES --env-file .env up -d postgres redis

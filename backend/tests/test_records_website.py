@@ -923,11 +923,14 @@ async def test_an_original_that_took_the_place_of_a_blacked_out_copy(town):
 async def _attach_original(town, request_id, title, status="release-ready copy"):
     """A document whose release copy is the original file itself."""
     attachment = await town.attach(request_id, title, copy=False)
+    # Unique staged name per call: titles that differ only in case (for example "Plan" and
+    # "PLAN") would otherwise share one case-insensitive path on Windows.
+    staged_name = f"{title}-{uuid.uuid4().hex[:8]}.txt"
     made = await town.api.post(
         f"/desktop/v1/requests/{request_id}/documents/{attachment}/release-copy",
         headers=town.headers, json={
             "status": status, "note": "x",
-            "file": staged_file(town.app, f"{title}.txt", await _original_bytes(town, title))})
+            "file": staged_file(town.app, staged_name, await _original_bytes(town, title))})
     assert made.status_code == 200, made.text
 
 

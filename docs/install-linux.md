@@ -92,6 +92,8 @@ Staff then open `http://<server-address>:8080` in any browser.
 
 Records serves plain HTTP, not HTTPS. Keep it on your internal town network. Do not forward port 8080 from the internet without putting HTTPS in front of it.
 
+Records uses the Docker network `172.29.0.0/24` and gives the bundled web frontend the fixed address `172.29.0.10` (the API trusts that address as its reverse proxy for per-visitor rate limits). If another stack on the same server already uses that range, change all three values together in `.env` before starting: `TOWNLIGHT_RECORDS_DOCKER_SUBNET` (for example `172.30.0.0/24`), `TOWNLIGHT_RECORDS_DOCKER_IP_RANGE` (for example `172.30.0.128/25`), and `TOWNLIGHT_RECORDS_FRONTEND_IP` (for example `172.30.0.10`). The `ip_range` keeps other containers from taking the frontend's fixed address. Townlight Meetings uses `172.28.0.0/24` by default, so Records and Meetings can run on the same server without changing these defaults.
+
 ## What to back up
 
 The Linux server install does not include a backup command or script. Back up these items yourself, on a schedule:
@@ -107,8 +109,9 @@ The Linux server install does not include a backup command or script. Back up th
   ```
 
 - **Uploaded documents** — they live in a Docker volume, not in the `sunshine` folder. Copy `/var/lib/docker/volumes/sunshine_uploads/_data` with `sudo` (the volume name starts with the folder name, `sunshine_`).
+- **Agent Access settings** — policy, hashed agent tokens, and the agent audit log live in the `sunshine_agent_access` Docker volume (`/data/agent-access/townlight-records.json` inside the API container). Copy `/var/lib/docker/volumes/sunshine_agent_access/_data` with `sudo`. The related settings (`TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED`, `TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED`, `TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED`, `TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE`) are in `.env`. The `.env` values seed the policy only when the sidecar file is first created; once the saved sidecar exists, the saved policy wins, so changing `.env` later does not override settings saved through the operator API.
 
-The database and other data also live in Docker volumes (`sunshine_pgdata`, `sunshine_uploads`, `sunshine_redisdata`, `sunshine_ollamadata`, `sunshine_cache`). They survive restarts and program updates. Removing them deletes your data.
+The database and other data also live in Docker volumes (`sunshine_pgdata`, `sunshine_uploads`, `sunshine_redisdata`, `sunshine_ollamadata`, `sunshine_cache`, `sunshine_agent_access`). They survive restarts and program updates. Removing them deletes your data.
 
 To restore a database dump into a fresh install:
 
@@ -123,15 +126,17 @@ Restore the `.env`, encryption key, and `data/secrets/` files alongside it.
 There is no automatic updater and no separate update command in the repo. To update to a newer version:
 
 1. Back up first (see above).
-2. Pull the latest files and run the installer again:
+2. On an existing install, stop and remove the old containers and Docker network first with `docker compose down`. **Never add `-v`** — that deletes the data volumes. (Older Docker Compose versions refuse to remove a changed network while other services are still attached; `down` removes the containers and network while keeping all named volumes.)
+3. Pull the latest files and run the installer again:
 
    ```bash
    cd ~/sunshine
+   docker compose down
    git pull
    bash install.sh
    ```
 
-The installer keeps your existing `.env` and secrets, rebuilds the program, runs database migrations, and restarts the services. It skips the model download if a supported model is already present.
+The installer also stops any running services safely before recreating them. It keeps your existing `.env` and secrets, rebuilds the program, runs database migrations, and restarts the services. It skips the model download if a supported model is already present.
 
 ## Stopping, starting, and checking
 

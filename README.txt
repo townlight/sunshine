@@ -1,3 +1,5 @@
+Townlight Records, in the Townlight for Windows public beta, takes clerks from a public records request to a reviewed release with private attachments and verified downloads. A Fork Commons project.
+
 Linux server install (standalone Records v1.8.3): docs/install-linux.md
 
 Windows 1.13.0.3 current release
@@ -6,7 +8,7 @@ Townlight for Windows 1.13.0.3 is the current signed public beta. See the releas
 
 This module is released as part of the Townlight Windows suite. For the current release, see Townlight Windows 1.13.0.3.
 
-Townlight for Windows 1.13.0.3 is a feature update. It adds the Request pile and draft answers to Townlight Records on Windows: a clerk can bring in public records requests from email files, lists, or a read-only mailbox, count due dates under the Colorado and Massachusetts records laws, and draft, approve, and send answers one request at a time. It adds released-before copies, a requester's private page for requests sent from the town website, and optional local-AI help to find repeat requests (off until an administrator turns it on). Townlight Safety 0.1.1 is included as an unpublished inspections-preview candidate: it stores approved public information, training records, and aggregate statistics, excludes criminal-justice information, and is not police records. The city website gets fixes for Parks, 311, email preferences, meeting captions, and public records requests. Security fixes stop the Resident/Public walk-up screen from showing other people's records requests and clear staff data when switching to Resident/Public. Townlight Core is 1.3.0.dev4, Townlight Records 1.8.3, Townlight Meetings 1.0.9, and Townlight Code 1.0.11. No module version changed from 1.13.0.2.
+Townlight for Windows 1.13.0.3 is a feature update. It adds the Request pile and draft answers to Townlight Records on Windows: a clerk can bring in public records requests from email files, lists, or a read-only mailbox, count due dates under the Colorado and Massachusetts records laws, and draft, approve, and send answers one request at a time. It adds released-before copies, a requester’s private page for requests sent from the town website, and optional local-AI help to find repeat requests (off until an administrator turns it on). Townlight Safety 0.1.1 is included as an unpublished inspections-preview candidate: it stores approved public information, training records, and aggregate statistics, excludes criminal-justice information, and is not police records. The city website gets fixes for Parks, 311, email preferences, meeting captions, and public records requests. Security fixes stop the Resident/Public walk-up screen from showing other people’s records requests and clear staff data when switching to Resident/Public. Townlight Core is 1.3.0.dev4, Townlight Records 1.8.3, Townlight Meetings 1.0.9, and Townlight Code 1.0.11. No module version changed from 1.13.0.2.
 
 For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.13.0.3 MSI, then reopen Townlight under the same Windows account and existing profile. Townlight for Windows 1.13.0.3 was tested on the exact signed installer: a fresh installation and an upgrade from 1.13.0.2 passed in strict mode, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. See the acceptance record.
 
@@ -88,9 +90,9 @@ Staff should begin with First run and Daily workflow. Administrators should also
 
 Beta identity
 
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Identity                            Value
-  ----------------------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Documentation                       Townlight Beta 1
 
   Windows MSI version                 1.13.0.3
@@ -106,13 +108,13 @@ Beta identity
   Current owned software license      Apache-2.0 (code) · CC BY 4.0 (documents)
 
   Acceptance composition              Townlight for Windows 1.13.0.3 was tested on the exact signed installer: a fresh installation and an upgrade from 1.13.0.2 passed in strict mode, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data.
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 First run
 
 Fresh installation
 
-For a new city, install the signed Townlight Windows 1.13.0.3 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: the acceptance and limits record.
+For a new city, install the signed Townlight Windows 1.13.0.3 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: Acceptance and limits.
 
 1.  Download the signed MSI, matching source companion and checksums from the public Windows release.
 2.  Verify the MSI hash and Authenticode publisher before installation. See the Windows acceptance summary for the tested setup.
@@ -207,11 +209,7 @@ SMTP settings are SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_
 
 Exercise existing local public intake and tracking
 
-This is the existing local contract, not a new internet portal deployment. Under the application’s configured portal posture, a synthetic client can submit POST /desktop/v1/public/requests with:
-
-    {"requester":"Synthetic resident","requesterContact":"synthetic@example.invalid","summary":"Synthetic minutes request","deadline":""}
-
-Retain the returned tracking information privately. POST /desktop/v1/public/lookup requires both trackingNumber and matching requesterContact; it returns the permitted public status rather than staff notes. /desktop/v1/public/messages additionally requires publicRequestMessage. Read the status/response detail and treat a portal-mode or identity refusal as a refusal. Do not remove that gate, expose tracking/contact values in logs or assume that changing PORTAL_MODE commissions a public website. Named staff still use their own authenticated workspace.
+This is the existing local contract, not a new internet portal deployment. Under the application’s configured portal posture, a resident intake request can be submitted through the public request API described in the API reference. Retain the returned tracking information privately. POST /desktop/v1/public/lookup requires both trackingNumber and matching requesterContact; it returns the permitted public status rather than staff notes. /desktop/v1/public/messages additionally requires publicRequestMessage. Read the status/response detail and treat a portal-mode or identity refusal as a refusal. Do not remove that gate, expose tracking/contact values in logs or assume that changing PORTAL_MODE commissions a public website. Named staff still use their own authenticated workspace.
 
 Source contracts: the Records desktop bridge schemas and request workflow, notification service/router/SMTP delivery, and the public desktop bridge routes. Full outer command shapes and endpoint authentication remain in the Records API reference.
 
@@ -325,6 +323,18 @@ For a transcription client already provisioned separately, an illustrative tool 
 
 Use a job ID returned by that transcription service. This example does not create a Townlight record or bypass its review/Records handoff. The exact optional adapter tool signatures are supplied in the MCP source reference. This optional transcription adapter does not turn Station meeting capture into live speech recognition.
 
+Agent-Ready discovery and operator controls
+
+Townlight Records implements the ForkCommons Agent-Ready Standard v1.0. The signed Windows 1.13.0.3 MSI (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4) is Level 1: install-manifest.json describes the verified download, checksums, silent install, headless bootstrap, and /health. Unreleased master (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev5) adds Level 2 discovery and Level 3 operator-controlled delegated access.
+
+- Discovery: GET /health, GET /robots.txt (Content-Signal matching policy), GET /llms.txt, GET /api/v1/public/openapi.json (public GET routes only), and GET /api/v1/public/portal-mode (the web frontend's GET /config/portal-mode stays outside agent policy so residents keep working when public agent access is off).
+- Defaults: public live-agent read access ON, AI training crawlers OFF, delegated operator agents OFF, public/MCP rate limit 60 requests per minute. Override with TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED, TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED, TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED, and TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE; invalid values fail closed, and once the Agent Access settings file exists its saved policy wins over environment variables.
+- Operator controls (authenticated administrator session, human-only): GET/PUT /api/v1/agent/policy, GET/POST /api/v1/agent/tokens, DELETE /api/v1/agent/tokens/{token_id}, GET /api/v1/agent/audit. On unreleased master these controls are API-only; a dedicated Agent Access UI panel or CLI is pending.
+- Delegated agents: POST /api/v1/agent/mcp (JSON-RPC 2.0, scoped Authorization: Bearer tl_agent_... token, tools records_health and records_portal_mode, every authenticated call audited except ping, which is counted in memory).
+- Human-only gates: records request, review, release, publication, sign-in, user/role/admin, and Agent Access administration routes reject agent Bearer tokens with 403; /openapi.json, /docs, and /redoc remain open to people without sign-in but reject agent Bearer tokens.
+
+See docs/AGENT-API.md and docs/llms.txt for the complete contract.
+
 Security and permissions
 
 Use your own named account and save before leaving a screen. A saved draft is durable; unsaved form text may not be. If a write has an unknown result, reopen its record before repeating it.
@@ -428,9 +438,9 @@ When an organization ends testing, it controls retention/export and removes acce
 
 Glossary
 
-  ---------------------------------------------------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Term                                Meaning
-  ----------------------------------- ---------------------------------------------------------------------------------------------------------------------
+  ----------------------------------- -----------------------------------------------------------------------------------------------------------------------------------------------------------------
   Approval                            An explicit authorized decision on the saved text/artifact. It is separate from saving or attachment.
 
   Canonical record                    The owning product’s retained identity and saved version, rather than an editable copied label.
@@ -458,7 +468,7 @@ Glossary
   Snapshot                            A fixed audience-specific copy tied to a source/reviewed revision.
 
   Station                             Townlight’s separate media boundary using a pinned CivicCast-derived engine; standalone CivicCast remains separate.
-  ---------------------------------------------------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Alphabetical subject index
 
@@ -523,14 +533,14 @@ The resident portal is deployed separately. See the Townlight Portal Guide for i
 
 Source package installation
 
-Use locally built wheels from the exact component sources in the corresponding-source companion and verify their hashes. Do not relabel historical release assets. **Developer and package-maintainer check only.** Installing these Python packages from locally built wheels is a developer/package check; the signed Windows MSI and its installed acceptance remain separate.
+Use locally built wheels from the exact component sources in the corresponding-source companion and verify their hashes. Do not relabel historical release assets. Developer and package-maintainer check only. Installing these Python packages from locally built wheels is a developer/package check; the signed Windows MSI and its installed acceptance remain separate.
 
 In a new Windows virtual environment, replace the example wheel-directory path with your locally built wheel directory from the matching pinned source and verify its SHA256 manifest:
 
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
-    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev4-py3-none-any.whl')
+    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev5-py3-none-any.whl')
     python -m pip install (Join-Path $wheelDir 'townlight_records-1.8.3-py3-none-any.whl')
     python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 

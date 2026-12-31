@@ -112,3 +112,14 @@ def test_docker_group_permission_message_replaces_false_daemon_error() -> None:
     assert docker_check.index("not in the 'docker' group") < docker_check.index(
         "Docker daemon is not running"
     )
+
+
+def test_install_stops_existing_stack_without_deleting_volumes() -> None:
+    text = INSTALL.read_text(encoding="utf-8")
+    assert "ps -aq 2>/dev/null" in text
+    start = text.index('if [ -n "$(docker compose $COMPOSE_FILES ps -aq 2>/dev/null)" ]; then')
+    end = text.index("echo \">>> Starting database and cache...\"", start)
+    block = text[start:end]
+    assert "docker compose $COMPOSE_FILES down" in block
+    assert "down -v" not in block
+    assert "down --volumes" not in block

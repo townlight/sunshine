@@ -4,7 +4,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.backend
-    command: uvicorn townlight_records.main:app --host 0.0.0.0 --port 8000 --reload
+    command: uvicorn townlight_records.main:app --host 0.0.0.0 --port 8000 --reload --proxy-headers --forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}
     volumes:
       - ./backend/townlight_records:/app/townlight_records
       - ./backend/tests:/app/tests

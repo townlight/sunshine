@@ -420,6 +420,27 @@
         }
       }
     },
+    "/api/v1/public/portal-mode": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "Get the deployment's current portal posture for public AI clients.",
+        "operationId": "get_public_portal_mode_api_v1_public_portal_mode_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalModeResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/audit/logs": {
       "get": {
         "tags": [

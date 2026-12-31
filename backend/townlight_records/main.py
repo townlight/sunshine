@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+from townlight_records.agent_ready import mount_records_agent_ready
 from townlight_records.audit import AuditMiddleware, audit_router
 from townlight_records.auth import auth_router, register_router, users_router
 from townlight_records.config import APP_VERSION, settings
@@ -249,6 +250,15 @@ def create_app(
     async def get_portal_mode() -> PortalModeResponse:
         return PortalModeResponse(mode=settings.portal_mode)
 
+    @app.get(
+        "/api/v1/public/portal-mode",
+        tags=["public"],
+        response_model=PortalModeResponse,
+        summary="Get the deployment's current portal posture for public AI clients.",
+    )
+    async def get_public_portal_mode() -> PortalModeResponse:
+        return PortalModeResponse(mode=settings.portal_mode)
+
     app.include_router(audit_router)
 
     from townlight_records.service_accounts import service_accounts_router
@@ -304,6 +314,8 @@ def create_app(
     @app.get("/health")
     async def health():
         return {"status": "ok", "version": APP_VERSION}
+
+    mount_records_agent_ready(app, desktop_profile_root=desktop_profile_root)
 
     return app
 

@@ -1,0 +1,27 @@
+# Townlight Records
+
+> AI-powered open records support for American cities.
+
+Version: 1.8.3
+Standard: ForkCommons Agent-Ready Standard v1.0
+- Public agent read access (ai-input): on
+- AI model training crawlers (ai-train): off
+
+## Public Read-Only & Discovery
+- OpenAPI (public routes only): `/api/v1/public/openapi.json`
+- Crawler policy: `/robots.txt`
+- `/health`
+- `/api/v1/public/portal-mode`
+
+## Delegated Agent Access (Operator-Controlled, Default Off)
+- MCP JSON-RPC endpoint: `POST /api/v1/agent/mcp` (requires scoped `Authorization: Bearer tl_agent_...` token and operator opt-in; operator controls are exposed through the authenticated administrator session on unreleased `master`).
+- Operator controls (human operator session only; API-only on unreleased `master`, dedicated UI/CLI pending): `/api/v1/agent/policy`, `/api/v1/agent/tokens`, `DELETE /api/v1/agent/tokens/{id}`, `/api/v1/agent/audit`.
+
+## Human-Only Gates
+- Municipal publication windows, policy changes, and token administration require an authenticated human operator session and are blocked for agent Bearer tokens.
+- Records request creation, review, approval, release, and publication actions require an authenticated staff session and are blocked for agent Bearer tokens.
+
+## References
+- Repository: https://github.com/townlight/sunshine
+- Documentation: https://townlight.github.io/manuals/records.html
+- Agent API guide: https://github.com/townlight/sunshine/blob/master/docs/AGENT-API.md

@@ -10,7 +10,11 @@ request targeting `master`, and on manual dispatch from the Actions tab.
 
 ### What it does
 
-Two jobs run in parallel:
+Three jobs run in parallel:
+
+**`agent-manifest`** - validates `install-manifest.json` and runs the Agent-Ready
+Standard v1.0 regression tests (`backend/tests/test_agent_ready.py`) against the
+pinned Core candidate.
 
 **`backend`** - pytest via `docker compose`, matching AGENTS.md Hard Rule 1a
 exactly. Three gates, in order:
