@@ -693,10 +693,12 @@ def test_docker_compose_persists_agent_access_and_passes_policy():
     assert "172.28.0.0/24" not in compose
 
     backend = (ROOT / "Dockerfile.backend").read_text(encoding="utf-8")
+    assert "--proxy-headers" in backend
     assert "--forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}" in backend
     assert '"sh", "-c"' in backend
 
     dev_compose = (ROOT / "docker-compose.dev.yml").read_text(encoding="utf-8")
+    assert "--proxy-headers" in dev_compose
     assert "--forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}" in dev_compose
 
     frontend = (ROOT / "Dockerfile.frontend").read_text(encoding="utf-8")
