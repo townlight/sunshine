@@ -2,7 +2,7 @@ Windows 1.13.0.3 current release
 
 Townlight for Windows 1.13.0.3 is the current signed public beta. See the release notes and acceptance record.
 
-Townlight for Windows 1.13.0.3 is a feature update. It adds the Request pile and draft answers to Townlight Records on Windows: a clerk can bring in public records requests from email files, lists, or a read-only mailbox, count due dates under the Colorado and Massachusetts records laws, and draft, approve, and send answers one request at a time. It adds released-before copies, a requester's private page for requests sent from the town website, and optional local-AI help to find repeat requests (off until an administrator turns it on). Townlight Safety 0.1.1 is included as an unpublished inspections-preview candidate: it stores approved public information, training records, and aggregate statistics, excludes criminal-justice information, and is not police records. The city website gets fixes for Parks, 311, email preferences, meeting captions, and public records requests. Security fixes stop the Resident/Public walk-up screen from showing other people's records requests and clear staff data when switching to Resident/Public. Townlight Core is 1.3.0.dev4, Townlight Records 1.8.3, Townlight Meetings 1.0.9, and Townlight Code 1.0.11. No module version changed from 1.13.0.2.
+Townlight for Windows 1.13.0.3 is a feature update. It adds the Request pile and draft answers to Townlight Records on Windows: a clerk can bring in public records requests from email files, lists, or a read-only mailbox, count due dates under the Colorado and Massachusetts records laws, and draft, approve, and send answers one request at a time. It adds released-before copies, a requester’s private page for requests sent from the town website, and optional local-AI help to find repeat requests (off until an administrator turns it on). Townlight Safety 0.1.1 is included as an unpublished inspections-preview candidate: it stores approved public information, training records, and aggregate statistics, excludes criminal-justice information, and is not police records. The city website gets fixes for Parks, 311, email preferences, meeting captions, and public records requests. Security fixes stop the Resident/Public walk-up screen from showing other people’s records requests and clear staff data when switching to Resident/Public. Townlight Core is 1.3.0.dev4, Townlight Records 1.8.3, Townlight Meetings 1.0.9, and Townlight Code 1.0.11. No module version changed from 1.13.0.2.
 
 For an existing city, make and verify a backup, close Townlight, run the signed Windows 1.13.0.3 MSI, then reopen Townlight under the same Windows account and existing profile. Townlight for Windows 1.13.0.3 was tested on the exact signed installer: a fresh installation and an upgrade from 1.13.0.2 passed in strict mode, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data. See the acceptance record.
 
@@ -113,9 +113,9 @@ Staff should begin with First run and Daily workflow. Administrators should also
 
 Beta identity
 
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Identity                            Value
-  ----------------------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------- ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Documentation                       Townlight Beta 1
 
   Windows MSI version                 1.13.0.3
@@ -131,13 +131,13 @@ Beta identity
   Current owned software license      Apache-2.0 (code) · CC BY 4.0 (documents)
 
   Acceptance composition              Townlight for Windows 1.13.0.3 was tested on the exact signed installer: a fresh installation and an upgrade from 1.13.0.2 passed in strict mode, and uninstall kept every city data file unchanged. These tests use synthetic data and a test portal, not real city data.
-  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+  ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 First run
 
 Fresh installation
 
-For a new city, install the signed Townlight Windows 1.13.0.3 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: the acceptance and limits record.
+For a new city, install the signed Townlight Windows 1.13.0.3 MSI and complete first-run under the intended named Windows account with an empty database and a new profile. Current release acceptance: Acceptance and limits.
 
 1.  Download the signed MSI, matching source companion and checksums from the public Windows release.
 2.  Verify the MSI hash and Authenticode publisher before installation. See the Windows acceptance summary for the tested setup.
@@ -193,17 +193,17 @@ In Windows 1.13.0.3, desktop build 1.13.0-3. Not in Windows 1.13.0.2. No real Mi
 
 Townlight Records adds a Request pile tab under Records Requests. It puts many open-records requests in one list, shows what is due first, and suggests repeats and marks for a person to decide. It uses no AI unless an administrator turns on the optional local AI that finds more repeats.
 
-- State law and due dates. On the first visit, choose the law your town follows: Colorado Open Records Act (3 working days, C.R.S. 24-72-203(3)(b)) or Massachusetts public records (10 business days, M.G.L. c. 66 s. 10), or choose My state is not in this list and set each due date by hand. Townlight counts a due date from the date the request arrived and shows the count; it does not make an extension. You can change the law later in Settings.
+- State law and due dates. On the first visit, choose the law your town follows: Colorado Open Records Act (3 working days, C.R.S. 24-72-203(3)(b)) or Massachusetts public records (10 business days, M.G.L. c. 66 s. 10), or choose My state is not in this list and set each due date by hand. Townlight counts a due date from the date the request arrived and shows the count; it does not make an extension. You can change the law later in Settings.
 - Add requests. Choose Add requests and bring in requests from saved email files (.eml), lists (.csv, .xlsx), text (.txt), pictures (.png, .jpg, .tif) or PDF (.pdf) files, up to 200 files or 24 MB at a time, or choose Read the mailbox to read new messages from a read-only mailbox. The Microsoft 365 and Google mailbox sign-in screens are in this release; no real Microsoft 365 or Google mailbox has been tried yet. Townlight never moves, marks, answers or deletes mail, and sends nothing during an import.
-- Repeats and marks. Townlight suggests piles labeled Same request or Same subject, and marks for Too vague, We do not keep this (from the town's own list in Settings) and A person must read this. Townlight only suggests; a person confirms or dismisses each pile and mark. It finds many repeats, but not all; use search to look for more.
+- Repeats and marks. Townlight suggests piles labeled Same request or Same subject, and marks for Too vague, We do not keep this (from the town’s own list in Settings) and A person must read this. Townlight only suggests; a person confirms or dismisses each pile and mark. It finds many repeats, but not all; use search to look for more.
 - Optional local AI. Find repeats with a local AI is off until a Townlight administrator turns it on in Settings. It runs on the city computer and only suggests piles, which a person still confirms or dismisses. There is no switch for one single request.
 - Copies released before. After a request is answered with a copy, a named person can say whether anyone who asks may have that copy. A released copy is offered for a later request only after a person decides it fits that requester today; Townlight attaches, approves and closes nothing by itself.
-- Requests from the town website. When the town takes requests on its website, a clerk can put the answer and ticked released copies on the requester's private page for 7, 14, 30, 60 or 90 days, take them back, or make a new private link. Townlight sends no email; tell the requester in your usual way. If the requester already saved a file, Townlight cannot remove it.
+- Requests from the town website. When the town takes requests on its website, a clerk can put the answer and ticked released copies on the requester’s private page for 7, 14, 30, 60 or 90 days, take them back, or make a new private link. Townlight sends no email; tell the requester in your usual way. If the requester already saved a file, Townlight cannot remove it.
 - After a restore from a backup. Townlight does not turn the connection to the town website off by itself; there is no in-app off-switch (Turn off in Settings, Town website closes new requests only). After restoring an older backup, check each request that has a private page before using the website pages again: an answer or file taken back after the backup can return on a private page, and a private link made after the backup stops opening (an old private link that was replaced after the backup stays closed). Read each private page, take back anything that came back, and make a new private link for each request whose link stopped opening. Ask city IT to run python manage.py requeue_records_requests --since <day> on the town website server and wait for the next records state.
-- Two clerks at the same time. Two clerks can use the pile at the same time. If someone else saved a change first, the screen keeps your typing or choices and asks you to reload; it does not overwrite the other person's work.
-- What it does not do. It sends no letter and no email, answers nothing by itself, closes nothing by itself, deletes nothing, and does not change the mailbox. It uses no AI unless your town turns it on. It does not find all repeats, cannot know that a record does not exist, and does not know your state's rules for a letter or who a released copy is about. The law can change; check the rule.
+- Two clerks at the same time. Two clerks can use the pile at the same time. If someone else saved a change first, the screen keeps your typing or choices and asks you to reload; it does not overwrite the other person’s work.
+- What it does not do. It sends no letter and no email, answers nothing by itself, closes nothing by itself, deletes nothing, and does not change the mailbox. It uses no AI unless your town turns it on. It does not find all repeats, cannot know that a record does not exist, and does not know your state’s rules for a letter or who a released copy is about. The law can change; check the rule.
 
-Read the request pile guide at https://github.com/townlight/townlight/blob/main/docs/windows-records-request-pile.md for the buttons, due dates and limits.
+Read the request pile guide for the buttons, due dates and limits.
 
 Connected workflows
 
@@ -256,11 +256,7 @@ SMTP settings are SMTP_HOST, SMTP_PORT, SMTP_USERNAME, SMTP_PASSWORD, SMTP_FROM_
 
 Exercise existing local public intake and tracking
 
-This is the existing local contract, not a new internet portal deployment. Under the application’s configured portal posture, a synthetic client can submit POST /desktop/v1/public/requests with:
-
-    {"requester":"Synthetic resident","requesterContact":"synthetic@example.invalid","summary":"Synthetic minutes request","deadline":""}
-
-Retain the returned tracking information privately. POST /desktop/v1/public/lookup requires both trackingNumber and matching requesterContact; it returns the permitted public status rather than staff notes. /desktop/v1/public/messages additionally requires publicRequestMessage. Read the status/response detail and treat a portal-mode or identity refusal as a refusal. Do not remove that gate, expose tracking/contact values in logs or assume that changing PORTAL_MODE commissions a public website. Named staff still use their own authenticated workspace.
+This is the existing local contract, not a new internet portal deployment. Under the application’s configured portal posture, a resident intake request can be submitted through the public request API described in the API reference. Retain the returned tracking information privately. POST /desktop/v1/public/lookup requires both trackingNumber and matching requesterContact; it returns the permitted public status rather than staff notes. /desktop/v1/public/messages additionally requires publicRequestMessage. Read the status/response detail and treat a portal-mode or identity refusal as a refusal. Do not remove that gate, expose tracking/contact values in logs or assume that changing PORTAL_MODE commissions a public website. Named staff still use their own authenticated workspace.
 
 Source contracts: the Records desktop bridge schemas and request workflow, notification service/router/SMTP delivery, and the public desktop bridge routes. Full outer command shapes and endpoint authentication remain in the Records API reference.
 
@@ -360,6 +356,36 @@ For a transcription client already provisioned separately, an illustrative tool 
     {"name":"get_job_status","arguments":{"job_id":"synthetic-existing-job-id"}}
 
 Use a job ID returned by that transcription service. This example does not create a Townlight record or bypass its review/Records handoff. The exact optional adapter tool signatures are supplied in the MCP source reference. This optional transcription adapter does not turn Station meeting capture into live speech recognition.
+
+Agent-Ready discovery and operator controls
+
+For staff and non-technical readers
+
+Townlight Records follows the ForkCommons Agent-Ready Standard v1.0. Public AI assistants can read only a small, clearly listed public surface: the health check, the portal mode (public or private), the public OpenAPI description, and the crawler/assistant guides. They cannot sign in, open requests, read documents, change policy, or release records. An administrator can turn public agent access off at any time; when it is off, those public agent pages return a refusal while staff and residents keep working normally (the website's own portal-mode check is separate from the agent surface). Delegated AI operators are off by default and require an administrator to create a named token (optionally with an expiration). Every delegated tool call is written to an audit log except ping, which is counted in memory, and revoking the token stops access immediately.
+
+For technical administrators
+
+- Tagged Windows release townlight-windows-v1.13.0.3 (1.13.0.3): Level 1. install-manifest.json records the signed MSI, checksums, silent install (msiexec /i Townlight-Windows-x64-1.13.0.3.msi /qn /norestart), headless bootstrap, and /health. It ships Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4.
+- Unreleased master (Townlight Records 1.8.3 + Townlight Core 1.3.0.dev5): Level 3. Mounts /robots.txt, /llms.txt, /api/v1/public/openapi.json, /api/v1/public/portal-mode, operator routes /api/v1/agent/policy, /api/v1/agent/tokens, DELETE /api/v1/agent/tokens/{token_id}, /api/v1/agent/audit, and the JSON-RPC endpoint POST /api/v1/agent/mcp. The web frontend keeps using GET /config/portal-mode, which is outside agent policy and rate limiting.
+- Defaults and environment overrides: public agent read access ON (TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED), AI training OFF (TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED), delegated agents OFF (TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED), rate limit 60 per minute (TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE, valid 1..=600). Unrecognized boolean values fail closed to false; invalid rate limits reset to 60. The policy and hashed tokens live in the Agent Access sidecar (TOWNLIGHT_RECORDS_AGENT_ACCESS_PATH, desktop profile agent-access/townlight-records.json, or %LOCALAPPDATA%\CivicSuite\agent-access\townlight-records.json); a corrupt sidecar is quarantined and fails closed. Environment variables seed the policy only when the sidecar is first created; once the settings file exists, the saved file wins.
+- Operator controls are human-only: policy, token, and audit routes require an authenticated Townlight Records administrator session and reject tl_agent_... Bearer tokens with 403. On unreleased master these controls are API-only; a dedicated Agent Access UI panel or CLI is pending.
+- Delegated MCP tools: records_health and records_portal_mode (both require scope read). Tokens are shown once, stored as SHA-256 hashes, compared in constant time, and recorded in the bounded audit log with token_id, token_name, method, path_or_tool, outcome, and status_code; ping calls are counted in memory only.
+
+Architecture
+
+    flowchart LR
+        A["Public AI client"] --> D["/robots.txt, /llms.txt, /api/v1/public/openapi.json"]
+        A --> P["/api/v1/public/portal-mode, /health"]
+        O["Human administrator session"] --> C["/api/v1/agent/policy, tokens, audit"]
+        G["Delegated agent (Bearer tl_agent_...)"] --> M["POST /api/v1/agent/mcp"]
+        D --> S["AgentAccessStore sidecar (policy, hashed tokens, audit)"]
+        P --> S
+        C --> S
+        M --> S
+        W["Resident web frontend (/config/portal-mode)"] --> F["Web portal route (outside agent policy)"]
+        H["Staff and resident routes"] --> X["Human-only gate: rejects tl_agent_ Bearer tokens"]
+
+See docs/AGENT-API.md and docs/llms.txt for the complete contract.
 
 Security and permissions
 
@@ -464,9 +490,9 @@ When an organization ends testing, it controls retention/export and removes acce
 
 Glossary
 
-  ---------------------------------------------------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
   Term                                Meaning
-  ----------------------------------- ---------------------------------------------------------------------------------------------------------------------
+  ----------------------------------- -----------------------------------------------------------------------------------------------------------------------------------------------------------------
   Approval                            An explicit authorized decision on the saved text/artifact. It is separate from saving or attachment.
 
   Canonical record                    The owning product’s retained identity and saved version, rather than an editable copied label.
@@ -494,7 +520,7 @@ Glossary
   Snapshot                            A fixed audience-specific copy tied to a source/reviewed revision.
 
   Station                             Townlight’s separate media boundary using a pinned CivicCast-derived engine; standalone CivicCast remains separate.
-  ---------------------------------------------------------------------------------------------------------------------------------------------------------
+  -----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
 
 Alphabetical subject index
 

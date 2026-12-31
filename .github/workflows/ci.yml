@@ -121,7 +121,7 @@ jobs:
         uses: actions/checkout@v7
         with:
           repository: townlight/core
-          ref: c1e2bbc9d27ca725f900e447ac6ac61ac5776135
+          ref: 4a4d64cf742eeeadfef06dc05e68e6758cc40278
           path: .ci-siblings/core
 
       - name: Check out pinned Notice
@@ -558,3 +558,41 @@ jobs:
 
       - name: ruff check
         run: docker compose run --rm --no-deps api ruff check .
+
+  agent-manifest:
+    name: Agent-Ready manifest and discovery checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: forkcommons/.github
+          ref: d19712e080be0fdafe169c5abd9ee7ce59a8fe7a
+          path: .forkcommons-standard
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          repository: townlight/core
+          ref: 4a4d64cf742eeeadfef06dc05e68e6758cc40278
+          path: .ci-core
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+      - name: Build and install exact Core candidate wheel
+        run: |
+          python -m pip install --disable-pip-version-check build
+          python scripts/install-core-candidate.py --core-source .ci-core
+      - name: Install backend package and test dependencies
+        run: python -m pip install --disable-pip-version-check -e "./backend[dev]"
+      - name: Validate install-manifest.json
+        run: |
+          python -m pip install --disable-pip-version-check jsonschema==4.23.0
+          python .forkcommons-standard/tools/forkcommons-agent-check/agent_check.py verify-manifest install-manifest.json
+          python -c "import json, jsonschema; s=json.load(open('.forkcommons-standard/schemas/install-manifest.v1.schema.json')); d=json.load(open('install-manifest.json')); jsonschema.Draft202012Validator(s).validate(d); print('Draft 2020-12 schema PASS')"
+      - name: Agent-Ready regression tests
+        env:
+          TESTING: "1"
+          JWT_SECRET: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          ENCRYPTION_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+        run: python -m pytest backend/tests/test_agent_ready.py -q

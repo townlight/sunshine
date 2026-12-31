@@ -42,6 +42,12 @@ services:
       context: .
       dockerfile: Dockerfile.backend
     env_file: .env
+    environment:
+      TOWNLIGHT_RECORDS_AGENT_ACCESS_PATH: /data/agent-access/townlight-records.json
+      TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED: ${TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED:-true}
+      TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED: ${TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED:-false}
+      TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED: ${TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED:-false}
+      TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE: ${TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE:-60}
     secrets:
       - jwt_secret
       - first_admin_password
@@ -50,6 +56,7 @@ services:
     volumes:
       - uploads:/tmp/townlight_records-uploads
       - cache:/data/cache
+      - agent_access:/data/agent-access
     depends_on:
       postgres:
         condition: service_healthy
@@ -107,6 +114,9 @@ services:
       dockerfile: Dockerfile.frontend
     ports:
       - "${TOWNLIGHT_RECORDS_WEB_PORT:-8080}:80"
+    networks:
+      default:
+        ipv4_address: 172.28.0.10
     depends_on:
       api:
         condition: service_healthy
@@ -116,12 +126,19 @@ services:
       timeout: 5s
       retries: 3
 
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: 172.28.0.0/24
+
 volumes:
   pgdata:
   redisdata:
   ollamadata:
   uploads:
   cache:
+  agent_access:
 
 secrets:
   jwt_secret:

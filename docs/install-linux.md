@@ -107,8 +107,9 @@ The Linux server install does not include a backup command or script. Back up th
   ```
 
 - **Uploaded documents** — they live in a Docker volume, not in the `sunshine` folder. Copy `/var/lib/docker/volumes/sunshine_uploads/_data` with `sudo` (the volume name starts with the folder name, `sunshine_`).
+- **Agent Access settings** — policy, hashed agent tokens, and the agent audit log live in the `sunshine_agent_access` Docker volume (`/data/agent-access/townlight-records.json` inside the API container). Copy `/var/lib/docker/volumes/sunshine_agent_access/_data` with `sudo`. The related settings (`TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED`, `TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED`, `TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED`, `TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE`) are in `.env`.
 
-The database and other data also live in Docker volumes (`sunshine_pgdata`, `sunshine_uploads`, `sunshine_redisdata`, `sunshine_ollamadata`, `sunshine_cache`). They survive restarts and program updates. Removing them deletes your data.
+The database and other data also live in Docker volumes (`sunshine_pgdata`, `sunshine_uploads`, `sunshine_redisdata`, `sunshine_ollamadata`, `sunshine_cache`, `sunshine_agent_access`). They survive restarts and program updates. Removing them deletes your data.
 
 To restore a database dump into a fresh install:
 

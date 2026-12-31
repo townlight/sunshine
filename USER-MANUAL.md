@@ -374,6 +374,38 @@ For a transcription client already provisioned separately, an illustrative tool 
 
 Use a job ID returned by that transcription service. This example does not create a Townlight record or bypass its review/Records handoff. The exact optional adapter tool signatures are supplied in the [MCP source reference](https://townlight.github.io/reference/mcp.html). This optional transcription adapter does not turn Station meeting capture into live speech recognition.
 
+## Agent-Ready discovery and operator controls
+
+### For staff and non-technical readers
+
+Townlight Records follows the ForkCommons Agent-Ready Standard v1.0. Public AI assistants can read only a small, clearly listed public surface: the health check, the portal mode (`public` or `private`), the public OpenAPI description, and the crawler/assistant guides. They cannot sign in, open requests, read documents, change policy, or release records. An administrator can turn public agent access off at any time; when it is off, those public agent pages return a refusal while staff and residents keep working normally (the website's own portal-mode check is separate from the agent surface). Delegated AI operators are off by default and require an administrator to create a named token (optionally with an expiration). Every delegated tool call is written to an audit log except `ping`, which is counted in memory, and revoking the token stops access immediately.
+
+### For technical administrators
+
+- **Tagged Windows release `townlight-windows-v1.13.0.3` (`1.13.0.3`):** Level 1. `install-manifest.json` records the signed MSI, checksums, silent install (`msiexec /i Townlight-Windows-x64-1.13.0.3.msi /qn /norestart`), headless bootstrap, and `/health`. It ships Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4.
+- **Unreleased `master` (Townlight Records 1.8.3 + Townlight Core 1.3.0.dev5):** Level 3. Mounts `/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`, `/api/v1/public/portal-mode`, operator routes `/api/v1/agent/policy`, `/api/v1/agent/tokens`, `DELETE /api/v1/agent/tokens/{token_id}`, `/api/v1/agent/audit`, and the JSON-RPC endpoint `POST /api/v1/agent/mcp`. The web frontend keeps using `GET /config/portal-mode`, which is outside agent policy and rate limiting.
+- **Defaults and environment overrides:** public agent read access ON (`TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED`), AI training OFF (`TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED`), delegated agents OFF (`TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED`), rate limit 60 per minute (`TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE`, valid `1..=600`). Unrecognized boolean values fail closed to `false`; invalid rate limits reset to `60`. The policy and hashed tokens live in the Agent Access sidecar (`TOWNLIGHT_RECORDS_AGENT_ACCESS_PATH`, desktop profile `agent-access/townlight-records.json`, or `%LOCALAPPDATA%\CivicSuite\agent-access\townlight-records.json`); a corrupt sidecar is quarantined and fails closed. Environment variables seed the policy only when the sidecar is first created; once the settings file exists, the saved file wins.
+- **Operator controls are human-only:** policy, token, and audit routes require an authenticated Townlight Records administrator session and reject `tl_agent_...` Bearer tokens with `403`. On unreleased `master` these controls are API-only; a dedicated Agent Access UI panel or CLI is pending.
+- **Delegated MCP tools:** `records_health` and `records_portal_mode` (both require scope `read`). Tokens are shown once, stored as SHA-256 hashes, compared in constant time, and recorded in the bounded audit log with `token_id`, `token_name`, `method`, `path_or_tool`, `outcome`, and `status_code`; `ping` calls are counted in memory only.
+
+### Architecture
+
+```mermaid
+flowchart LR
+    A["Public AI client"] --> D["/robots.txt, /llms.txt, /api/v1/public/openapi.json"]
+    A --> P["/api/v1/public/portal-mode, /health"]
+    O["Human administrator session"] --> C["/api/v1/agent/policy, tokens, audit"]
+    G["Delegated agent (Bearer tl_agent_...)"] --> M["POST /api/v1/agent/mcp"]
+    D --> S["AgentAccessStore sidecar (policy, hashed tokens, audit)"]
+    P --> S
+    C --> S
+    M --> S
+    W["Resident web frontend (/config/portal-mode)"] --> F["Web portal route (outside agent policy)"]
+    H["Staff and resident routes"] --> X["Human-only gate: rejects tl_agent_ Bearer tokens"]
+```
+
+See [`docs/AGENT-API.md`](docs/AGENT-API.md) and [`docs/llms.txt`](docs/llms.txt) for the complete contract.
+
 ## Security and permissions
 
 Use your own named account and save before leaving a screen. A saved draft is durable; unsaved form text may not be. If a write has an unknown result, reopen its record before repeating it.
