@@ -14,6 +14,14 @@ from townlight_records.main import create_app
 from townlight_records.models.audit import AuditLog
 
 
+def test_agent_admin_refusals_remain_audited_but_rejected_mcp_probes_skip_db() -> None:
+    assert middleware._should_skip("PUT", "/api/v1/agent/policy", 403) is False
+    assert middleware._should_skip("POST", "/api/v1/agent/tokens", 403) is False
+    assert middleware._should_skip("DELETE", "/api/v1/agent/tokens/token-1", 403) is False
+    assert middleware._should_skip("POST", "/api/v1/agent/mcp", 403) is True
+    assert middleware._should_skip("POST", "/api/v1/agent/mcp", 401) is True
+
+
 @pytest.mark.asyncio
 async def test_native_http_audit_keeps_long_route_evidence(client, tmp_path, monkeypatch):
     # The normal fixture creates a dedicated migrated test database. Mount the real

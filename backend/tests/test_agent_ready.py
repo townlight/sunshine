@@ -687,13 +687,22 @@ def test_docker_compose_persists_agent_access_and_passes_policy():
         "TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE",
     ):
         assert env_name in compose
-    assert "ipv4_address: 172.28.0.10" in compose
+    assert "ipv4_address: ${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}" in compose
+    assert "subnet: ${TOWNLIGHT_RECORDS_DOCKER_SUBNET:-172.29.0.0/24}" in compose
+    assert "ip_range: ${TOWNLIGHT_RECORDS_DOCKER_IP_RANGE:-172.29.0.128/25}" in compose
+    assert "172.28.0.0/24" not in compose
 
     backend = (ROOT / "Dockerfile.backend").read_text(encoding="utf-8")
-    assert "--forwarded-allow-ips=172.28.0.10" in backend
+    assert "--forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}" in backend
+    assert '"sh", "-c"' in backend
+
+    dev_compose = (ROOT / "docker-compose.dev.yml").read_text(encoding="utf-8")
+    assert "--forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}" in dev_compose
 
     frontend = (ROOT / "Dockerfile.frontend").read_text(encoding="utf-8")
     assert "location /api/v1/" in frontend
+    api_v1_block = frontend.split("location /api/v1/ {", 1)[1].split("}", 1)[0]
+    assert "proxy_pass http://api:8000;" in api_v1_block
     assert "location = /robots.txt" in frontend
     assert "location = /llms.txt" in frontend
     assert "location = /health" in frontend
@@ -705,5 +714,8 @@ def test_docker_compose_persists_agent_access_and_passes_policy():
         "TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED=false",
         "TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED=false",
         "TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE=60",
+        "TOWNLIGHT_RECORDS_DOCKER_SUBNET=172.29.0.0/24",
+        "TOWNLIGHT_RECORDS_DOCKER_IP_RANGE=172.29.0.128/25",
+        "TOWNLIGHT_RECORDS_FRONTEND_IP=172.29.0.10",
     ):
         assert env_name in env_example

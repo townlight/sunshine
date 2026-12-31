@@ -31,13 +31,7 @@ Station setup uses bundled native dependencies and its existing pinned CivicCast
 
 Use Check recorder readiness, Back up Station, and Restore Station backup in Settings → Modules. Finish queued and active recordings before backup or restore. Backups contain a PostgreSQL dump, recording/ingest files, saved source choices and a SHA-256 member manifest; they omit credentials and native executables. Restore verifies the members, creates a pre-restore recovery copy, and restores into this installation’s separately protected database. Recheck input selection afterward. A Suite backup includes a coherent Station backup when paired; it does not copy the running Station database or its secrets. Suite restore preserves that live private directory and applies the included Station backup separately.
 
-    flowchart LR
-        Staff[Existing Townlight staff authority] --> Operator[Station operator]
-        Camera[Camera and microphone or UDP feed] --> Recorder[Per-user background recorder]
-        Operator --> Recorder
-        Recorder --> Private[Private Station database and recording]
-        Private -->|Explicit hash-verified attachment| Records[Records managed copy]
-        Records --> Review[Separate review and release decision]
+Existing Townlight staff authority authorizes the Station operator. The operator controls the per-user background recorder, which captures from a camera and microphone or UDP feed into the private Station database and recording. Records receives an explicit hash-verified attachment as a managed copy, followed by a separate review and release decision.
 
 Release and downloads · Acceptance and limits.
 
@@ -373,17 +367,7 @@ For technical administrators
 
 Architecture
 
-    flowchart LR
-        A["Public AI client"] --> D["/robots.txt, /llms.txt, /api/v1/public/openapi.json"]
-        A --> P["/api/v1/public/portal-mode, /health"]
-        O["Human administrator session"] --> C["/api/v1/agent/policy, tokens, audit"]
-        G["Delegated agent (Bearer tl_agent_...)"] --> M["POST /api/v1/agent/mcp"]
-        D --> S["AgentAccessStore sidecar (policy, hashed tokens, audit)"]
-        P --> S
-        C --> S
-        M --> S
-        W["Resident web frontend (/config/portal-mode)"] --> F["Web portal route (outside agent policy)"]
-        H["Staff and resident routes"] --> X["Human-only gate: rejects tl_agent_ Bearer tokens"]
+Public AI clients reach /robots.txt, /llms.txt, /api/v1/public/openapi.json, /api/v1/public/portal-mode, and /health. Human administrators manage /api/v1/agent/policy, tokens, and audit. Delegated agents (Bearer tl_agent_...) call POST /api/v1/agent/mcp. All of these read and write the AgentAccessStore sidecar (policy, hashed tokens, and audit). The resident web frontend uses /config/portal-mode, which is outside agent policy and rate limiting. Staff and resident routes pass through the human-only gate, which rejects tl_agent_ Bearer tokens.
 
 See docs/AGENT-API.md and docs/llms.txt for the complete contract.
 

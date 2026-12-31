@@ -29,4 +29,4 @@ COPY scripts/check-tier1-ledger.py ./scripts/check-tier1-ledger.py
 
 EXPOSE 8000
 
-CMD ["uvicorn", "townlight_records.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips=172.28.0.10"]
+CMD ["sh", "-c", "exec uvicorn townlight_records.main:app --host 0.0.0.0 --port 8000 --proxy-headers --forwarded-allow-ips=${TOWNLIGHT_RECORDS_FRONTEND_IP:-172.29.0.10}"]

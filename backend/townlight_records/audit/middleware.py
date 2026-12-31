@@ -27,8 +27,10 @@ def _should_skip(method: str, path: str, status_code: int) -> bool:
         return True
 
     # Rejected agent/MCP probes are counted in bounded memory by the
-    # AgentAccessStore; do not open a database session for them.
-    if path.startswith("/api/v1/agent/") and status_code >= 400:
+    # AgentAccessStore; do not open a database session for them. Only the
+    # MCP endpoint is skipped; policy/token refusals by signed-in staff must
+    # remain in the HTTP audit log.
+    if (path == "/api/v1/agent/mcp" or path.startswith("/api/v1/agent/mcp/")) and status_code >= 400:
         return True
 
     # For GET requests, only log security-relevant paths
