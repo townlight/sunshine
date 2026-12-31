@@ -45,15 +45,15 @@ jobs:
       group: scott-desktop-cleanroom-${{ github.repository }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Python for direct-pip cleanroom
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
 
       - name: Set up Node for frontend cleanroom
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
 
@@ -129,12 +129,12 @@ jobs:
     if: github.event_name == 'push'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
       - name: Set up Python for release provenance preflight
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
 
@@ -144,7 +144,7 @@ jobs:
           python scripts/install-core-candidate.py
 
       - name: Checkout canonical Townlight Core provenance fixtures
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/core
           ref: 3021821bf9a92c790a399ad12aed821d65b09105
@@ -159,68 +159,68 @@ jobs:
     runs-on: ubuntu-latest
     needs: preflight
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 0
 
       - name: Check out pinned desktop integration runtime
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/townlight
           ref: 51b2e7af26e5e62eb598c1348a36b693a70a1a6f
           path: .ci-siblings/townlight
 
       - name: Check out pinned Planning P3/P4 integration source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/plan
           ref: 7de514f1afd720f93bd70a4866c3389ef621dc49
           path: .ci-siblings/plan
 
       - name: Check out pinned Meetings integration source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/meetings
           ref: e0577a165cc8f09a3597ec3ce54ecc23168f8d62
           path: .ci-siblings/meetings
 
       - name: Check out pinned Ordinances integration source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/ordinances
           ref: 22d00f560cc45088a5b24a3f997787ee9c7a5e31
           path: .ci-siblings/ordinances
 
       - name: Check out pinned Zoning integration source
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/zone
           ref: fb352955720db2e6e21caca816a8eb609a49f768
           path: .ci-siblings/zone
 
       - name: Check out pinned Core
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/core
-          ref: 4a4d64cf742eeeadfef06dc05e68e6758cc40278
+          ref: 90b54c3c56205173c70246b195e1f9bd1f5bd2a1
           path: .ci-siblings/core
 
       - name: Check out pinned Notice
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/notice
           ref: 4edf01296b0ad56a331e7fdd9b7c2d19c20b8e48
           path: .ci-siblings/notice
 
       - name: Check out pinned Access
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: townlight/access
           ref: f377a9a6e2a14d890333a20eab9277d644a9aaeb
           path: .ci-siblings/access
 
       - name: Set up Python for release verification
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
 
@@ -258,13 +258,13 @@ jobs:
     runs-on: windows-latest
     needs: [preflight, verify-release-linux]
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           fetch-depth: 1
           ref: ${{ github.ref }}
 
       - name: Set up Python for release provenance preflight
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
 
@@ -308,7 +308,7 @@ jobs:
         run: bash installer/windows/build-installer.sh
 
       - name: Sign installer (Azure Trusted Signing)
-        uses: azure/artifact-signing-action@v2
+        uses: azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82
         with:
           endpoint: https://wcus.codesigning.azure.net
           signing-account-name: scottconverse-signing
@@ -429,7 +429,7 @@ jobs:
             --output release-attestation.json
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@v4.1.4
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab
 
       - name: Sign release attestation
         shell: bash
@@ -450,7 +450,7 @@ jobs:
             --expected-tree "${{ steps.release_ref.outputs.target_tree }}"
 
       - name: Upload installer artifact
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
           name: windows-installer
           path: |
@@ -464,9 +464,9 @@ jobs:
     needs: [build-windows-installer]
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
         with:
           path: artifacts/
 
@@ -501,10 +501,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # actions/upload-artifact@v7 preserves paths relative to
+          # actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 preserves paths relative to
           # GITHUB_WORKSPACE, so an artifact uploaded from `build/` lands
           # back under `artifacts/windows-installer/build/` after
-          # actions/download-artifact@v8, not at the top of the artifact
+          # actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333, not at the top of the artifact
           # directory. Locate via `find` so this step is robust to either
           # layout and produces an actionable error if nothing matches.
           EXE=$(find artifacts -name 'Townlight Records-*-Setup.exe' -type f | head -1)
@@ -545,15 +545,15 @@ jobs:
       group: scott-desktop-cleanroom-${{ github.repository }}
       cancel-in-progress: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Set up Python for release-asset cleanroom
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
         with:
           python-version: "3.13"
 
       - name: Set up Node for frontend cleanroom
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
         with:
           node-version: "22"
 

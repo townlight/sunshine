@@ -10,9 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_UMBRELLA_ROOT = ROOT.parent / "townlight"
-EXPECTED_RECORDS_VERSION = "1.8.0.dev2"
-EXPECTED_MEETINGS_VERSION = "1.0.5"
-EXPECTED_TOWNLIGHT_CORE_RUNTIME = "1.3.0.dev5"
+EXPECTED_RECORDS_VERSION = "1.8.3"
+EXPECTED_MEETINGS_VERSION = "1.0.9"
+EXPECTED_TOWNLIGHT_CORE_RUNTIME = "1.3.0.dev4"
 
 
 @dataclass(frozen=True)

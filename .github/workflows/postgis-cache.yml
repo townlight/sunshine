@@ -15,12 +15,12 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           sparse-checkout: .github/scripts
       - name: Restore cached PostGIS bundle
         id: postgis-cache
-        uses: actions/cache/restore@v6
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
           key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
@@ -32,7 +32,7 @@ jobs:
         run: ./.github/scripts/prepare-windows-test-db.ps1 -PostgisBundleOnly
       - name: Save PostGIS bundle to the CI cache
         if: steps.postgis-cache.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v6
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         with:
           path: ${{ runner.temp }}\postgis-cache\postgis-bundle-pg17-3.6.2x64.zip
           key: postgis-bundle-pg17-3.6.2x64-7ba180ee2a352987
