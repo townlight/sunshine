@@ -172,7 +172,13 @@ async def test_zoning_native_postgres_import(native_api, monkeypatch):  # noqa: 
     code_resp = await api.post("/desktop/v1/code/imports", json=code_payload, headers=headers)
     assert code_resp.status_code == 200, code_resp.text
     code_receipt = code_resp.json()
-    assert code_receipt["status"] == "completed", code_receipt
+    assert code_receipt["status"] == "completed", (
+        f"failure={code_receipt.get('failure')!r} "
+        f"counts={code_receipt.get('counts')!r} "
+        f"dates=({_current_end!r}, {_future_start!r}) "
+        f"v0_start={code_payload['versions'][0].get('effective_start')!r} "
+        f"today={date.today().isoformat()!r}"
+    )
     assert code_receipt["actor"] == str(actor_id)
 
     zone_resp = await api.post("/desktop/v1/zoning/imports", json=zoning_payload, headers=headers)
@@ -376,7 +382,7 @@ def _z2_original(syncurl, qid, actor_id):
 class FutureDate(date):
     @classmethod
     def today(cls):
-        return date(2027, 1, 1)
+        return date.today() + timedelta(days=1)
 
 
 async def _check_z3(api, headers, actor_id, app, syncurl, qid):
