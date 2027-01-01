@@ -325,7 +325,7 @@ Use a job ID returned by that transcription service. This example does not creat
 
 Agent-Ready discovery and operator controls
 
-Townlight Records implements the ForkCommons Agent-Ready Standard v1.0. The signed Windows 1.13.0.3 MSI (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4) is Level 1: install-manifest.json describes the verified download, checksums, silent install, headless bootstrap, and /health. Unreleased master (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev6) adds Level 2 discovery and Level 3 operator-controlled delegated access.
+Townlight Records implements the ForkCommons Agent-Ready Standard v1.0. The signed Windows 1.13.0.3 MSI (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4) is Level 1: install-manifest.json describes the verified download, checksums, silent install, headless bootstrap, and /health. Unreleased master (Townlight Records 1.8.3 with Townlight Core 1.3.0.dev7) adds Level 2 discovery and Level 3 operator-controlled delegated access.
 
 - Discovery: GET /health, GET /robots.txt (Content-Signal matching policy), GET /llms.txt, GET /api/v1/public/openapi.json (public GET routes only), and GET /api/v1/public/portal-mode (the web frontend's GET /config/portal-mode stays outside agent policy so residents keep working when public agent access is off).
 - Defaults: public live-agent read access ON, AI training crawlers OFF, delegated operator agents OFF, public/MCP rate limit 60 requests per minute. Override with TOWNLIGHT_RECORDS_PUBLIC_AGENTS_ENABLED, TOWNLIGHT_RECORDS_AI_TRAINING_ALLOWED, TOWNLIGHT_RECORDS_DELEGATED_AGENTS_ENABLED, and TOWNLIGHT_RECORDS_AGENT_RATE_LIMIT_PER_MINUTE; invalid values fail closed, and once the Agent Access settings file exists its saved policy wins over environment variables.
@@ -540,7 +540,7 @@ In a new Windows virtual environment, replace the example wheel-directory path w
     python -m venv .venv
     .\.venv\Scripts\Activate.ps1
     $wheelDir = (Resolve-Path '<built-wheel-directory>').Path
-    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev6-py3-none-any.whl')
+    python -m pip install (Join-Path $wheelDir 'townlight_core-1.3.0.dev7-py3-none-any.whl')
     python -m pip install (Join-Path $wheelDir 'townlight_records-1.8.3-py3-none-any.whl')
     python -c "import townlight_records; from importlib.metadata import version; print(version('townlight-records'))"
 
