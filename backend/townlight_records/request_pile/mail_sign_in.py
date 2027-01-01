@@ -587,12 +587,16 @@ class SignInDesk:
             logger.warning("The mailbox sign-in stopped: %s", type(error).__name__)
             reason = "bad-answer"
         if reason:
-            sign_in.finish("failed", reason, message or text_for(reason, sign_in.box))
+            # Write the audit row before the failed state becomes visible so a reader
+            # that sees "failed" can rely on the audit entry already being committed.
+            sign_in.reason = reason
             await self._note_failure(sign_in)
+            sign_in.finish("failed", reason, message or text_for(reason, sign_in.box))
             return
         await asyncio.sleep(READY_SECONDS)
-        sign_in.finish("failed", "timed-out", NOT_FINISHED)
+        sign_in.reason = "timed-out"
         await self._note_failure(sign_in)
+        sign_in.finish("failed", "timed-out", NOT_FINISHED)
 
     async def _sign_in(self, sign_in: SignIn, listener: socket.socket) -> str:
         """Empty when the account is right, else the sentence about the wrong account."""

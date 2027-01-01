@@ -12,7 +12,7 @@
 - Reuse of released copies, server part. After a request is answered, a named person can say that anyone may have a released copy. Townlight then offers that copy for a new request that asks for the same, and a clerk attaches it with one press. Without that answer no copy is offered, and no older copy has one. A person approves and closes each request, as before. Migration `035_release_reuse`.
 
 ### Changed
-- Closed pre-existing repository debt: corrected the `AGENTS.md` distribution version to 1.8.3, aligned the starter-set integration checker and fixture with the umbrella `installer/modules.json` (`1.8.3`, `1.0.9`, Townlight Core `1.3.0.dev4`), normalized `root_path` and trailing newline paths in the human-only gate, pinned remaining GitHub Actions to commit SHAs, and rebuilt the Word and PDF manuals.
+- Closed pre-existing repository debt: corrected the `AGENTS.md` distribution version to 1.8.3, aligned the starter-set integration checker and fixture with the umbrella `installer/modules.json` (`1.8.3`, `1.0.9`, Townlight Core `1.3.0.dev4`), normalized `root_path` and trailing newline paths in the human-only gate, pinned remaining GitHub Actions to commit SHAs, wrote failed mailbox sign-in audit records before exposing the failed state (fixes a flaky test race), and rebuilt the Word and PDF manuals.
 - When a person withdraws a released copy, Townlight also takes the same file off every private page. A later change of that choice does not put it back.
 - The AI policy templates now match what the software does. Existing installations keep their old policy templates. An administrator must replace each one with the new text, and the city must correct any copy that it already published.
 
