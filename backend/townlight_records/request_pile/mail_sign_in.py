@@ -587,13 +587,21 @@ class SignInDesk:
             logger.warning("The mailbox sign-in stopped: %s", type(error).__name__)
             reason = "bad-answer"
         if reason:
-            # Write the audit row before the failed state becomes visible so a reader
+            # Revoke the grant and clear the one-time secrets first, so an expired or failed
+            # sign-in can never be used while the audit write below waits for the audit lock.
+            # Then write the audit row before the failed state becomes visible, so a reader
             # that sees "failed" can rely on the audit entry already being committed.
+            sign_in.grant = None
+            sign_in.message = NOT_FINISHED
             sign_in.reason = reason
             await self._note_failure(sign_in)
             sign_in.finish("failed", reason, message or text_for(reason, sign_in.box))
             return
         await asyncio.sleep(READY_SECONDS)
+        # The sign-in expired. Revoke the grant and clear the one-time secrets before the
+        # audit write, which can wait for the audit lock, so the token cannot be used in between.
+        sign_in.grant = None
+        sign_in.message = NOT_FINISHED
         sign_in.reason = "timed-out"
         await self._note_failure(sign_in)
         sign_in.finish("failed", "timed-out", NOT_FINISHED)
