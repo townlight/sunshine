@@ -3,7 +3,7 @@
 Townlight Records implements the [ForkCommons Agent-Ready Standard v1.0](https://github.com/forkcommons/.github/blob/main/docs/AGENT-READY-STANDARD.md).
 
 - **Tagged Windows release `townlight-windows-v1.13.0.3` (`1.13.0.3`):** Level 1. `install-manifest.json` describes the signed `Townlight-Windows-x64-1.13.0.3.msi`, its `SHA256SUMS-Windows-1.13.0.3.txt`, silent installation, headless bootstrap, and the `/health` probe. The Windows 1.13.0.3 MSI ships Townlight Records 1.8.3 with Townlight Core 1.3.0.dev4.
-- **Unreleased `master` (Townlight Records 1.8.3 + Townlight Core 1.3.0.dev5):** Level 3. Adds runtime discovery endpoints (`/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`), operator-managed public-agent policy and rate limits, scoped delegated Bearer tokens, the `POST /api/v1/agent/mcp` JSON-RPC endpoint, and the persisted agent audit log.
+- **Unreleased `master` (Townlight Records 1.8.3 + Townlight Core 1.3.0.dev6):** Level 3. Adds runtime discovery endpoints (`/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`), operator-managed public-agent policy and rate limits, scoped delegated Bearer tokens, the `POST /api/v1/agent/mcp` JSON-RPC endpoint, and the persisted agent audit log.
 
 > **Operator control surface status on unreleased `master`:** The Level 3 operator controls are exposed as authenticated administrator API routes (`/api/v1/agent/policy`, `/api/v1/agent/tokens`, `DELETE /api/v1/agent/tokens/{id}`, `/api/v1/agent/audit`) secured by the existing Townlight Records administrator session (`UserRole.ADMIN`). A dedicated Agent Access UI panel or CLI command is pending; the API routes are the complete control surface today.
 
@@ -55,7 +55,7 @@ The following routes are blocked for delegated `tl_agent_...` Bearer tokens with
 - Staff sign-in, user, role, department, service-account, and data-source administration (`/auth/*`, `/users/*`, `/admin/*`, `/audit/*`, `/service-accounts/*`)
 - Staff API documentation pages (`/openapi.json`, `/docs`, `/redoc`) are open to people without sign-in but are blocked for agent Bearer tokens.
 
-Discovery/health paths (`/health`, `/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`, `/api/v1/public/portal-mode`) remain reachable with an agent Bearer token; the MCP endpoint `/api/v1/agent/mcp` handles its own Bearer authentication. The web frontend boot route `/config/portal-mode` is not an agent discovery route and is blocked for agent Bearer tokens; residents' browsers do not send `tl_agent_...` tokens and continue to use it normally.
+Path checks strip a configured `root_path` prefix and trailing newline characters before matching, so mounted deployments and `%0A`-suffixed paths cannot bypass the public-agent policy, rate limit, or human-only gate. Discovery/health paths (`/health`, `/robots.txt`, `/llms.txt`, `/api/v1/public/openapi.json`, `/api/v1/public/portal-mode`) remain reachable with an agent Bearer token; the MCP endpoint `/api/v1/agent/mcp` handles its own Bearer authentication. The web frontend boot route `/config/portal-mode` is not an agent discovery route and is blocked for agent Bearer tokens; residents' browsers do not send `tl_agent_...` tokens and continue to use it normally.
 
 ## Verifying Locally
 

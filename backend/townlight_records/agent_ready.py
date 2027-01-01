@@ -18,6 +18,7 @@ from townlight_core.agent_ready import (
     load_policy_from_env,
     mount_agent_ready,
 )
+from townlight_core.agent_ready.openapi import strip_root_prefix
 
 from townlight_records.auth.dependencies import require_role
 from townlight_records.config import APP_VERSION, settings
@@ -124,7 +125,9 @@ def mount_records_agent_ready(
 
     @app.middleware("http")
     async def _human_only_gate(request: Request, call_next: Any) -> Any:
-        path = request.scope.get("path") or request.url.path
+        raw_path = request.scope.get("path") or request.url.path
+        root_path = request.scope.get("root_path") or ""
+        path = strip_root_prefix(raw_path, root_path)
         if not _is_human_only_exempt(path):
             try:
                 assert_human_only_route(request)

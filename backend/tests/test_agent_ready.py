@@ -721,3 +721,155 @@ def test_docker_compose_persists_agent_access_and_passes_policy():
         "TOWNLIGHT_RECORDS_FRONTEND_IP=172.29.0.10",
     ):
         assert env_name in env_example
+
+class _UvicornRootPath:
+    """Simulate uvicorn setting scope['path'] = root_path + request path."""
+
+    def __init__(self, target_app, root_path: str) -> None:
+        self.app = target_app
+        self.root_path = root_path
+
+    async def __call__(self, scope, receive, send) -> None:
+        if scope["type"] == "http":
+            scope = dict(scope)
+            scope["root_path"] = self.root_path
+            scope["path"] = self.root_path + scope["path"]
+        await self.app(scope, receive, send)
+
+
+def _async_client(target_app, ip: str, *, root_path: str = ""):
+    transport = ASGITransport(app=target_app, client=(ip, 50000), root_path=root_path)
+    return AsyncClient(transport=transport, base_url="http://test")
+
+
+@pytest.mark.asyncio
+async def test_trailing_newline_path_cannot_bypass_public_policy_or_rate_limit(
+    agent_app,
+    agent_client,
+):
+    app, _ = agent_app
+    client, _ = agent_client
+    off = await client.put("/api/v1/agent/policy", json={"public_agents_enabled": False})
+    assert off.status_code == 200
+
+    for path in (
+        "/api/v1/public/portal-mode%0A",
+        "/llms.txt%0A",
+        "/api/v1/public/openapi.json%0A",
+        "/health%0A",
+        "/robots.txt%0A",
+    ):
+        response = await client.get(path)
+        assert response.status_code == 403, path
+        assert response.json()["error"]["code"] == "public_agents_disabled"
+    assert (await client.get("/health")).status_code == 200
+
+    enabled = await client.put(
+        "/api/v1/agent/policy",
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+
+    async with _async_client(app, "198.51.100.42") as limited:
+        first = await limited.get("/api/v1/public/portal-mode%0A")
+        assert first.status_code in {200, 404}, first.text
+        second = await limited.get("/api/v1/public/portal-mode%0A")
+        assert second.status_code == 429, second.text
+        assert second.json()["error"]["code"] == "public_rate_limited"
+
+    async with _async_client(app, "198.51.100.43") as other:
+        first_page = await other.get("/api/v1/public/portal-mode%0A")
+        assert first_page.status_code in {200, 404}, first_page.text
+        second_page = await other.get("/api/v1/public/portal-mode%0A")
+        assert second_page.status_code == 429, second_page.text
+        assert second_page.json()["error"]["code"] == "public_rate_limited"
+
+
+@pytest.mark.asyncio
+async def test_trailing_slash_root_path_enforces_public_policy_rate_limit_and_mcp(
+    agent_app,
+    agent_client,
+):
+    app, _ = agent_app
+    client, _ = agent_client
+    created = await client.post(
+        "/api/v1/agent/tokens",
+        json={"name": "trailing-slash-root-agent", "scopes": ["read"]},
+    )
+    assert created.status_code == 201, created.text
+    token = created.json()["bearer_token"]
+    off = await client.put(
+        "/api/v1/agent/policy",
+        json={"delegated_agents_enabled": True, "public_agents_enabled": False},
+    )
+    assert off.status_code == 200
+
+    wrapped = _UvicornRootPath(app, "/records/")
+    async with _async_client(wrapped, "198.51.100.44") as prefixed:
+        for path in (
+            "/api/v1/public/portal-mode",
+            "/llms.txt",
+            "/api/v1/public/openapi.json",
+        ):
+            response = await prefixed.get(path)
+            assert response.status_code == 403, (path, response.text)
+            assert response.json()["error"]["code"] == "public_agents_disabled"
+        mcp = await prefixed.post(
+            "/api/v1/agent/mcp",
+            headers={"Authorization": f"Bearer {token}"},
+            json={"jsonrpc": "2.0", "id": 1, "method": "tools/list"},
+        )
+        assert mcp.status_code == 200, mcp.text
+        assert {tool["name"] for tool in mcp.json()["result"]["tools"]} == {
+            "records_health",
+            "records_portal_mode",
+        }
+
+    enabled = await client.put(
+        "/api/v1/agent/policy",
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+    async with _async_client(wrapped, "198.51.100.45") as limited:
+        first = await limited.get("/api/v1/public/portal-mode")
+        assert first.status_code in {200, 404}, first.text
+        second = await limited.get("/api/v1/public/portal-mode")
+        assert second.status_code == 429, second.text
+        assert second.json()["error"]["code"] == "public_rate_limited"
+
+
+@pytest.mark.asyncio
+async def test_odd_root_path_values_enforce_public_policy_and_rate_limit(
+    agent_app,
+    agent_client,
+):
+    app, _ = agent_app
+    client, _ = agent_client
+    off = await client.put("/api/v1/agent/policy", json={"public_agents_enabled": False})
+    assert off.status_code == 200
+
+    for index, root_path in enumerate(("records", "records/", "//records")):
+        wrapped = _UvicornRootPath(app, root_path)
+        async with _async_client(wrapped, f"198.51.100.{60 + index}") as prefixed:
+            for path in (
+                "/api/v1/public/portal-mode",
+                "/llms.txt",
+                "/api/v1/public/openapi.json",
+            ):
+                response = await prefixed.get(path)
+                assert response.status_code == 403, (root_path, path, response.text)
+                assert response.json()["error"]["code"] == "public_agents_disabled"
+
+    enabled = await client.put(
+        "/api/v1/agent/policy",
+        json={"public_agents_enabled": True, "rate_limit_per_minute": 1},
+    )
+    assert enabled.status_code == 200
+    for index, root_path in enumerate(("records", "records/", "//records")):
+        wrapped = _UvicornRootPath(app, root_path)
+        async with _async_client(wrapped, f"198.51.100.{70 + index}") as prefixed:
+            first = await prefixed.get("/api/v1/public/portal-mode")
+            assert first.status_code in {200, 404}, (root_path, first.text)
+            second = await prefixed.get("/api/v1/public/portal-mode")
+            assert second.status_code == 429, (root_path, second.text)
+            assert second.json()["error"]["code"] == "public_rate_limited"

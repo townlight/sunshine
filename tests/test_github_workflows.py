@@ -54,7 +54,7 @@ def test_release_workflow_signing_precedes_checksum_and_attestation() -> None:
 
     sign_index = next(
         i for i, step in enumerate(steps)
-        if step.get("uses") == "azure/artifact-signing-action@v2"
+        if step.get("uses") == "azure/artifact-signing-action@c7ab2a863ab5f9a846ddb8265964877ef296ee82"
     )
     sign_step = steps[sign_index]
     assert sign_step["with"]["endpoint"] == "https://wcus.codesigning.azure.net"
