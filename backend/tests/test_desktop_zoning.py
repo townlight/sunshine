@@ -46,7 +46,10 @@ def _relative_zoning_dates() -> tuple[str, str]:
     would leave today itself covered by neither window, which breaks every
     lookup that resolves the code as of today.
     """
-    today = date.today()
+    # Use datetime.now().date(), not date.today(): native_api patches stdlib
+    # time.time to 1000 until line 170 restores it, which makes date.today()
+    # return 1970-01-01 (before v0's 2026-01-01 effective_start).
+    today = datetime.now().date()
     return (
         today.isoformat(),
         (today + timedelta(days=1)).isoformat(),
@@ -382,7 +385,7 @@ def _z2_original(syncurl, qid, actor_id):
 class FutureDate(date):
     @classmethod
     def today(cls):
-        return date.today() + timedelta(days=1)
+        return datetime.now().date() + timedelta(days=1)
 
 
 async def _check_z3(api, headers, actor_id, app, syncurl, qid):
@@ -498,7 +501,7 @@ async def _z2_rule_cases(api, headers, base, q):
     assert j["answer"] == "20 feet", j
     _current_end, _future_start = _relative_zoning_dates()
     # as_of must be strictly after today or zoning_bridge answers "current".
-    assert _future_start > date.today().isoformat()
+    assert _future_start > datetime.now().date().isoformat()
     j = await post(
         "/desktop/v1/zoning/code-context",
         {"section_number": "6.12.040", "as_of": _future_start},
