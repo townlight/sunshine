@@ -29,7 +29,7 @@ def _sibling(name: str) -> Path:
 
 
 def _relative_zoning_dates() -> tuple[str, str]:
-    """Return (expired_effective_end, future_effective_start) relative to today.
+    """Return (current_effective_end, future_effective_start) relative to today.
 
     The zoning acceptance fixture used to pin absolute dates
     (2026-12-31 / 2027-01-01) and assert that a code-context lookup as of
@@ -38,10 +38,17 @@ def _relative_zoning_dates() -> tuple[str, str]:
     strictly after today, so those pinned dates rotted the moment the calendar
     caught up. Deriving both dates from date.today() keeps the fixture's
     intent intact on every run date.
+
+    SectionVersion.covers() is inclusive on both ends, so the current version
+    ends *on* today and the future version starts tomorrow. That keeps the two
+    windows contiguous and non-overlapping, exactly as the pinned 2026-12-31 /
+    2027-01-01 pair did. Ending the current version at today - 1 day instead
+    would leave today itself covered by neither window, which breaks every
+    lookup that resolves the code as of today.
     """
     today = date.today()
     return (
-        (today - timedelta(days=1)).isoformat(),
+        today.isoformat(),
         (today + timedelta(days=1)).isoformat(),
     )
 
@@ -117,8 +124,8 @@ async def test_zoning_native_postgres_import(native_api, monkeypatch):  # noqa: 
     code_payload["versions"][0]["body"] = (
         "In fictional R2 and HIST, ADUs are allowed. The front setback is 20 feet. Other uses require planner review."
     )
-    _expired_end, _future_start = _relative_zoning_dates()
-    code_payload["versions"][0]["effective_end"] = _expired_end
+    _current_end, _future_start = _relative_zoning_dates()
+    code_payload["versions"][0]["effective_end"] = _current_end
     future = dict(code_payload["versions"][0])
     future.update(
         version_id="z2-future",
@@ -165,7 +172,7 @@ async def test_zoning_native_postgres_import(native_api, monkeypatch):  # noqa: 
     code_resp = await api.post("/desktop/v1/code/imports", json=code_payload, headers=headers)
     assert code_resp.status_code == 200, code_resp.text
     code_receipt = code_resp.json()
-    assert code_receipt["status"] == "completed"
+    assert code_receipt["status"] == "completed", code_receipt
     assert code_receipt["actor"] == str(actor_id)
 
     zone_resp = await api.post("/desktop/v1/zoning/imports", json=zoning_payload, headers=headers)
@@ -483,7 +490,7 @@ async def _z2_rule_cases(api, headers, base, q):
     j = await post(Q, {**q, "kind": "dimension", "key": "front_setback"})
     assert j["status"] == "answered", j
     assert j["answer"] == "20 feet", j
-    _expired_end, _future_start = _relative_zoning_dates()
+    _current_end, _future_start = _relative_zoning_dates()
     # as_of must be strictly after today or zoning_bridge answers "current".
     assert _future_start > date.today().isoformat()
     j = await post(
