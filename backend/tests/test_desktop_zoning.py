@@ -6,7 +6,7 @@ import hashlib
 import hmac
 import json
 import os
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -25,6 +25,24 @@ def _sibling(name: str) -> Path:
         return Path(root) / ".ci-siblings" / name
     return next(
         parent / name for parent in Path(__file__).resolve().parents if (parent / name).is_dir()
+    )
+
+
+def _relative_zoning_dates() -> tuple[str, str]:
+    """Return (expired_effective_end, future_effective_start) relative to today.
+
+    The zoning acceptance fixture used to pin absolute dates
+    (2026-12-31 / 2027-01-01) and assert that a code-context lookup as of
+    2027-01-01 reported temporal_context == "future". townlight_runtime's
+    zoning_bridge classifies a lookup as "future" only when the as-of date is
+    strictly after today, so those pinned dates rotted the moment the calendar
+    caught up. Deriving both dates from date.today() keeps the fixture's
+    intent intact on every run date.
+    """
+    today = date.today()
+    return (
+        (today - timedelta(days=1)).isoformat(),
+        (today + timedelta(days=1)).isoformat(),
     )
 
 
@@ -99,12 +117,13 @@ async def test_zoning_native_postgres_import(native_api, monkeypatch):  # noqa: 
     code_payload["versions"][0]["body"] = (
         "In fictional R2 and HIST, ADUs are allowed. The front setback is 20 feet. Other uses require planner review."
     )
-    code_payload["versions"][0]["effective_end"] = "2026-12-31"
+    _expired_end, _future_start = _relative_zoning_dates()
+    code_payload["versions"][0]["effective_end"] = _expired_end
     future = dict(code_payload["versions"][0])
     future.update(
         version_id="z2-future",
         version_label="Future Zoning",
-        effective_start="2027-01-01",
+        effective_start=_future_start,
         effective_end=None,
         is_current=False,
         body="ADUs are conditional beginning 2027.",
@@ -464,8 +483,12 @@ async def _z2_rule_cases(api, headers, base, q):
     j = await post(Q, {**q, "kind": "dimension", "key": "front_setback"})
     assert j["status"] == "answered", j
     assert j["answer"] == "20 feet", j
+    _expired_end, _future_start = _relative_zoning_dates()
+    # as_of must be strictly after today or zoning_bridge answers "current".
+    assert _future_start > date.today().isoformat()
     j = await post(
-        "/desktop/v1/zoning/code-context", {"section_number": "6.12.040", "as_of": "2027-01-01"}
+        "/desktop/v1/zoning/code-context",
+        {"section_number": "6.12.040", "as_of": _future_start},
     )
     assert j["temporal_context"] == "future", j
     assert j["citation"]["citation"]["version_id"] == "z2-future", j
