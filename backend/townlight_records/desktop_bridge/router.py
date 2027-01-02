@@ -621,6 +621,7 @@ async def create_native_request(
         ),
         actor=actor, native_role=request.state.native_role,
         deadline_label=data.deadline, deadline_basis=data.deadlineBasis,
+        requester_contact=data.requesterContact,
     )
     await session.commit()
     return req

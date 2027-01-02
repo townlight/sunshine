@@ -298,6 +298,41 @@ async def parse_import(
     )
 
 
+async def _earlier_requests(session: AsyncSession, rows: list[ReadRow]) -> dict[int, str]:
+    """For a row that is an email about an earlier request: a note for the clerk.
+
+    It is only a note. Anybody can write a number in a subject, so a person decides.
+    """
+    wanted = sorted({value for row in rows for value in row.answers_to})
+    numbers = sorted({value for row in rows for value in row.numbers})
+    by_mail: dict[str, str] = {}
+    for start in range(0, len(wanted), 1000):
+        found = await session.execute(
+            select(RequestImportRow.message_id, RecordsRequest.public_tracking_number)
+            .join(RecordsRequest, RecordsRequest.id == RequestImportRow.request_id)
+            .where(RequestImportRow.message_id.in_(wanted[start:start + 1000])))
+        by_mail.update({mail: number for mail, number in found.all() if number})
+    known: set[str] = set()
+    for start in range(0, len(numbers), 1000):
+        known.update((await session.scalars(
+            select(RecordsRequest.public_tracking_number).where(
+                RecordsRequest.public_tracking_number.in_(numbers[start:start + 1000])))).all())
+    here = {row.message_id for row in rows if row.message_id}
+    notes = {}
+    for place, row in enumerate(rows):
+        number = next((by_mail[mail] for mail in reversed(row.answers_to) if mail in by_mail), None) \
+            or next((value for value in row.numbers if value in known), None)
+        if number:
+            about = f"request {number}"
+        elif any(mail in here and mail != row.message_id for mail in row.answers_to):
+            about = "another email in this list"
+        else:
+            continue
+        notes[place] = (f"This email seems to be about {about}. If it is not a new request, "
+                        "take the tick away, and add its words to that request.")
+    return notes
+
+
 async def save_preview(
     session: AsyncSession, parsed: ParsedImport, *, actor,
     source_kind: str = "files",
@@ -318,6 +353,7 @@ async def save_preview(
         (row.source_hash for row in all_rows),
         (row.message_id for row in all_rows if row.message_id),
     )
+    about = await _earlier_requests(session, all_rows)
     import_row = RequestImport(
         source_kind=source_kind if source_kind in ("files", "mailbox") else "files",
         source_name=parsed.source_name, state="preview", counts={},
@@ -368,6 +404,8 @@ async def save_preview(
             notice = _join_text(notice, "A NUL character was removed from the text.")
         if row.received_at is None and not row.problem and not notice:
             notice = "The received date could not be read. The import time will be used."
+        if position - 1 in about:
+            notice = _join_text(notice, about[position - 1])
         stored = RequestImportRow(
             import_id=import_row.id,
             position=position,

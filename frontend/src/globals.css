@@ -1,6 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&family=Source+Serif+4:wght@600;700&display=swap')
-layer(base);
-
 @import 'tailwindcss';
 
 @plugin 'tailwindcss-animate';
@@ -48,9 +45,9 @@ layer(base);
   --radius-sm: calc(var(--radius) - 4px);
 
   --font-sans:
-    Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
-  --font-serif: Source Serif 4, Georgia, serif;
-  --font-mono: JetBrains Mono, SFMono-Regular, Menlo, Consolas, monospace;
+    Inter Variable, Inter, -apple-system, BlinkMacSystemFont, Segoe UI, Roboto, sans-serif;
+  --font-serif: Source Serif 4 Variable, Source Serif 4, Georgia, serif;
+  --font-mono: JetBrains Mono Variable, JetBrains Mono, SFMono-Regular, Menlo, Consolas, monospace;
 
   --text-page-title: 2.25rem;
   --text-page-title--line-height: 1.2;
@@ -127,9 +124,9 @@ layer(base);
     --ink-3: #4b5a6d;
     --error: #9f2f2f;
     --success-token: #2f6f4f;
-    --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-    --font-serif: "Source Serif 4", Georgia, serif;
-    --font-mono: "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+    --font-sans: "Inter Variable", "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --font-serif: "Source Serif 4 Variable", "Source Serif 4", Georgia, serif;
+    --font-mono: "JetBrains Mono Variable", "JetBrains Mono", "SFMono-Regular", Menlo, Consolas, monospace;
     --background: var(--paper);
     --foreground: var(--ink-1);
     --card: var(--paper-2);

@@ -26,6 +26,18 @@
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
 
 ### Fixed
+- An approval ends when staff attach a new document or a new release copy. Before, the old approval stayed, although that person never saw the new paper. Attaching the same file again changes nothing.
+- A release package cannot hold an answer that nobody approved.
+- In the web version, a letter goes back to "draft" when its words change after the approval. Only approved words can be marked as sent, and a sent letter cannot change.
+- An email about an earlier request gets a note in the preview with the number of that request. Townlight reads `In-Reply-To`, `References` and a request number in the subject. A person decides.
+- Staff can save how to reach the requester when they type in a request (`requesterContact`).
+- One request text that Townlight cannot read no longer stops the piles or the local AI step. That request stays alone. A record text that cannot be read gives no links for its codes.
+- When a person turns the local AI off and on again, it starts within seconds. Before, it could wait a minute after a problem.
+- `LOCAL_AI_ENABLED=false` turns off the AI for letters, search answers and reviews.
+- The words "Newsletter", "Website" and similar no longer join requests about different subjects. The label of a line in a form, such as "Source:", does not join them either.
+- Piles are faster. Measured with 5,000 open requests on one computer: turning the local AI off took 4 seconds (before: 20), and adding 1,000 requests took 9 seconds (before: 37). The piles are the same as before.
+- The web pages no longer ask Google for fonts. The fonts come with the app.
+- The backend tests run the migrations once and copy the database for each test. Before, each test ran all of them.
 - The line "The requester sent a message after the letter was approved" was shown only for letters that say the town does not keep the records. Now it is shown for every approved letter.
 - When the local AI was turned off and on again during a question, the screen could show the step or the problem of the old work. Now the old work saves nothing more there.
 - A release package was built, and a request could close, although the file of a release copy was missing or changed. Townlight now checks the file and asks the clerk to attach the copy again.

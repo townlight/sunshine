@@ -5,7 +5,7 @@ import json
 import re
 import unicodedata
 from dataclasses import dataclass
-from functools import cache
+from functools import cache, lru_cache
 from pathlib import Path
 
 _WORDS_DIR = Path(__file__).with_name("words")
@@ -32,8 +32,19 @@ def base_char(ch: str) -> str:
     return low
 
 
+class _BaseChars(dict):
+    """Each letter is looked up once. Each request is read many times, and a pile has thousands."""
+
+    def __missing__(self, code: int) -> str:
+        found = self[code] = base_char(chr(code))
+        return found
+
+
+_BASE_CHARS = _BaseChars()
+
+
 def norm_text(text: str) -> str:
-    return "".join(base_char(c) for c in text)
+    return text.translate(_BASE_CHARS)
 
 
 _TOKEN_RE = re.compile(r"[a-z0-9]+")
@@ -322,6 +333,8 @@ def _merge(spans: list[tuple[int, int]]) -> list[tuple[int, int]]:
     return merged
 
 
+# One reading asks for the same text more than ten times.
+@lru_cache(maxsize=64)
 def prepare(text: str) -> Prepared:
     """Return tokens from the request text with headers, signatures and watermarks cut."""
     text = text or ""

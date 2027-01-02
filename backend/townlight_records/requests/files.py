@@ -125,6 +125,7 @@ async def attach_document(session, req, actor, data, profile_root):
                                    position=await workflow.next_position(session, RequestFileEvidence, req.id)))
     if data.citation:
         await workflow.add_note(session, req, actor, "citation", data.citation)
+    again = workflow.approval_ends(req)
     await workflow.record_progress(
         session, req, actor, action="add-records-document", status="document attached",
         canonical_status=RequestStatus.IN_REVIEW, timeline_action="document attached",
@@ -133,7 +134,7 @@ async def attach_document(session, req, actor, data, profile_root):
         public_summary="Potentially responsive records were added for staff review.",
         audit_note=f"Attached records document {data.title}; sha256 {data.file.sha256}; {data.file.size_bytes} bytes.",
     )
-    return f"Records document evidence saved into local profile: {path}."
+    return f"Records document evidence saved into local profile: {path}.{again}"
 
 
 async def attach_release_copy(session, req, actor, attachment_id: uuid.UUID, data, profile_root):
@@ -157,6 +158,7 @@ async def attach_release_copy(session, req, actor, attachment_id: uuid.UUID, dat
         added_by=data.added_by or "records staff", actor_id=actor.user.id,
         position=await workflow.next_position(session, RequestReleaseCopy, req.id),
     ))
+    again = workflow.approval_ends(req)
     await workflow.record_progress(
         session, req, actor, action="add-records-release-copy", status="release copy attached",
         canonical_status=RequestStatus.IN_REVIEW, timeline_action="release copy attached",
@@ -165,4 +167,4 @@ async def attach_release_copy(session, req, actor, attachment_id: uuid.UUID, dat
         public_summary="A release-ready or redacted copy was prepared for this request.",
         audit_note=f"Attached {data.status} for {evidence.title}; sha256 {data.file.sha256}; {data.file.size_bytes} bytes; by {data.added_by or 'records staff'}. {data.note}",
     )
-    return f"Records {data.status} evidence saved into local profile: {path}."
+    return f"Records {data.status} evidence saved into local profile: {path}.{again}"

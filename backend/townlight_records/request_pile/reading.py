@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date
+from functools import lru_cache
 
 from .entities import (
     Found,
@@ -74,6 +75,8 @@ def _name_phrase(tokens: list[tuple[str, int, int]], original: str, run: list[in
         meaningful.pop()
     if not meaningful or any(idx in blocked for idx in meaningful):
         return None
+    if len(meaningful) == 1 and original.startswith(":", tokens[meaningful[0]][2]):
+        return None  # "Source: ..." is the label of a line in a form, not a name.
     parts = [tokens[idx][0] for idx in meaningful]
     if not any(len(part) >= 2 and part not in known_vocab() for part in parts):
         return None
@@ -82,8 +85,12 @@ def _name_phrase(tokens: list[tuple[str, int, int]], original: str, run: list[in
     return Found(value, words), tuple(parts)
 
 
-def _seq_index(sequences: dict[tuple[str, ...], str]) -> dict[str, list[tuple[str, ...]]]:
-    index: dict[str, list[tuple[str, ...]]] = {}
+class SequenceIndex(dict[str, list[tuple[str, ...]]]):
+    """The learned names or projects by their first word. One index serves a whole pile."""
+
+
+def _seq_index(sequences: dict[tuple[str, ...], str]) -> SequenceIndex:
+    index = SequenceIndex()
     for seq in sequences:
         if seq:
             index.setdefault(seq[0], []).append(seq)
@@ -174,7 +181,7 @@ def _parse(
     for mapping, kind in ((learned_names, "name"), (learned_projects, "project")):
         if not mapping:
             continue
-        index = _seq_index(mapping)
+        index = mapping if isinstance(mapping, SequenceIndex) else _seq_index(mapping)
         block = name_blocked if kind == "name" else project_match_blocked
         i = 0
         while i < len(tokens):
@@ -245,9 +252,16 @@ def _parse(
     )
 
 
+# Each change of a pile reads every open request again, and one reading needs each text four
+# times. An Ask cannot change, so it can be kept.
+@lru_cache(maxsize=20_000)
+def _read_alone(text: str, received_on: date | None) -> Ask:
+    return _parse(RequestText("", text, received_on))
+
+
 def read_ask(item: RequestText) -> Ask:
     """Read the record kinds, named things and period in one request."""
-    return _parse(item)
+    return _read_alone(item.text or "", item.received_on)
 
 
 def read_ask_with_names(
@@ -257,18 +271,24 @@ def read_ask_with_names(
     town_tokens: frozenset[str] = frozenset(),
 ) -> Ask:
     """Read one request using names learned from the whole set."""
-    return _parse(item, learned_names, learned_projects, town_tokens)
+    text = item.text or ""
+    words = {word for word, _start, _end in prepare(text).tokens}
+    names, projects = (mapping if isinstance(mapping, SequenceIndex) else _seq_index(mapping or {})
+                       for mapping in (learned_names, learned_projects))
+    if (words.isdisjoint(names) and words.isdisjoint(projects)
+            and words & town_tokens <= town_name_tokens(text)):
+        return read_ask(item)  # It uses none of these words, so they change nothing.
+    return _parse(item, names, projects, town_tokens)
 
 
-def learn_vocabulary(items) -> tuple[dict[tuple[str, ...], str], dict[tuple[str, ...], str],
-                                     frozenset[str]]:
+def learn_vocabulary(items) -> tuple[SequenceIndex, SequenceIndex, frozenset[str]]:
     """Collect capitalized names, projects and the town's own name from a set of requests."""
     names: dict[tuple[str, ...], str] = {}
     projects: dict[tuple[str, ...], str] = {}
     town: set[str] = set()
     for item in items:
         town.update(town_name_tokens(item.text or ""))
-        ask = _parse(item)
+        ask = read_ask(item)
         for found in ask.people:
             seq = _name_tokens_from_words(found.value)
             if seq:
@@ -277,4 +297,4 @@ def learn_vocabulary(items) -> tuple[dict[tuple[str, ...], str], dict[tuple[str,
             seq = _name_tokens_from_words(found.value)
             if seq:
                 projects[seq] = project_key(found.value)
-    return names, projects, frozenset(town)
+    return _seq_index(names), _seq_index(projects), frozenset(town)

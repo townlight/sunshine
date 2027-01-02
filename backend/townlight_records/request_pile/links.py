@@ -6,6 +6,7 @@ If the address has more codes of the same kind, the day of the event must match 
 """
 from __future__ import annotations
 
+import logging
 import re
 from collections import Counter, defaultdict
 from collections.abc import Iterable, Sequence
@@ -16,6 +17,8 @@ from .entities import CASE_CODE_RE, extract_addresses, id_parts
 from .period_forms import single_days
 from .reading import RequestText, read_ask
 from .textbase import tokenize
+
+logger = logging.getLogger(__name__)
 
 NEAR = 220
 AGREE = 0.8
@@ -86,6 +89,19 @@ def _window(text: str, place: int, rivals: Sequence[int]) -> str:
     return text[start:end]
 
 
+def _near_code(text: str, code: str, places: dict[str, list[int]]) -> tuple[set[str], set[date]]:
+    """The addresses and the days that stand near one code."""
+    rivals = [spot for other, more in places.items()
+              if other != code and code_kind(other) == code_kind(code) for spot in more]
+    near: set[str] = set()
+    seen: set[date] = set()
+    for spot in places[code][:MOST_SPOTS]:
+        window = _window(text, spot, rivals)
+        near |= _addresses(window)
+        seen |= single_days(window)
+    return near, seen
+
+
 def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> tuple[Link, ...]:
     """Links for the wanted codes, from (record name, text) pairs. Order does not matter.
 
@@ -97,18 +113,20 @@ def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> 
     unnamed: dict[str, set[str]] = defaultdict(set)
     at_address: dict[tuple[str, str], set[str]] = defaultdict(set)
     kinds = {code_kind(code) for code in wanted}
+    blocked: set[str] = set()
     for name, text in records:
         places = _codes(text, kinds)
-        for code, spots in places.items():
+        try:
+            found = {code: _near_code(text, code, places) for code in places}
+        except Exception as error:  # noqa: BLE001
+            # A text that cannot be read could speak against a link. So its codes get none.
+            # The words of an error can hold record text, so only its kind is logged.
+            logger.warning("A record text could not be read for links (%s)", type(error).__name__)
+            blocked |= places.keys()
+            continue
+        for code in places:
             kind = code_kind(code)
-            rivals = [spot for other, more in places.items()
-                      if other != code and code_kind(other) == kind for spot in more]
-            near: set[str] = set()
-            seen: set[date] = set()
-            for spot in spots[:MOST_SPOTS]:
-                window = _window(text, spot, rivals)
-                near |= _addresses(window)
-                seen |= single_days(window)
+            near, seen = found[code]
             for address in near:
                 at_address[address, kind].add(code)
             if name is None:
@@ -125,10 +143,10 @@ def learn_links(records: Iterable[tuple[str | None, str]], wanted: set[str]) -> 
         if top >= AGREE * sum(count.values()) and unnamed[code] <= {address}:
             best[code] = address
     links = []
-    for code in sorted(wanted & best.keys()):
+    for code in sorted((wanted & best.keys()) - blocked):
         address = best[code]
         links.append(Link(
             code=code, address=address, source=source[code, address],
-            days=frozenset(days[code]), alone=at_address[address, code_kind(code)] == {code},
+            days=frozenset(days[code]), alone=not blocked and at_address[address, code_kind(code)] == {code},
         ))
     return tuple(links)

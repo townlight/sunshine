@@ -1,5 +1,6 @@
 import asyncio
 import os
+import re
 import sys
 import uuid
 from collections.abc import AsyncGenerator
@@ -52,7 +53,12 @@ if DESKTOP_RUNTIME_ROOT is not None:
 
 # Build test database URL — replace only the database name (last segment)
 _base = settings.database_url.rsplit("/", 1)[0]
-TEST_DATABASE_URL = f"{_base}/townlight_records_test"
+# Another name lets two test runs use one PostgreSQL at the same time.
+TEST_DATABASE = os.environ.get("TOWNLIGHT_RECORDS_TEST_DATABASE", "townlight_records_test")
+if not re.fullmatch(r"[a-z0-9_]{1,40}test[a-z0-9_]{0,12}", TEST_DATABASE):
+    # The fixture below deletes this database.
+    raise RuntimeError("TOWNLIGHT_RECORDS_TEST_DATABASE must be a plain name with the word test.")
+TEST_DATABASE_URL = f"{_base}/{TEST_DATABASE}"
 
 # Sync URL for schema setup/teardown (avoids async concurrency issues)
 _sync_url = TEST_DATABASE_URL.replace("postgresql+asyncpg", "postgresql+psycopg2")
@@ -113,23 +119,8 @@ def get_test_session():
     return _test_session_maker()
 
 
-@pytest.fixture
-def setup_db():
-    """Drop and recreate townlight_records_test, install vector, run migrations, seed admin.
-
-    Drops and recreates the entire test database each time so the vector extension
-    and all catalog state are always clean. DROP SCHEMA CASCADE orphans the
-    pg_extension namespace OID, making subsequent CREATE EXTENSION a no-op while
-    the actual type is gone — full DB recreation is the only reliable fix.
-    Uses a subprocess for alembic so asyncio.run() gets a fresh event loop and
-    DATABASE_URL resolves to the test DB without touching the live DB.
-    """
-    import subprocess
-    import sys
-    from pathlib import Path
-
-    backend_dir = str(Path(__file__).parent.parent)
-
+def _recreate(name: str, template: str = "") -> None:
+    """Drop one test database and make it again, empty or as a copy of another one."""
     # Use the maintenance database even when CI config points at the test database.
     # A connection cannot drop its own database.
     maintenance_url = sa.engine.make_url(_sync_url).set(database="postgres")
@@ -138,11 +129,31 @@ def setup_db():
         # WITH (FORCE) atomically terminates all connections before dropping —
         # avoids the race condition between pg_terminate_backend and DROP DATABASE
         # (requires PostgreSQL 13+; the project targets PostgreSQL 17).
-        conn.execute(sa.text("DROP DATABASE IF EXISTS townlight_records_test WITH (FORCE)"))
-        conn.execute(sa.text("CREATE DATABASE townlight_records_test"))
+        conn.execute(sa.text(f'DROP DATABASE IF EXISTS "{name}" WITH (FORCE)'))
+        conn.execute(sa.text(
+            f'CREATE DATABASE "{name}"' + (f' TEMPLATE "{template}"' if template else "")))
     main_engine.dispose()
 
-    sync_engine = create_engine(_sync_url, echo=False)
+
+@pytest.fixture(scope="session")
+def migrated_db():
+    """Run all migrations once, in a database that every test copies. Gives its name.
+
+    Each test ran them before, about five seconds each. A new database has a clean vector
+    extension. DROP SCHEMA CASCADE orphans the pg_extension namespace OID, making subsequent
+    CREATE EXTENSION a no-op while the actual type is gone.
+    Uses a subprocess for alembic so asyncio.run() gets a fresh event loop and
+    DATABASE_URL resolves to the test DB without touching the live DB.
+    """
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    backend_dir = str(Path(__file__).parent.parent)
+    name = f"{TEST_DATABASE}_migrated"
+    url = f"{_base}/{name}"
+    _recreate(name)
+    sync_engine = create_engine(url.replace("postgresql+asyncpg", "postgresql+psycopg2"), echo=False)
     with sync_engine.connect().execution_options(isolation_level="AUTOCOMMIT") as conn:
         conn.execute(sa.text("CREATE EXTENSION IF NOT EXISTS vector"))
 
@@ -151,7 +162,7 @@ def setup_db():
     result = subprocess.run(
         [sys.executable, "-m", "alembic", "upgrade", "head"],
         cwd=backend_dir,
-        env={**os.environ, "DATABASE_URL": TEST_DATABASE_URL},
+        env={**os.environ, "DATABASE_URL": url},
         capture_output=True,
         text=True,
     check=False, )
@@ -173,11 +184,15 @@ def setup_db():
             ON CONFLICT DO NOTHING
         """))
         conn.commit()
-
-    yield
-
-    # Teardown: close the sync engine; next test's setup_db will drop/recreate the DB.
+    # PostgreSQL cannot copy a database that has an open connection.
     sync_engine.dispose()
+    return name
+
+
+@pytest.fixture
+def setup_db(migrated_db):
+    """A new test database with all migrations, the vector extension and one admin."""
+    _recreate(TEST_DATABASE, migrated_db)
 
 
 async def override_get_session() -> AsyncGenerator[AsyncSession, None]:

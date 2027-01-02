@@ -51,6 +51,10 @@ def _get_provider() -> OllamaProvider:
     return _provider
 
 
+class AITurnedOff(RuntimeError):
+    """The town turned the AI off with LOCAL_AI_ENABLED=false."""
+
+
 async def generate(
     *,
     system_prompt: str,
@@ -77,7 +81,10 @@ async def generate(
 
     Raises:
         RuntimeError: If the underlying provider call fails.
+        AITurnedOff: If the town turned the AI off. Nothing is sent to the model.
     """
+    if not settings.local_ai_enabled:
+        raise AITurnedOff("The AI is turned off.")
     resolved_model = model or settings.chat_model
 
     max_ctx = await get_active_model_context_window()
@@ -126,4 +133,4 @@ async def generate(
     return result
 
 
-__all__ = ["generate"]
+__all__ = ["AITurnedOff", "generate"]

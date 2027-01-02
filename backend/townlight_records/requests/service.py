@@ -76,7 +76,7 @@ async def create_records_request(
 
 async def create_native_records_request(
     session: AsyncSession, data: RequestIntake, *, actor: User,
-    native_role: str, deadline_label: str, deadline_basis: str,
+    native_role: str, deadline_label: str, deadline_basis: str, requester_contact: str = "",
 ) -> RecordsRequest:
     """Preserve accepted native intake evidence using the same Records row."""
     req = await create_records_request(
@@ -89,6 +89,7 @@ async def create_native_records_request(
     req.desktop_id = f"records-{req.id}"
     req.public_tracking_number = tracking
     req.submitted_via = "Staff intake"
+    req.requester_contact = requester_contact
     req.deadline_label = deadline_label
     req.deadline_basis = deadline_basis or "Staff-entered deadline at intake."
     req.deadline_reviewed_at = now

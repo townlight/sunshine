@@ -12,6 +12,8 @@ class StaffRecordsIntake(BaseModel):
 
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     requester: str = Field(min_length=1)
+    # An older desktop app does not send it.
+    requesterContact: str = Field(default="", max_length=500)
     summary: str = Field(min_length=1)
     deadline: str
     deadlineBasis: str = ""

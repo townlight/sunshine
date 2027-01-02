@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import calendar
+import logging
 from collections import defaultdict
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -34,6 +35,8 @@ from .period_forms import month_gaps, single_days
 from .reading import Ask, RequestText, learn_vocabulary, read_ask_with_names
 from .spelling import repair_texts
 from .textbase import load_json, phrase_tokens
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -509,6 +512,30 @@ class Reading:
 def _read(items: Sequence[RequestText],
           links: Sequence[Link] = ()) -> tuple[list[_Item], list[Thing]]:
     ordered = _in_order(items)
+    try:
+        return _read_all(ordered, links)
+    except Exception as error:
+        # One text that cannot be read must not stop the piles of all the others. It counts as
+        # a request without words, so it stays alone. The words of an error can hold request
+        # text, so only its kind is logged.
+        clear = [item if _can_read(item) else replace(item, text="") for item in ordered]
+        bad = sum(new is not old for new, old in zip(clear, ordered, strict=True))
+        logger.warning("%d request texts could not be read (%s)", bad, type(error).__name__)
+        if not bad:
+            raise
+        return _read_all(clear, links)
+
+
+def _can_read(item: RequestText) -> bool:
+    try:
+        _read_all([item], ())
+    except Exception:  # noqa: BLE001
+        return False
+    return True
+
+
+def _read_all(ordered: Sequence[RequestText],
+              links: Sequence[Link]) -> tuple[list[_Item], list[Thing]]:
     fixed = repair_texts([item.text or "" for item in ordered])
     ordered = [replace(item, text=text) for item, text in zip(ordered, fixed, strict=True)]
     parsed = _build_items(ordered)

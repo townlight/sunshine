@@ -4,6 +4,7 @@ from datetime import date
 
 import pytest
 
+from townlight_records.request_pile import reading
 from townlight_records.request_pile.grouping import read_requests, suggest_piles
 from townlight_records.request_pile.reading import RequestText
 
@@ -61,3 +62,21 @@ def test_copied_letters_about_two_trucks_stay_apart():
     other = suggest_piles(_items(letter, letter.replace("truck 12", "truck 14")), ())
     assert [pile.relation for pile in same] == ["same_request"]
     assert not [pile for pile in other if pile.relation == "same_request"]
+
+
+def test_a_kept_reading_is_the_same_as_a_new_one():
+    """A request that uses no learned word is not read twice. The answer must not change."""
+    texts = [
+        "Please send the emails between Marla Quist and the Harrow Pier project.",
+        "please send what marla quist wrote about the harrow pier project",
+        "Please send the noise complaints for 14 Oak Street from May 2027.",
+        "Town of Merrowby: the Merrowby salary list for 2026.",
+        "I want the merrowby dog license list. Thanks, Orrin Pell",
+        "I want the dog license list.", "", "the quist contract",
+    ]
+    items = _items(*texts)
+    names, projects, town = reading.learn_vocabulary(items)
+    assert names and town
+    kept = [reading.read_ask_with_names(item, names, projects, town) for item in items]
+    assert kept == [reading._parse(item, names, projects, town) for item in items]
+    assert kept[2] is reading.read_ask(items[2]) and kept[1] != reading.read_ask(items[1])

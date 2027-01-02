@@ -328,6 +328,9 @@ async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixt
         problems = await package_problems(session, req, view, profile_root)
         if problems:
             raise ValueError(problems[0])
+        if (req.response_draft or "").strip():
+            # The package holds the words of the answer. Nobody may send words that are a draft.
+            require_current_approval(req)
     content = render(out, kind)
     if demo_fixture is not None:
         content = ("## Demo Fixture Identity\n"

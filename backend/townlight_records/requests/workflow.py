@@ -46,6 +46,14 @@ def replace_response_text(req: RecordsRequest, text: str):
     req.response_draft = text
 
 
+def approval_ends(req: RecordsRequest) -> str:
+    """The papers of the request changed, so an approval from before does not cover them."""
+    if req.approved_at is None:
+        return ""
+    req.approved_at = req.approved_response_sha256 = None
+    return " Approve the answer again, because the documents changed after the approval."
+
+
 def stamp_response_approval(req: RecordsRequest, when: datetime):
     # Eligibility and authorization remain at each existing product boundary.
     req.approved_at = when

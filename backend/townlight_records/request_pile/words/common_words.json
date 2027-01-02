@@ -57,6 +57,8 @@
     "copia", "copias", "informacion", "todo", "datos"
   ],
   "capitalized_noise_words": [
+    "newsletter", "newsletters", "website", "webpage", "homepage", "bulletin", "flyer", "flier",
+    "facebook", "instagram", "twitter", "nextdoor", "youtube",
     "please", "send", "request", "requesting", "can", "could", "would", "will", "may", "might",
     "should", "i", "we", "the", "a", "an", "this", "that", "these", "those", "all", "any", "under",
     "in", "on", "for", "from", "to", "of", "and", "my", "our", "your", "their", "hello", "hi",

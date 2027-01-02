@@ -61,6 +61,9 @@ class ReadRow:
     received_text: str | None = None
     request_text: str = ""
     message_id: str | None = None
+    # The emails that this one answers, and the request numbers in its subject.
+    answers_to: list[str] = field(default_factory=list)
+    numbers: list[str] = field(default_factory=list)
     attachment_names: list[str] = field(default_factory=list)
     source_hash: str = ""
     problem: str | None = None
@@ -346,6 +349,11 @@ def _read_eml(name: str, data: bytes, timezone: str) -> FileReading:
         position=1, sender_name=_clean_text(sender_name), sender_email=_clean_text(sender_email),
         received_at=received_at, received_text=received_text or None, request_text=body,
         message_id=message_id, received_source=received_source,
+        answers_to=re.findall(r"<[^<>\s]{1,900}>", " ".join(
+            str(value) for name in ("In-Reply-To", "References")
+            for value in message.get_all(name) or []))[-50:],
+        numbers=[number.upper() for number in re.findall(
+            r"(?i)\bREQ-\d{4,9}\b", str(message.get("Subject", "") or ""))][:5],
         attachment_names=attachment_names,
     )
     if real_attachments:

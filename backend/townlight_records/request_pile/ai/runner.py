@@ -168,7 +168,19 @@ class Runner:
                 with contextlib.suppress(Exception):
                     await self._show(phase="problem", problem=WENT_WRONG)
                 wait = AFTER_PROBLEM
-            await self._sleep(wait)
+            await self._rest(wait)
+
+    async def _rest(self, wait: float) -> None:
+        """Wait, but not after somebody turned the step off and on again."""
+        until = time.monotonic() + wait
+        await self._sleep(min(wait, IDLE))
+        while time.monotonic() < until:
+            with contextlib.suppress(Exception):
+                async with self._sessions() as session:
+                    state = await store.read_state(session)
+                if state is None or not self._still_mine(state):
+                    return
+            await self._sleep(min(IDLE, max(0.0, until - time.monotonic())))
 
     async def once(self) -> float:
         """One look. Gives the seconds until the next look."""

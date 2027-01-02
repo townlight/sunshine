@@ -23,12 +23,13 @@ def staged_file(app, name, contents):
 
 
 @pytest.mark.asyncio
-async def test_files_preserve_original_and_release_history_without_revoking_response(native_api):
+async def test_files_preserve_original_and_release_history_and_end_the_approval(native_api):
     api, proof, actor_id, app = native_api
     request_id = await intake(api, proof)
     headers = {"X-Townlight-Session": proof}
     await operation(api, proof, request_id, "draft-records-response", {"responseDraft": "Approved text", "citation": "SYNTHETIC"})
     approved = await operation(api, proof, request_id, "approve-records-response")
+    assert approved["request"]["approved_at_unix_seconds"] is not None
     receipt = staged_file(app, "original.txt", b"Synthetic original with private detail")
     data = {"title": "Synthetic original", "citation": "FILE-1", "file": receipt}
     url = f"/desktop/v1/requests/{request_id}/documents"
@@ -37,12 +38,17 @@ async def test_files_preserve_original_and_release_history_without_revoking_resp
     attached = await api.post(url, json=data, headers=headers)
     assert attached.status_code == 200, attached.text
     view = attached.json()["request"]
-    assert view["approved_at_unix_seconds"] == approved["request"]["approved_at_unix_seconds"]
+    assert view["approved_at_unix_seconds"] is None  # The person did not see this document.
+    assert "Approve the answer again" in attached.json()["message"]
+    assert view["response_draft"] == "Approved text"
     assert len(view["documents"]) == 1
     attachment = view["documents"][0]
     assert attachment["sha256"] == receipt["sha256"]
+    await operation(api, proof, request_id, "approve-records-response")
     duplicate = await api.post(url, json=data, headers=headers)
     assert duplicate.status_code == 200, duplicate.text
+    # The same document again changes nothing, so the approval stays.
+    assert duplicate.json()["request"]["approved_at_unix_seconds"] is not None
     assert len(duplicate.json()["request"]["documents"]) == 1
     release_url = f"{url}/{attachment['attachment_id']}/release-copy"
     for index in (1, 2):
@@ -51,10 +57,11 @@ async def test_files_preserve_original_and_release_history_without_revoking_resp
             "status": "redacted copy", "note": "Human reviewed", "added_by": "Review label", "file": release,
         })
         assert response.status_code == 200, response.text
+        assert ("Approve the answer again" in response.json()["message"]) is (index == 1)
     view = response.json()["request"]
     assert view["documents"][0]["release_sha256"] == release["sha256"]
     assert view["documents"][0]["sha256"] == receipt["sha256"]
-    assert view["approved_at_unix_seconds"] == approved["request"]["approved_at_unix_seconds"]
+    assert view["approved_at_unix_seconds"] is None
     async with session_factory() as session:
         assert await session.scalar(select(func.count()).select_from(RequestFileEvidence)) == 1
         assert await session.scalar(select(func.count()).select_from(RequestReleaseCopy)) == 2

@@ -318,10 +318,20 @@ def test_a_strange_letter_in_a_month_does_not_stop_the_import():
     assert suggest_piles(_items(text, "Please send the police log for May 2026.")) == []
 
 
+@pytest.mark.parametrize("frame", [
+    "Newsletter: please send {}.", "I saw this in the Newsletter. Please send {}.",
+    "Source: Newsletter\nRequest: {}", "Source: Website\nRequest: {}", "From your Facebook: {}",
+])
+def test_where_a_person_read_about_it_does_not_join_two_subjects(frame):
+    asks = ("the contract for the new playground", "the noise complaints about the quarry",
+            "the salary list of the fire department")
+    assert suggest_piles(_items(*(frame.format(ask) for ask in asks))) == []
+
+
 @pytest.mark.parametrize("text", [
     "March of this year" + " " * 20_000, "may" + " " * 20_000, "may, " * 4_000,
     "we spoke " * 4_000, "may 1" + " " * 20_000 + "x", "permit" + " " * 20_000, "a" * 20_000,
-])
+], ids=range(7))  # Windows cannot hold a name of a test that is this long.
 def test_hostile_text_is_read_quickly(text):
     started = time.perf_counter()
     suggest_piles(_items(text, text))

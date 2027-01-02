@@ -34,6 +34,9 @@ class Settings(BaseSettings):
     first_admin_password: str = "CHANGE-ME"
     first_admin_password_file: str = "/run/secrets/first_admin_password"
     ollama_base_url: str = "http://ollama:11434"
+    # False turns off the AI that writes letters, search answers and reviews. Letters then come
+    # from the template. The AI of the request pile has its own switch on the screen.
+    local_ai_enabled: bool = True
     redis_url: str = "redis://redis:6379/0"
     audit_retention_days: int = 1095
     cors_origins: list[str] = ["http://localhost:8080"]

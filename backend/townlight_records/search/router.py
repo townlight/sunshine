@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from townlight_records.audit.logger import write_audit_log
 from townlight_records.auth.dependencies import require_department_filter, require_role
+from townlight_records.config import settings
 from townlight_records.database import get_async_session
 from townlight_records.models.departments import Department
 from townlight_records.models.document import DataSource, Document
@@ -64,7 +65,9 @@ async def execute_search(
     # Optionally synthesize answer
     synthesized = None
     ai_generated = False
-    if req.synthesize and hits:
+    if req.synthesize and hits and not settings.local_ai_enabled:
+        synthesized = "The AI is turned off. Review the document excerpts below."
+    elif req.synthesize and hits:
         try:
             synthesized = await synthesize_answer(req.query, hits)
             ai_generated = True

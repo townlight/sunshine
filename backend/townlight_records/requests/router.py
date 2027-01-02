@@ -1161,7 +1161,9 @@ async def _try_llm_generation(
     req: "RecordsRequest",
     docs: list[tuple["RequestDocument", "Document"]],
 ) -> str | None:
-    """Attempt to generate a letter via Ollama. Returns None on failure."""
+    """Attempt to generate a letter via Ollama. Returns None on failure, or when AI is off."""
+    if not settings.local_ai_enabled:
+        return None
     try:
         from townlight_records.llm.context_manager import (
             assemble_context,
@@ -1358,6 +1360,24 @@ async def update_response_letter(
     # Validate status BEFORE any mutations
     if data.status is not None and data.status not in ("draft", "approved", "sent"):
         raise HTTPException(status_code=400, detail="Invalid status. Must be draft, approved, or sent")
+
+    changed = (data.edited_content is not None and data.edited_content
+               != (letter.generated_content if letter.edited_content is None else letter.edited_content))
+    if changed and letter.sent_at is not None:
+        raise HTTPException(status_code=409, detail="This letter was sent. Write a new letter.")
+    if data.status == "sent" and (changed or letter.status not in ("approved", "sent")):
+        raise HTTPException(
+            status_code=409, detail="A reviewer must approve these exact words before the letter is sent.")
+    if changed and data.status is None and letter.status == "approved":
+        # The approval was for other words.
+        letter.status = "draft"
+        letter.approved_by = None
+        await log_timeline(
+            session, request_id, "response_drafted",
+            "Response letter changed after the approval. It needs a new approval.", user.id, user.role,
+        )
+    if data.status == "draft":
+        letter.approved_by = None
 
     # Approval requires reviewer role
     if data.status == "approved":

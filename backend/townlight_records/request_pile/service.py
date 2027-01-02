@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import logging
 import uuid
 from datetime import UTC, date, datetime, time
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -61,6 +62,8 @@ from townlight_records.request_pile.queries import (
 )
 from townlight_records.request_pile.record_links import record_links
 from townlight_records.request_pile.schemas import normalize_not_kept, parse_hhmm
+
+logger = logging.getLogger(__name__)
 
 REQUEST_DONE = "This request is already answered or closed."
 RECEIVED_FORMAT = "Enter the received date as YYYY-MM-DD, or leave it empty to confirm the date."
@@ -251,7 +254,17 @@ def _marks_for_thread(jobs, not_kept) -> list[tuple]:
         if not (text_item.text or "").strip():
             # No readable text: only "a person must read this", never "too vague".
             continue
-        for mark in suggest_marks(text_item, not_kept):
+        try:
+            marks = suggest_marks(text_item, not_kept)
+        except Exception as error:  # noqa: BLE001
+            # One bad text must not stop the others. A person reads it.
+            logger.warning("A request text could not be read for marks (%s)", type(error).__name__)
+            if reading_names is None and "needs_reading" not in blocked:
+                found.append((request_id, "needs_reading",
+                              "A person must read this: Townlight could not read its words.",
+                              {"attachment_names": []}))
+            continue
+        for mark in marks:
             if mark.kind in blocked:
                 continue
             found.append((request_id, mark.kind, mark.reason, {"words": mark.words}))
