@@ -125,7 +125,7 @@ async def attach_document(session, req, actor, data, profile_root):
                                    position=await workflow.next_position(session, RequestFileEvidence, req.id)))
     if data.citation:
         await workflow.add_note(session, req, actor, "citation", data.citation)
-    again = workflow.approval_ends(req)
+    again = await workflow.approval_ends(session, req)
     await workflow.record_progress(
         session, req, actor, action="add-records-document", status="document attached",
         canonical_status=RequestStatus.IN_REVIEW, timeline_action="document attached",
@@ -158,7 +158,7 @@ async def attach_release_copy(session, req, actor, attachment_id: uuid.UUID, dat
         added_by=data.added_by or "records staff", actor_id=actor.user.id,
         position=await workflow.next_position(session, RequestReleaseCopy, req.id),
     ))
-    again = workflow.approval_ends(req)
+    again = await workflow.approval_ends(session, req)
     await workflow.record_progress(
         session, req, actor, action="add-records-release-copy", status="release copy attached",
         canonical_status=RequestStatus.IN_REVIEW, timeline_action="release copy attached",

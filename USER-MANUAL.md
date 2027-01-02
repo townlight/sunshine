@@ -112,7 +112,7 @@ The release acceptance summary and corresponding-source archive identify the exa
 
 Townlight Records helps records officers, clerks and authorized reviewers. Records manages request intake, responsive evidence, review and the final response. Material received from another Townlight product is evidence for a request. Records separately controls release decisions, response approval, exports and fulfillment.
 
-Staff should begin with First run and Daily workflow. Administrators should also read Architecture, Technical specifications, Configuration, Security and Recovery. Developers should use the exact API/data dictionary and examples. The table of contents and alphabetical subject index link to the relevant sections in the HTML edition; the PDF preserves headings and searchable text. An editable Word edition is included with the same documentation companion.
+Staff should begin with First run and Daily workflow. Administrators should also read Architecture, Technical specifications, Configuration, Security and Recovery. Developers should use the API reference and the examples. The table of contents and alphabetical subject index link to the relevant sections in the HTML edition; the PDF preserves headings and searchable text. An editable Word edition is included with the same documentation companion.
 
 ## Beta identity
 
@@ -319,42 +319,17 @@ console.log(result);
 
 ### Trusted local HTTP example
 
-An administrator/developer can inspect an already-configured isolated runtime from a trusted local process. This PowerShell example reads the signed-in synthetic profile’s existing proof into memory; it does not create a user, seed a session, reveal the proof in output or bypass a permission check. Do not use real city data in development examples. A read response does not prove approval or publication.
+A script on the Townlight computer can use an **agent key**. An administrator makes the key in the Windows app, in **Settings**, **Agent Access**. Agent Access is on `main` for the next Windows release and is not in Windows 1.13.0.3. Use a practice city, not real city data. The key must permit **Look** for Records requests. The [Agent Access guide](https://github.com/townlight/townlight/blob/main/docs/windows-agent-access.md) gives the full list of tools and the limits.
 
 ``` powershell
-$profilePath = Join-Path $env:LOCALAPPDATA 'CivicSuite'
-$sessionPath = Join-Path $profilePath 'config\local-session.json'
-$session = Get-Content -LiteralPath $sessionPath -Raw | ConvertFrom-Json
-$headers = @{ 'X-Townlight-Session' = $session.session_hash }
-Invoke-RestMethod -Uri 'http://127.0.0.1:15480/desktop/v1/records-state' -Headers $headers
-Remove-Variable session, headers
+$key = Read-Host 'Agent key' -MaskInput
+$call = @{ jsonrpc = '2.0'; id = 1; method = 'tools/call'; params = @{ name = 'records_list_requests'; arguments = @{} } }
+Invoke-RestMethod -Method Post -Uri 'http://127.0.0.1:15480/api/v1/agent/mcp' `
+  -Headers @{ Authorization = "Bearer $key" } -ContentType 'application/json' -Body ($call | ConvertTo-Json -Depth 6)
+Remove-Variable key
 ```
 
-### A synthetic write with subsequent readback
-
-This example demonstrates the existing Meetings HTTP contract in an isolated exercise. It is intentionally fictional. It does not start a service. Its authentication setup is included so it can be run independently under the signed-in synthetic account. If a write times out, inspect current records before repeating it.
-
-``` powershell
-$profilePath = Join-Path $env:LOCALAPPDATA 'CivicSuite'
-$sessionPath = Join-Path $profilePath 'config/local-session.json'
-$session = Get-Content -LiteralPath $sessionPath -Raw | ConvertFrom-Json
-$headers = @{ 'X-Townlight-Session' = $session.session_hash }
-$body = @{
-  title = 'Synthetic documentation exercise'
-  scheduled_start = '2026-11-05T18:00:00-07:00'
-  location = 'Synthetic room'
-  meeting_type = 'regular'
-} | ConvertTo-Json
-$meeting = Invoke-RestMethod -Method Post `
-  -Uri 'http://127.0.0.1:15480/desktop/v1/meetings/meetings' `
-  -Headers $headers -ContentType 'application/json' -Body $body
-Invoke-RestMethod `
-  -Uri ('http://127.0.0.1:15480/desktop/v1/meetings/meetings/' + $meeting.id) `
-  -Headers $headers
-Remove-Variable session, headers
-```
-
-This write requires Meetings to be enabled and the signed-in staff role to permit it. It is a cross-suite integration example; for this product’s request models, use the complete technical reference below.
+`-MaskInput` needs PowerShell 7.1 or later. For an example that saves a draft and reads it back, see the [suite manual](https://github.com/townlight/townlight/blob/main/USER-MANUAL.md).
 
 ### Complete technical contract
 
@@ -362,7 +337,9 @@ Read the [Records API reference](https://townlight.github.io/api/records.html) f
 
 ## MCP and automation boundary
 
-No direct product MCP server is exposed by the accepted Townlight desktop or Station boundary. Do not configure an invented `townlight mcp` command or assume an AI client has staff permissions. The integration surfaces for this beta are native IPC, the documented HTTP APIs, source bundle imports, exact exports and the existing Station CLI.
+Windows 1.13.0.3 has no agent endpoint. The next Windows release adds **Agent Access**: one MCP endpoint at `POST /api/v1/agent/mcp` on the Townlight computer. It is off until an administrator turns it on and makes a key. An agent can look and save drafts. People approve, release, publish, send, pay and delete. See the [Agent Access guide](https://github.com/townlight/townlight/blob/main/docs/windows-agent-access.md). There is no `townlight mcp` command.
+
+Other ways to connect are the documented HTTP APIs, source bundle imports, exact exports and the Station CLI.
 
 The bundled transcription code includes a **optional transcription adapter** as a separate source capability. It offers job-based `transcribe_media`, `get_transcript`, `list_jobs`, `get_job_status` and `export_transcript`, and additional tools declared in that adapter. It uses stdio first and optional Streamable HTTP, with the MCP SDK as an optional extra. It is not automatically launched, authenticated as Townlight staff or accepted as a Townlight product MCP deployment. This documentation does not add such a service.
 

@@ -26,7 +26,8 @@
 - A wrong request number and a wrong contact now get the same answer, so a visitor cannot find out which numbers exist.
 
 ### Fixed
-- An approval ends when staff attach a new document or a new release copy. Before, the old approval stayed, although that person never saw the new paper. Attaching the same file again changes nothing.
+- An approval ends when staff attach a new document or a new release copy. Before, the old approval stayed, although that person never saw the new paper. Attaching the same file again changes nothing. When an approved letter lists the copies and the copies change, Townlight makes no new export or package until a person approves the letter again.
+- The script examples in the README and the manual use an agent key of the Windows app. They no longer read the staff sign-in file.
 - A release package cannot hold an answer that nobody approved.
 - In the web version, a letter goes back to "draft" when its words change after the approval. Only approved words can be marked as sent, and a sent letter cannot change.
 - An email about an earlier request gets a note in the preview with the number of that request. Townlight reads `In-Reply-To`, `References` and a request number in the subject. A person decides.

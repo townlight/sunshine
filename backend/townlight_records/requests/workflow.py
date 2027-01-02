@@ -46,11 +46,19 @@ def replace_response_text(req: RecordsRequest, text: str):
     req.response_draft = text
 
 
-def approval_ends(req: RecordsRequest) -> str:
-    """The papers of the request changed, so an approval from before does not cover them."""
+async def approval_ends(session, req: RecordsRequest) -> str:
+    """The papers of the request changed, so an approval from before does not cover them.
+
+    A letter of the answer screen that lists the copies keeps its approval on the record. For that
+    letter `artifacts.copies_changed` stops every file and the closing, and says what changed.
+    """
+    from townlight_records.requests import artifacts
     if req.approved_at is None:
         return ""
-    req.approved_at = req.approved_response_sha256 = None
+    letter = await artifacts.newest_letter(session, req.id, ("copies", "not_kept"))
+    if (letter is None or letter.kind != "copies"
+            or letter.text_sha256 != req.approved_response_sha256):
+        req.approved_at = req.approved_response_sha256 = None
     return " Approve the answer again, because the documents changed after the approval."
 
 

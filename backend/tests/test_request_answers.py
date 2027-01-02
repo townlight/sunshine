@@ -1735,6 +1735,9 @@ async def test_mark_16_a_later_copy_stops_the_closing(desk):
         await desk.make_file(request_id, kind)
     assert (await desk.view(request_id))["next_step"] == "fulfil"
     await desk.attach_copy(request_id, attachment)
+    for kind in ("response", "release-package"):  # No new file with the old letter.
+        refused = await prepare(desk.api, desk.proof, request_id, kind, 400)
+        assert refused["detail"] == artifacts.COPIES_CHANGED
     refused = await desk.act(request_id, "fulfill-records-request", expected=400)
     assert refused["detail"] == ("The copies changed after the letter was approved. "
                                  "Read and approve the letter again.")
@@ -1808,9 +1811,28 @@ async def test_old_exports_and_packages_work_without_an_answer_row(desk):
     async with session_factory() as session:
         await session.execute(text("UPDATE request_artifacts SET copies_sha256 = NULL"))
         await session.commit()
-    # Without a letter of this screen the old rule stays, also for a later copy.
-    await desk.attach_copy(request_id, attachment)
     assert (await desk.view(request_id))["next_step"] == "fulfil"
+    # A later copy ends the approval. The old files do not count for the new approval.
+    await desk.attach_copy(request_id, attachment)
+    assert (await desk.view(request_id))["next_step"] == "approve"
+    refused = await desk.act(request_id, "fulfill-records-request", expected=400)
+    assert refused["detail"].startswith("Approve the current records response")
+    await desk.act(request_id, "approve-records-response")
+    assert await desk.finish(request_id) == ["export", "package", "fulfil", "close"]
+
+
+async def test_old_exports_and_packages_still_close_a_request(desk):
+    request_id = await desk.request(PLAIN)
+    await desk.attach(request_id)
+    await desk.decision(request_id)
+    await desk.act(request_id, "draft-records-response",
+                   {"responseDraft": "My own words", "citation": "FILE-1"})
+    await desk.act(request_id, "approve-records-response")
+    for kind in ("response", "release-package"):
+        await desk.make_file(request_id, kind)
+    async with session_factory() as session:
+        await session.execute(text("UPDATE request_artifacts SET copies_sha256 = NULL"))
+        await session.commit()
     await desk.act(request_id, "fulfill-records-request")
 
 

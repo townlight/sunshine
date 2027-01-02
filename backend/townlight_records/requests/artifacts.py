@@ -331,6 +331,8 @@ async def prepare_artifact(session, req, actor, kind, profile_root, *, demo_fixt
         if (req.response_draft or "").strip():
             # The package holds the words of the answer. Nobody may send words that are a draft.
             require_current_approval(req)
+    if await copies_changed(session, req):
+        raise ValueError(COPIES_CHANGED)
     content = render(out, kind)
     if demo_fixture is not None:
         content = ("## Demo Fixture Identity\n"
